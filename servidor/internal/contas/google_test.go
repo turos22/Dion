@@ -111,9 +111,23 @@ func TestGoogleSubJaVinculadoAOutraConta(t *testing.T) {
 	if _, err := c.s.EntrarComGoogle(c.ctx, verificadorFalso{identidade: IdentidadeGoogle{Sub: "s", Email: "a@x.com", EmailVerificado: true}}, "t", "1.1.1.1"); err != nil {
 		t.Fatal(err)
 	}
-	_, err := c.s.EntrarComGoogle(c.ctx, verificadorFalso{identidade: IdentidadeGoogle{Sub: "s", Email: "b@x.com", EmailVerificado: true}}, "t", "1.1.1.1")
+	sessao, err := c.s.EntrarComGoogle(c.ctx, verificadorFalso{identidade: IdentidadeGoogle{Sub: "s", Email: "b@x.com", EmailVerificado: true}}, "t", "1.1.1.1")
 	if err != nil {
 		t.Fatalf("sub conhecido deve entrar na conta dona do sub: %v", err)
+	}
+	dono, err := c.s.Autenticar(c.ctx, sessao.Acesso)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var emailDono string
+	if err := c.s.pool.QueryRow(c.ctx, `SELECT email FROM usuarios WHERE id = $1`, dono).Scan(&emailDono); err != nil {
+		t.Fatal(err)
+	}
+	if emailDono != "a@x.com" {
+		t.Fatalf("sessão pertence a %q, esperava a@x.com (dono do sub)", emailDono)
+	}
+	if sub := c.subDoUsuario(t, "b@x.com"); sub != nil {
+		t.Fatalf("google_sub de b@x.com = %v, esperava NULL", *sub)
 	}
 }
 

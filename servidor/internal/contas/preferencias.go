@@ -43,7 +43,7 @@ func ObterPreferencias(ctx context.Context, pool *pgxpool.Pool, usuarioID uuid.U
 }
 
 func SalvarPreferencias(ctx context.Context, pool *pgxpool.Pool, usuarioID uuid.UUID, p Preferencias) error {
-	if _, err := time.LoadLocation(p.Fuso); err != nil || p.Fuso == "" {
+	if _, err := time.LoadLocation(p.Fuso); err != nil || p.Fuso == "" || p.Fuso == "Local" {
 		return fmt.Errorf("%w: fuso %q desconhecido", ErrPreferenciaInvalida, p.Fuso)
 	}
 	switch p.Tema {
@@ -66,4 +66,16 @@ func SalvarPreferencias(ctx context.Context, pool *pgxpool.Pool, usuarioID uuid.
 		return ErrNaoEncontrado
 	}
 	return nil
+}
+
+func Fuso(ctx context.Context, pool *pgxpool.Pool, usuarioID uuid.UUID) (*time.Location, error) {
+	p, err := ObterPreferencias(ctx, pool, usuarioID)
+	if err != nil {
+		return nil, err
+	}
+	loc, err := time.LoadLocation(p.Fuso)
+	if err != nil {
+		return nil, fmt.Errorf("fuso do usuário: %w", err)
+	}
+	return loc, nil
 }

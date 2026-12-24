@@ -32,15 +32,7 @@ func NovaConsulta(pool *pgxpool.Pool, tarefas *tarefas.Servico, agora func() tim
 }
 
 func (c *Consulta) fuso(ctx context.Context, usuarioID uuid.UUID) (*time.Location, error) {
-	p, err := contas.ObterPreferencias(ctx, c.pool, usuarioID)
-	if err != nil {
-		return nil, err
-	}
-	loc, err := time.LoadLocation(p.Fuso)
-	if err != nil {
-		return nil, fmt.Errorf("fuso do usuário: %w", err)
-	}
-	return loc, nil
+	return contas.Fuso(ctx, c.pool, usuarioID)
 }
 
 func (c *Consulta) candidatas(ctx context.Context, usuarioID uuid.UUID) ([]Candidata, *time.Location, error) {

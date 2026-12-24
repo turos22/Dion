@@ -543,7 +543,7 @@ type ListarSetoresParams struct {
 
 // CriarTarefaParams defines parameters for CriarTarefa.
 type CriarTarefaParams struct {
-	// IdempotencyKey Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline. A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx; reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio.
+	// IdempotencyKey Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline. A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx; reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio. A chave é escopada por usuário e vale para todos os endpoints idempotentes: o cliente deve usar um UUID novo por operação (reusar a chave em outra operação devolve a resposta da primeira ou 422).
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -559,7 +559,7 @@ type ConcluirTarefaParams struct {
 
 // MarcarOcorrenciaParams defines parameters for MarcarOcorrencia.
 type MarcarOcorrenciaParams struct {
-	// IdempotencyKey Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline. A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx; reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio.
+	// IdempotencyKey Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline. A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx; reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio. A chave é escopada por usuário e vale para todos os endpoints idempotentes: o cliente deve usar um UUID novo por operação (reusar a chave em outra operação devolve a resposta da primeira ou 422).
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 

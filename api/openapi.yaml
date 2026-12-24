@@ -537,6 +537,8 @@ components:
         de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira
         ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx
         não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio.
+        A chave é escopada por usuário e vale para todos os endpoints idempotentes: o cliente deve usar
+        um UUID novo por operação (reusar a chave em outra operação devolve a resposta da primeira ou 422).
       schema: { type: string, maxLength: 100 }
   responses:
     IdempotenciaEmAndamento:

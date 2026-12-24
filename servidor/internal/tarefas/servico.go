@@ -416,18 +416,11 @@ func periodoEfetivo(no NoArvore, loc *time.Location) Periodo {
 }
 
 func (s *Servico) fuso(ctx context.Context, usuarioID uuid.UUID) (*time.Location, error) {
-	p, err := contas.ObterPreferencias(ctx, s.pool, usuarioID)
+	loc, err := contas.Fuso(ctx, s.pool, usuarioID)
 	if errors.Is(err, contas.ErrNaoEncontrado) {
 		return nil, ErrNaoEncontrado
 	}
-	if err != nil {
-		return nil, err
-	}
-	loc, err := time.LoadLocation(p.Fuso)
-	if err != nil {
-		return nil, fmt.Errorf("fuso do usuário: %w", err)
-	}
-	return loc, nil
+	return loc, err
 }
 
 func semRepetidas(ids []uuid.UUID) []uuid.UUID {
@@ -673,7 +666,11 @@ func (s *Servico) Editar(ctx context.Context, usuarioID, id uuid.UUID, ed Edicao
 	editada := raiz
 	editada.Tarefa = tarefaDeEntrada(e)
 	if lim != nil {
-		if _, fora, _ := ajustarAoLimite(editada.Tarefa, periodoProprio(editada.Tarefa, loc), *lim, loc); fora {
+		_, fora, err := ajustarAoLimite(editada.Tarefa, periodoProprio(editada.Tarefa, loc), *lim, loc)
+		if err != nil {
+			return Tarefa{}, err
+		}
+		if fora {
 			return Tarefa{}, ErrForaDoPeriodo{Limite: *lim}
 		}
 	}

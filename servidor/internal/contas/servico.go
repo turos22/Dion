@@ -250,6 +250,10 @@ func (s *Servico) TrocarSenha(ctx context.Context, usuarioID uuid.UUID, atual, n
 		if _, err := tx.Exec(ctx, `UPDATE usuarios SET senha_hash = $2 WHERE id = $1`, usuarioID, novoHash); err != nil {
 			return fmt.Errorf("trocar senha: %w", err)
 		}
-		return revogarSessoes(ctx, tx, usuarioID, s.agora().UTC(), acessoAtual)
+		agora := s.agora().UTC()
+		if _, err := tx.Exec(ctx, `UPDATE tokens_senha SET usado_em = $2 WHERE usuario_id = $1 AND usado_em IS NULL`, usuarioID, agora); err != nil {
+			return fmt.Errorf("trocar senha: %w", err)
+		}
+		return revogarSessoes(ctx, tx, usuarioID, agora, acessoAtual)
 	})
 }

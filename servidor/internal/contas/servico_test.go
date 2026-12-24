@@ -289,3 +289,30 @@ func TestAcessoRotacionadoMorre(t *testing.T) {
 		t.Fatalf("esperava ErrSessaoInvalida, veio %v", err)
 	}
 }
+
+func TestTrocarSenhaInvalidaTokensPendentes(t *testing.T) {
+	c := novoCenario(t)
+	c.contaComSenha(t, "ana@exemplo.com", "senha-forte-1")
+	sessao, err := c.s.Entrar(c.ctx, "ana@exemplo.com", "senha-forte-1", "1.1.1.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := c.s.Autenticar(c.ctx, sessao.Acesso)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.s.pool.Exec(c.ctx, `INSERT INTO tokens_senha (hash, usuario_id, finalidade, expira) VALUES ($1, $2, 'redefinir', $3)`,
+		[]byte("pendente"), id, c.agora.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.s.TrocarSenha(c.ctx, id, "senha-forte-1", "senha-nova-22"); err != nil {
+		t.Fatal(err)
+	}
+	var pendentes int
+	if err := c.s.pool.QueryRow(c.ctx, `SELECT count(*) FROM tokens_senha WHERE usuario_id = $1 AND usado_em IS NULL`, id).Scan(&pendentes); err != nil {
+		t.Fatal(err)
+	}
+	if pendentes != 0 {
+		t.Fatalf("tokens pendentes = %d, esperava 0", pendentes)
+	}
+}

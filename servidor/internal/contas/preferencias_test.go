@@ -67,3 +67,32 @@ func TestPreferenciasUsuarioInexistente(t *testing.T) {
 		t.Fatalf("esperava ErrNaoEncontrado, veio %v", err)
 	}
 }
+
+func TestPreferenciaFusoLocalRejeitado(t *testing.T) {
+	_, _, salvar, _ := novoUsuario(t)
+	for _, fuso := range []string{"Local", ""} {
+		err := salvar(Preferencias{Fuso: fuso, Tema: "sistema"})
+		if !errors.Is(err, ErrPreferenciaInvalida) {
+			t.Fatalf("fuso %q: esperava ErrPreferenciaInvalida, veio %v", fuso, err)
+		}
+	}
+	if err := salvar(Preferencias{Fuso: "UTC", Tema: "sistema"}); err != nil {
+		t.Fatalf("UTC deve ser aceito: %v", err)
+	}
+}
+
+func TestFusoDoUsuario(t *testing.T) {
+	pool := testebanco.Novo(t)
+	ctx := context.Background()
+	var id uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO usuarios (nome, email) VALUES ('Ana', 'ana@exemplo.com') RETURNING id`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	loc, err := Fuso(ctx, pool, id)
+	if err != nil || loc.String() != "America/Sao_Paulo" {
+		t.Fatalf("esperava America/Sao_Paulo, veio %v err=%v", loc, err)
+	}
+	if _, err := Fuso(ctx, pool, uuid.New()); !errors.Is(err, ErrNaoEncontrado) {
+		t.Fatalf("esperava ErrNaoEncontrado, veio %v", err)
+	}
+}
