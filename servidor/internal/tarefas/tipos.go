@@ -96,3 +96,32 @@ type NoArvore struct {
 	Tarefa
 	Filhos []NoArvore
 }
+
+type EdicaoTarefa struct {
+	Nome, Descricao      *string
+	Prioridade           *Prioridade
+	OrigemID             **uuid.UUID
+	CategoriaIDs         *[]uuid.UUID
+	Motivo, Como, Porque *string
+	Inicio, Fim          **time.Time
+	InicioDia, FimDia    **datas.Data
+	DiaInteiro           *bool
+	DatasFixas           *bool
+	Janelas              *[]Janela
+	Recorrencia          **Regra
+	Metas                *[]Meta
+	ProgressoManual      **int
+	LembreteMinutosAntes **int
+}
+
+type Ajuste struct {
+	TarefaID        uuid.UUID
+	Codigo, Nome    string
+	Atual, Ajustado Periodo
+}
+
+type ErrConflitoPeriodo struct{ Afetadas []Ajuste }
+
+func (ErrConflitoPeriodo) Error() string {
+	return "o novo período deixa tarefas descendentes de fora; confirme para ajustá-las"
+}

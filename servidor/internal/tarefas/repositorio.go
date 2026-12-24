@@ -73,16 +73,20 @@ func tempoParaData(t *time.Time) *datas.Data {
 
 func formatarHora(h datas.HoraDoDia) string { return fmt.Sprintf("%02d:%02d", h.Hora, h.Minuto) }
 
+func regraJSON(r *Regra) ([]byte, error) {
+	if r == nil {
+		return nil, nil
+	}
+	return json.Marshal(r)
+}
+
 func inserirTarefa(ctx context.Context, tx pgx.Tx, usuarioID, setorID uuid.UUID, codigo string, e EntradaTarefa, agora time.Time) (uuid.UUID, error) {
-	var rec []byte
-	if e.Recorrencia != nil {
-		var err error
-		if rec, err = json.Marshal(e.Recorrencia); err != nil {
-			return uuid.Nil, err
-		}
+	rec, err := regraJSON(e.Recorrencia)
+	if err != nil {
+		return uuid.Nil, err
 	}
 	var id uuid.UUID
-	err := tx.QueryRow(ctx, `INSERT INTO tarefas (
+	err = tx.QueryRow(ctx, `INSERT INTO tarefas (
 		usuario_id, setor_id, pai_id, codigo, nome, descricao, prioridade, origem_id, motivo, como, porque,
 		inicio, fim, inicio_dia, fim_dia, dia_inteiro, datas_fixas, progresso_manual, lembrete_minutos_antes,
 		recorrencia, criada_em, alterada_em)
@@ -94,21 +98,11 @@ func inserirTarefa(ctx context.Context, tx pgx.Tx, usuarioID, setorID uuid.UUID,
 	if err != nil {
 		return uuid.Nil, err
 	}
-	for i, m := range e.Metas {
-		if _, err := tx.Exec(ctx, `INSERT INTO metas (tarefa_id, ordem, texto, feita) VALUES ($1, $2, $3, $4)`,
-			id, i, m.Texto, m.Feita); err != nil {
-			return uuid.Nil, err
-		}
+	if err := gravarMetas(ctx, tx, id, e.Metas); err != nil {
+		return uuid.Nil, err
 	}
-	for _, j := range e.Janelas {
-		dias := make([]int32, len(j.DiasSemana))
-		for i, d := range j.DiasSemana {
-			dias[i] = int32(d)
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO janelas (tarefa_id, dias_semana, hora_inicio, hora_fim) VALUES ($1, $2, $3::time, $4::time)`,
-			id, dias, formatarHora(j.Inicio), formatarHora(j.Fim)); err != nil {
-			return uuid.Nil, err
-		}
+	if err := gravarJanelas(ctx, tx, id, e.Janelas); err != nil {
+		return uuid.Nil, err
 	}
 	return id, nil
 }
@@ -165,27 +159,13 @@ func carregarSubarvores(ctx context.Context, q consultor, usuarioID uuid.UUID, f
 	var lista []*Tarefa
 	porID := map[uuid.UUID]*Tarefa{}
 	for linhas.Next() {
-		var t Tarefa
-		var prioridade, estado string
-		var inicioDia, fimDia *time.Time
-		var rec []byte
-		if err := linhas.Scan(&t.ID, &t.Codigo, &t.SetorID, &t.PaiID, &t.Nome, &t.Descricao, &prioridade, &t.OrigemID,
-			&t.Motivo, &t.Como, &t.Porque, &t.Inicio, &t.Fim, &inicioDia, &fimDia, &t.DiaInteiro, &t.DatasFixas,
-			&t.ProgressoManual, &t.LembreteMinutosAntes, &estado, &rec, &t.CriadaEm, &t.AlteradaEm, &t.ConcluidaEm); err != nil {
+		t, err := lerTarefa(linhas)
+		if err != nil {
 			linhas.Close()
 			return nil, err
 		}
-		t.Prioridade, t.Estado = Prioridade(prioridade), Estado(estado)
-		t.InicioDia, t.FimDia = tempoParaData(inicioDia), tempoParaData(fimDia)
-		if rec != nil {
-			t.Recorrencia = &Regra{}
-			if err := json.Unmarshal(rec, t.Recorrencia); err != nil {
-				linhas.Close()
-				return nil, fmt.Errorf("recorrência da tarefa %s: %w", t.ID, err)
-			}
-		}
-		lista = append(lista, &t)
-		porID[t.ID] = &t
+		lista = append(lista, t)
+		porID[t.ID] = t
 	}
 	if err := linhas.Err(); err != nil {
 		return nil, err
@@ -258,4 +238,112 @@ func carregarSubarvores(ctx context.Context, q consultor, usuarioID uuid.UUID, f
 		porID[tid].CategoriaIDs = append(porID[tid].CategoriaIDs, cid)
 	}
 	return lista, cats.Err()
+}
+
+func lerTarefa(l pgx.Row) (*Tarefa, error) {
+	var t Tarefa
+	var prioridade, estado string
+	var inicioDia, fimDia *time.Time
+	var rec []byte
+	if err := l.Scan(&t.ID, &t.Codigo, &t.SetorID, &t.PaiID, &t.Nome, &t.Descricao, &prioridade, &t.OrigemID,
+		&t.Motivo, &t.Como, &t.Porque, &t.Inicio, &t.Fim, &inicioDia, &fimDia, &t.DiaInteiro, &t.DatasFixas,
+		&t.ProgressoManual, &t.LembreteMinutosAntes, &estado, &rec, &t.CriadaEm, &t.AlteradaEm, &t.ConcluidaEm); err != nil {
+		return nil, err
+	}
+	t.Prioridade, t.Estado = Prioridade(prioridade), Estado(estado)
+	t.InicioDia, t.FimDia = tempoParaData(inicioDia), tempoParaData(fimDia)
+	if rec != nil {
+		t.Recorrencia = &Regra{}
+		if err := json.Unmarshal(rec, t.Recorrencia); err != nil {
+			return nil, fmt.Errorf("recorrência da tarefa %s: %w", t.ID, err)
+		}
+	}
+	return &t, nil
+}
+
+// carregarAncestrais devolve a tarefa id e seus ancestrais, do mais próximo à raiz.
+func carregarAncestrais(ctx context.Context, q consultor, usuarioID, id uuid.UUID) ([]*Tarefa, error) {
+	linhas, err := q.Query(ctx, `WITH RECURSIVE anc AS (
+			SELECT id, pai_id, 0 AS nivel FROM tarefas WHERE id = $2 AND usuario_id = $1
+			UNION ALL
+			SELECT t.id, t.pai_id, anc.nivel + 1 FROM tarefas t JOIN anc ON t.id = anc.pai_id
+		) SELECT `+colunasTarefa+` FROM tarefas t JOIN anc ON anc.id = t.id
+		WHERE t.usuario_id = $1 ORDER BY anc.nivel`, usuarioID, id)
+	if err != nil {
+		return nil, err
+	}
+	defer linhas.Close()
+	var lista []*Tarefa
+	for linhas.Next() {
+		t, err := lerTarefa(linhas)
+		if err != nil {
+			return nil, err
+		}
+		lista = append(lista, t)
+	}
+	return lista, linhas.Err()
+}
+
+func gravarMetas(ctx context.Context, tx pgx.Tx, id uuid.UUID, metas []Meta) error {
+	for i, m := range metas {
+		if _, err := tx.Exec(ctx, `INSERT INTO metas (tarefa_id, ordem, texto, feita) VALUES ($1, $2, $3, $4)`,
+			id, i, m.Texto, m.Feita); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func gravarJanelas(ctx context.Context, tx pgx.Tx, id uuid.UUID, janelas []Janela) error {
+	for _, j := range janelas {
+		dias := make([]int32, len(j.DiasSemana))
+		for i, d := range j.DiasSemana {
+			dias[i] = int32(d)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO janelas (tarefa_id, dias_semana, hora_inicio, hora_fim) VALUES ($1, $2, $3::time, $4::time)`,
+			id, dias, formatarHora(j.Inicio), formatarHora(j.Fim)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func atualizarTarefa(ctx context.Context, tx pgx.Tx, usuarioID, id uuid.UUID, e EntradaTarefa, agora time.Time) error {
+	rec, err := regraJSON(e.Recorrencia)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE tarefas SET nome = $3, descricao = $4, prioridade = $5, origem_id = $6,
+		motivo = $7, como = $8, porque = $9, inicio = $10, fim = $11, inicio_dia = $12, fim_dia = $13,
+		dia_inteiro = $14, datas_fixas = $15, progresso_manual = $16, lembrete_minutos_antes = $17,
+		recorrencia = $18, alterada_em = $19
+		WHERE id = $1 AND usuario_id = $2`,
+		id, usuarioID, e.Nome, e.Descricao, string(e.Prioridade), e.OrigemID, e.Motivo, e.Como, e.Porque,
+		e.Inicio, e.Fim, dataParaTempo(e.InicioDia), dataParaTempo(e.FimDia), e.DiaInteiro, e.DatasFixas,
+		e.ProgressoManual, e.LembreteMinutosAntes, rec, agora)
+	return err
+}
+
+func substituirMetas(ctx context.Context, tx pgx.Tx, id uuid.UUID, metas []Meta) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM metas WHERE tarefa_id = $1`, id); err != nil {
+		return err
+	}
+	return gravarMetas(ctx, tx, id, metas)
+}
+
+func substituirJanelas(ctx context.Context, tx pgx.Tx, id uuid.UUID, janelas []Janela) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM janelas WHERE tarefa_id = $1`, id); err != nil {
+		return err
+	}
+	return gravarJanelas(ctx, tx, id, janelas)
+}
+
+func substituirCategorias(ctx context.Context, tx pgx.Tx, usuarioID, id uuid.UUID, ids []uuid.UUID) (int64, error) {
+	if _, err := tx.Exec(ctx, `DELETE FROM tarefa_categorias WHERE tarefa_id = $1`, id); err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	return inserirCategorias(ctx, tx, usuarioID, id, ids)
 }

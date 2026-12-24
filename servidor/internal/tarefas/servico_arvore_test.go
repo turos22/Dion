@@ -212,7 +212,7 @@ func TestPersisteCampos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.Nome != "Relatório" || o.Prioridade != "alta" || !o.Inicio.Equal(ini) || !o.PeriodoEfetivo.Fim.Equal(fim) {
+	if o.Nome != "Relatório" || o.Prioridade != "alta" || !o.Inicio.Equal(ini) || !o.Fim.Equal(fim) || !o.PeriodoEfetivo.Fim.Equal(fimRegra.FimEm(saoPaulo)) {
 		t.Fatalf("tarefa: %+v", o)
 	}
 	if len(o.Janelas) != 1 || o.Janelas[0].Inicio != (datas.HoraDoDia{Hora: 8, Minuto: 30}) || len(o.Janelas[0].DiasSemana) != 2 || o.Janelas[0].DiasSemana[1] != time.Friday {

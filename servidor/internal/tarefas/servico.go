@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/turos22/Dion/servidor/internal/cadastros"
+	"github.com/turos22/Dion/servidor/internal/contas"
+	"github.com/turos22/Dion/servidor/internal/datas"
 )
 
 type Servico struct {
@@ -131,6 +133,18 @@ func (s *Servico) Criar(ctx context.Context, usuarioID uuid.UUID, e EntradaTaref
 			return Tarefa{}, ErrSetorDivergente
 		}
 		setorID = pai.setorID
+		loc, err := s.fuso(ctx, usuarioID)
+		if err != nil {
+			return Tarefa{}, err
+		}
+		lim, err := limiteSob(ctx, tx, usuarioID, *e.PaiID, loc)
+		if err != nil {
+			return Tarefa{}, err
+		}
+		nova := NoArvore{Tarefa: tarefaDeEntrada(e)}
+		if aj := ajustesDaSubarvore(nova, lim, loc, true); len(aj) > 0 {
+			return Tarefa{}, ErrForaDoPeriodo{Limite: *lim}
+		}
 	} else {
 		setorID = *e.SetorID
 	}
@@ -162,14 +176,7 @@ func (s *Servico) Criar(ctx context.Context, usuarioID uuid.UUID, e EntradaTaref
 	}
 
 	if len(e.CategoriaIDs) > 0 {
-		unicas := map[uuid.UUID]bool{}
-		var ids []uuid.UUID
-		for _, c := range e.CategoriaIDs {
-			if !unicas[c] {
-				unicas[c] = true
-				ids = append(ids, c)
-			}
-		}
+		ids := semRepetidas(e.CategoriaIDs)
 		n, err := inserirCategorias(ctx, tx, usuarioID, id, ids)
 		if err != nil {
 			return Tarefa{}, err
@@ -186,11 +193,15 @@ func (s *Servico) Criar(ctx context.Context, usuarioID uuid.UUID, e EntradaTaref
 }
 
 func (s *Servico) Obter(ctx context.Context, usuarioID, id uuid.UUID) (Tarefa, error) {
+	loc, err := s.fuso(ctx, usuarioID)
+	if err != nil {
+		return Tarefa{}, err
+	}
 	lista, err := carregarSubarvores(ctx, s.pool, usuarioID, `id = $2`, id)
 	if err != nil {
 		return Tarefa{}, fmt.Errorf("obter tarefa: %w", err)
 	}
-	raizes := montarArvore(lista)
+	raizes := montarArvore(lista, loc)
 	if len(raizes) == 0 {
 		return Tarefa{}, ErrNaoEncontrado
 	}
@@ -204,11 +215,15 @@ func (s *Servico) Arvore(ctx context.Context, usuarioID, setorID uuid.UUID) ([]N
 		}
 		return nil, err
 	}
+	loc, err := s.fuso(ctx, usuarioID)
+	if err != nil {
+		return nil, err
+	}
 	lista, err := carregarSubarvores(ctx, s.pool, usuarioID, `setor_id = $2 AND pai_id IS NULL`, setorID)
 	if err != nil {
 		return nil, fmt.Errorf("árvore do setor: %w", err)
 	}
-	return montarArvore(lista), nil
+	return montarArvore(lista, loc), nil
 }
 
 func (s *Servico) Mover(ctx context.Context, usuarioID, id uuid.UUID, novoPaiID *uuid.UUID, novoSetorID *uuid.UUID) (Tarefa, error) {
@@ -252,6 +267,23 @@ func (s *Servico) Mover(ctx context.Context, usuarioID, id uuid.UUID, novoPaiID 
 			return Tarefa{}, ErrRecorrenteSemFilhos
 		}
 		setorID = pai.setorID
+		loc, err := s.fuso(ctx, usuarioID)
+		if err != nil {
+			return Tarefa{}, err
+		}
+		lim, err := limiteSob(ctx, tx, usuarioID, *novoPaiID, loc)
+		if err != nil {
+			return Tarefa{}, err
+		}
+		if lim != nil {
+			lista, err := carregarSubarvores(ctx, tx, usuarioID, `id = $2`, id)
+			if err != nil {
+				return Tarefa{}, err
+			}
+			if aj := ajustesDaSubarvore(montarArvore(lista, loc)[0], lim, loc, true); len(aj) > 0 {
+				return Tarefa{}, ErrForaDoPeriodo{Limite: *lim}
+			}
+		}
 	} else {
 		setorID = *novoSetorID
 	}
@@ -291,7 +323,7 @@ func (s *Servico) Excluir(ctx context.Context, usuarioID, id uuid.UUID) error {
 	return tx.Commit(ctx)
 }
 
-func montarArvore(lista []*Tarefa) []NoArvore {
+func montarArvore(lista []*Tarefa, loc *time.Location) []NoArvore {
 	presentes := map[uuid.UUID]bool{}
 	filhos := map[uuid.UUID][]*Tarefa{}
 	var raizes []*Tarefa
@@ -319,7 +351,7 @@ func montarArvore(lista []*Tarefa) []NoArvore {
 		}
 		no.TemFilhos = len(no.Filhos) > 0
 		no.Progresso = Progresso(np)
-		no.PeriodoEfetivo = periodoEfetivo(no)
+		no.PeriodoEfetivo = periodoEfetivo(no, loc)
 		return no, np
 	}
 	r := make([]NoArvore, 0, len(raizes))
@@ -338,19 +370,304 @@ func copiar(t *time.Time) *time.Time {
 	return &v
 }
 
-func periodoProprio(t Tarefa) Periodo {
-	if t.DiaInteiro {
-		p := Periodo{Inicio: dataParaTempo(t.InicioDia)}
-		if t.FimDia != nil {
-			f := t.FimDia.FimEm(time.UTC)
-			p.Fim = &f
-		}
-		return p
+func periodoProprio(t Tarefa, loc *time.Location) Periodo {
+	var ini, fim *datas.Data
+	switch {
+	case t.Recorrencia != nil:
+		ini, fim = &t.Recorrencia.Inicio, t.Recorrencia.Fim
+	case t.DiaInteiro:
+		ini, fim = t.InicioDia, t.FimDia
+	default:
+		return Periodo{Inicio: copiar(t.Inicio), Fim: copiar(t.Fim)}
 	}
-	return Periodo{Inicio: copiar(t.Inicio), Fim: copiar(t.Fim)}
+	var p Periodo
+	if ini != nil {
+		v := ini.InicioEm(loc)
+		p.Inicio = &v
+	}
+	if fim != nil {
+		v := fim.FimEm(loc)
+		p.Fim = &v
+	}
+	return p
 }
 
-// periodoEfetivo é o ponto de extensão da Task 8 (derivação para pais não fixos).
-func periodoEfetivo(no NoArvore) Periodo {
-	return periodoProprio(no.Tarefa)
+func periodoEfetivo(no NoArvore, loc *time.Location) Periodo {
+	if no.DatasFixas || len(no.Filhos) == 0 {
+		return periodoProprio(no.Tarefa, loc)
+	}
+	filhos := make([]Periodo, len(no.Filhos))
+	for i, f := range no.Filhos {
+		filhos[i] = f.PeriodoEfetivo
+	}
+	d := PeriodoDerivado(filhos)
+	return Periodo{Inicio: copiar(d.Inicio), Fim: copiar(d.Fim)}
+}
+
+func (s *Servico) fuso(ctx context.Context, usuarioID uuid.UUID) (*time.Location, error) {
+	p, err := contas.ObterPreferencias(ctx, s.pool, usuarioID)
+	if errors.Is(err, contas.ErrNaoEncontrado) {
+		return nil, ErrNaoEncontrado
+	}
+	if err != nil {
+		return nil, err
+	}
+	loc, err := time.LoadLocation(p.Fuso)
+	if err != nil {
+		return nil, fmt.Errorf("fuso do usuário: %w", err)
+	}
+	return loc, nil
+}
+
+func semRepetidas(ids []uuid.UUID) []uuid.UUID {
+	vistas := map[uuid.UUID]bool{}
+	var r []uuid.UUID
+	for _, c := range ids {
+		if !vistas[c] {
+			vistas[c] = true
+			r = append(r, c)
+		}
+	}
+	return r
+}
+
+func intersecao(lim *Periodo, p Periodo) Periodo {
+	r := Periodo{Inicio: copiar(p.Inicio), Fim: copiar(p.Fim)}
+	if lim == nil {
+		return r
+	}
+	if lim.Inicio != nil && (r.Inicio == nil || r.Inicio.Before(*lim.Inicio)) {
+		r.Inicio = copiar(lim.Inicio)
+	}
+	if lim.Fim != nil && (r.Fim == nil || r.Fim.After(*lim.Fim)) {
+		r.Fim = copiar(lim.Fim)
+	}
+	return r
+}
+
+// limiteSob é o período que restringe um filho de paiID: a interseção dos ancestrais fixos.
+func limiteSob(ctx context.Context, q consultor, usuarioID, paiID uuid.UUID, loc *time.Location) (*Periodo, error) {
+	ancestrais, err := carregarAncestrais(ctx, q, usuarioID, paiID)
+	if err != nil {
+		return nil, err
+	}
+	var lim *Periodo
+	for _, a := range ancestrais {
+		if a.DatasFixas {
+			i := intersecao(lim, periodoProprio(*a, loc))
+			lim = &i
+		}
+	}
+	return lim, nil
+}
+
+func ajustarAoLimite(t Tarefa, p, lim Periodo) (Periodo, bool) {
+	semFim := t.Recorrencia != nil && p.Fim == nil && lim.Fim != nil
+	if !semFim && ValidarDentro(p, lim) == nil {
+		return p, false
+	}
+	a := Ajustar(p, lim)
+	if semFim {
+		a.Fim = copiar(lim.Fim)
+		if a.Inicio != nil && a.Inicio.After(*a.Fim) {
+			a.Inicio = copiar(a.Fim)
+		}
+	}
+	return a, true
+}
+
+// ajustesDaSubarvore lista as tarefas da subárvore que saem do limite herdado,
+// propagando para baixo os períodos já ajustados dos nós fixos.
+func ajustesDaSubarvore(raiz NoArvore, lim *Periodo, loc *time.Location, incluirRaiz bool) []Ajuste {
+	var ajustes []Ajuste
+	var visitar func(n NoArvore, lim *Periodo, checar bool)
+	visitar = func(n NoArvore, lim *Periodo, checar bool) {
+		p := periodoProprio(n.Tarefa, loc)
+		if checar && lim != nil {
+			if a, fora := ajustarAoLimite(n.Tarefa, p, *lim); fora {
+				ajustes = append(ajustes, Ajuste{TarefaID: n.ID, Codigo: n.Codigo, Nome: n.Nome, Atual: p, Ajustado: a})
+				p = a
+			}
+		}
+		prox := lim
+		if n.DatasFixas {
+			i := intersecao(lim, p)
+			prox = &i
+		}
+		for _, f := range n.Filhos {
+			visitar(f, prox, true)
+		}
+	}
+	visitar(raiz, lim, incluirRaiz)
+	return ajustes
+}
+
+func tarefaDeEntrada(e EntradaTarefa) Tarefa {
+	return Tarefa{Nome: e.Nome, Inicio: e.Inicio, Fim: e.Fim, InicioDia: e.InicioDia, FimDia: e.FimDia,
+		DiaInteiro: e.DiaInteiro, DatasFixas: e.DatasFixas, Recorrencia: e.Recorrencia}
+}
+
+func entradaDe(t Tarefa) EntradaTarefa {
+	return EntradaTarefa{
+		Nome: t.Nome, Descricao: t.Descricao, Prioridade: t.Prioridade, OrigemID: t.OrigemID,
+		CategoriaIDs: t.CategoriaIDs, Motivo: t.Motivo, Como: t.Como, Porque: t.Porque,
+		Inicio: t.Inicio, Fim: t.Fim, InicioDia: t.InicioDia, FimDia: t.FimDia,
+		DiaInteiro: t.DiaInteiro, DatasFixas: t.DatasFixas, Janelas: t.Janelas, Recorrencia: t.Recorrencia,
+		Metas: t.Metas, ProgressoManual: t.ProgressoManual, LembreteMinutosAntes: t.LembreteMinutosAntes,
+	}
+}
+
+func aplicarEdicao(e *EntradaTarefa, ed EdicaoTarefa) {
+	definir(&e.Nome, ed.Nome)
+	definir(&e.Descricao, ed.Descricao)
+	definir(&e.Prioridade, ed.Prioridade)
+	definir(&e.OrigemID, ed.OrigemID)
+	definir(&e.CategoriaIDs, ed.CategoriaIDs)
+	definir(&e.Motivo, ed.Motivo)
+	definir(&e.Como, ed.Como)
+	definir(&e.Porque, ed.Porque)
+	definir(&e.Inicio, ed.Inicio)
+	definir(&e.Fim, ed.Fim)
+	definir(&e.InicioDia, ed.InicioDia)
+	definir(&e.FimDia, ed.FimDia)
+	definir(&e.DiaInteiro, ed.DiaInteiro)
+	definir(&e.DatasFixas, ed.DatasFixas)
+	definir(&e.Janelas, ed.Janelas)
+	definir(&e.Recorrencia, ed.Recorrencia)
+	definir(&e.Metas, ed.Metas)
+	definir(&e.ProgressoManual, ed.ProgressoManual)
+	definir(&e.LembreteMinutosAntes, ed.LembreteMinutosAntes)
+}
+
+func definir[T any](campo *T, valor *T) {
+	if valor != nil {
+		*campo = *valor
+	}
+}
+
+// aplicarAjuste grava o período ajustado no campo que a tarefa usa (regra, datas ou instantes).
+func aplicarAjuste(e *EntradaTarefa, a Periodo, loc *time.Location) {
+	data := func(t *time.Time) *datas.Data {
+		if t == nil {
+			return nil
+		}
+		d := datas.DeInstante(*t, loc)
+		return &d
+	}
+	switch {
+	case e.Recorrencia != nil:
+		r := *e.Recorrencia
+		if a.Inicio != nil {
+			r.Inicio = *data(a.Inicio)
+		}
+		r.Fim = data(a.Fim)
+		e.Recorrencia = &r
+	case e.DiaInteiro:
+		e.InicioDia, e.FimDia = data(a.Inicio), data(a.Fim)
+	default:
+		e.Inicio, e.Fim = copiar(a.Inicio), copiar(a.Fim)
+	}
+}
+
+func (s *Servico) Editar(ctx context.Context, usuarioID, id uuid.UUID, ed EdicaoTarefa, confirmar bool) (Tarefa, error) {
+	loc, err := s.fuso(ctx, usuarioID)
+	if err != nil {
+		return Tarefa{}, err
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Tarefa{}, err
+	}
+	defer tx.Rollback(ctx)
+	if err := travarUsuario(ctx, tx, usuarioID); err != nil {
+		return Tarefa{}, err
+	}
+
+	lista, err := carregarSubarvores(ctx, tx, usuarioID, `id = $2`, id)
+	if err != nil {
+		return Tarefa{}, fmt.Errorf("editar tarefa: %w", err)
+	}
+	arvore := montarArvore(lista, loc)
+	if len(arvore) == 0 {
+		return Tarefa{}, ErrNaoEncontrado
+	}
+	raiz := arvore[0]
+
+	e := entradaDe(raiz.Tarefa)
+	aplicarEdicao(&e, ed)
+	if err := validarEntrada(&e); err != nil {
+		return Tarefa{}, err
+	}
+	if e.Recorrencia != nil && raiz.TemFilhos {
+		return Tarefa{}, ErrRecorrenteSemFilhos
+	}
+	if ed.OrigemID != nil && e.OrigemID != nil {
+		existe, err := origemExiste(ctx, tx, usuarioID, *e.OrigemID)
+		if err != nil {
+			return Tarefa{}, err
+		}
+		if !existe {
+			return Tarefa{}, invalido("origem inexistente")
+		}
+	}
+
+	var lim *Periodo
+	if raiz.PaiID != nil {
+		if lim, err = limiteSob(ctx, tx, usuarioID, *raiz.PaiID, loc); err != nil {
+			return Tarefa{}, err
+		}
+	}
+	editada := raiz
+	editada.Tarefa = tarefaDeEntrada(e)
+	if lim != nil {
+		if _, fora := ajustarAoLimite(editada.Tarefa, periodoProprio(editada.Tarefa, loc), *lim); fora {
+			return Tarefa{}, ErrForaDoPeriodo{Limite: *lim}
+		}
+	}
+	ajustes := ajustesDaSubarvore(editada, lim, loc, false)
+	if len(ajustes) > 0 && !confirmar {
+		return Tarefa{}, ErrConflitoPeriodo{Afetadas: ajustes}
+	}
+
+	agora := s.agora()
+	if err := atualizarTarefa(ctx, tx, usuarioID, id, e, agora); err != nil {
+		return Tarefa{}, fmt.Errorf("editar tarefa: %w", err)
+	}
+	if ed.Metas != nil {
+		if err := substituirMetas(ctx, tx, id, e.Metas); err != nil {
+			return Tarefa{}, fmt.Errorf("editar metas: %w", err)
+		}
+	}
+	if ed.Janelas != nil {
+		if err := substituirJanelas(ctx, tx, id, e.Janelas); err != nil {
+			return Tarefa{}, fmt.Errorf("editar janelas: %w", err)
+		}
+	}
+	if ed.CategoriaIDs != nil {
+		ids := semRepetidas(e.CategoriaIDs)
+		n, err := substituirCategorias(ctx, tx, usuarioID, id, ids)
+		if err != nil {
+			return Tarefa{}, fmt.Errorf("editar categorias: %w", err)
+		}
+		if n != int64(len(ids)) {
+			return Tarefa{}, invalido("categoria inexistente")
+		}
+	}
+
+	porID := map[uuid.UUID]*Tarefa{}
+	for _, t := range lista {
+		porID[t.ID] = t
+	}
+	for _, a := range ajustes {
+		d := entradaDe(*porID[a.TarefaID])
+		aplicarAjuste(&d, a.Ajustado, loc)
+		if err := atualizarTarefa(ctx, tx, usuarioID, a.TarefaID, d, agora); err != nil {
+			return Tarefa{}, fmt.Errorf("ajustar %s: %w", a.Codigo, err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return Tarefa{}, err
+	}
+	return s.Obter(ctx, usuarioID, id)
 }
