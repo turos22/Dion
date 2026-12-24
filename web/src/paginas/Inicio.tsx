@@ -7,12 +7,14 @@ import { corDoSetor } from "../tema/cores";
 import { dataLonga, diasEntre, textoVenceu } from "../datas";
 import { diaDoPrazo, useHoje } from "../dados/hoje";
 import { useEmAberto, type Item } from "../dados/emAberto";
+import { usePreferencias } from "../dados/preferencias";
 import { useSetores } from "../dados/setores";
 import { useConclusao, useFilaPendente } from "../dados/tarefas";
 import { useOnline } from "../dados/leitura";
 
 export function Inicio() {
   const hoje = useHoje();
+  const prefs = usePreferencias();
   const emAberto = useEmAberto();
   const setores = useSetores().data?.dados ?? [];
   const corDe = (i: Item) => corDoSetor({ cor: i.setor_cor }, Math.max(0, setores.findIndex((x) => x.id === i.setor_id)));
@@ -22,9 +24,10 @@ export function Inicio() {
   const [aberto, setAberto] = useState(false);
 
   const leitura = hoje.data;
-  if (hoje.isPending) return <div className="carregando" role="status">Carregando…</div>;
-  if (!leitura) return <div className="carregando" role="alert">Não foi possível carregar o Início.</div>;
+  if (hoje.isPending || (prefs.isPending && !hoje.isError)) return <div className="carregando" role="status">Carregando…</div>;
+  if (!leitura || !prefs.data) return <div className="carregando" role="alert">Não foi possível carregar o Início.</div>;
   const dados = leitura.dados;
+  const fuso = prefs.data.dados.fuso;
   const abertos = emAberto.data?.dados ?? [];
 
   const hora = (i: Item) => (i.dia_inteiro || !i.hora ? "" : i.hora);
@@ -43,7 +46,7 @@ export function Inicio() {
         </div>
         {leitura.desatualizado && leitura.gravadoEm && (
           <div className="sub">
-            Dados salvos às {new Intl.DateTimeFormat("pt-BR", { timeZone: dados.fuso, hour: "2-digit", minute: "2-digit" }).format(leitura.gravadoEm)}
+            Dados salvos às {new Intl.DateTimeFormat("pt-BR", { timeZone: fuso, hour: "2-digit", minute: "2-digit" }).format(leitura.gravadoEm)}
           </div>
         )}
       </header>
@@ -54,7 +57,7 @@ export function Inicio() {
             <Secao titulo="Atrasadas" contagem={dados.atrasadas.length} variante="atrasada" />
             <ul className="lista bloco-atrasadas">
               {dados.atrasadas.map((i) => {
-                const prazo = diaDoPrazo(dados, i);
+                const prazo = diaDoPrazo(fuso, i);
                 const meta = prazo ? textoVenceu(diasEntre(prazo, dados.data)) : "atrasada";
                 return <Linha key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onMarcar={() => void marcar(i, dados.data, true)} />;
               })}

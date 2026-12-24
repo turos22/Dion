@@ -195,3 +195,26 @@ describe("Inicio", () => {
     }
   });
 });
+
+describe("Inicio fuso", () => {
+  it("usa o fuso das preferências em cache, não o do navegador, quando /preferencias falha por rede", async () => {
+    const original = Intl.DateTimeFormat.prototype.resolvedOptions;
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...original.call(this), timeZone: "UTC" };
+    });
+    const { fetchFn } = servidor();
+    const { banco } = await montarInicio(fetchFn);
+    await screen.findByText("Revisar migração");
+    await waitFor(async () => expect(await new Cache(banco).ler("preferencias")).not.toBeNull());
+    cleanup();
+    const { fetchFn: base } = servidor();
+    const prefsFora = vi.fn(async (entrada: Request | string) => {
+      const req = typeof entrada === "string" ? new Request(entrada) : entrada;
+      if (new URL(req.url).pathname.endsWith("/preferencias")) throw new TypeError("rede");
+      return (base as unknown as (r: Request | string) => Promise<Response>)(entrada);
+    }) as unknown as typeof fetch;
+    await montarInicio(prefsFora, banco);
+    const linha = (await screen.findByText("Responder chamado")).closest("li")!;
+    expect(await within(linha).findByText("venceu ontem")).toBeTruthy();
+  });
+});
