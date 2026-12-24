@@ -535,6 +535,8 @@ Textos fixos dos e-mails (`{nome}` e `{link}` substituídos):
     | `ErrSetorArquivado` | 422 | `setor_arquivado` |
     | `ErrSetorObrigatorio`, `ErrSetorDivergente`, `ErrRecorrenteSemFilhos`, `ErrNaoRecorrente`, `ErrOcorrenciaInexistente` | 422 | `regra_violada` |
     | `ErrLimiteTentativas` | 429 | `limite_tentativas` |
+    | mesma `Idempotency-Key` ainda em andamento (reenviar mais tarde) | 409 | `idempotencia_em_andamento` |
+    | mesma `Idempotency-Key` com corpo diferente (não reenviar) | 422 | `idempotencia_divergente` |
     | qualquer outro | 500 | `interno` (nunca vaza a mensagem interna; loga com `slog`) |
 
   - Nesta task: handlers de `/saude`, `/auth/*`, `/eu` e `/preferencias`. As demais rotas devolvem 501 até a Task 14.

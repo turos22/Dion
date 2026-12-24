@@ -1,0 +1,78 @@
+package http
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/turos22/Dion/servidor/internal/cadastros"
+	"github.com/turos22/Dion/servidor/internal/calendario"
+	"github.com/turos22/Dion/servidor/internal/contas"
+	"github.com/turos22/Dion/servidor/internal/tarefas"
+)
+
+const prefixoAPI = "/api/v1"
+
+type Dependencias struct {
+	Contas     *contas.Servico
+	Google     contas.VerificadorIDToken
+	Cadastros  *cadastros.Repositorio
+	Tarefas    *tarefas.Servico
+	Calendario *calendario.Consulta
+	Pool       *pgxpool.Pool
+
+	AtrasDeProxy bool
+}
+
+type servidor struct {
+	d Dependencias
+}
+
+var _ StrictServerInterface = (*servidor)(nil)
+
+func Montar(d Dependencias) http.Handler {
+	estrito := NewStrictHandlerWithOptions(&servidor{d: d}, nil, StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  erroDeRequisicao,
+		ResponseErrorHandlerFunc: escreverErro,
+	})
+	rotas := HandlerWithOptions(estrito, StdHTTPServerOptions{
+		BaseURL:          prefixoAPI,
+		ErrorHandlerFunc: erroDeRequisicao,
+	})
+	return borda(d.Contas, d.AtrasDeProxy, idempotencia(d.Pool, presenca(rotas)))
+}
+
+func (s *servidor) Saude(context.Context, SaudeRequestObject) (SaudeResponseObject, error) {
+	return Saude200JSONResponse{Status: "ok"}, nil
+}
+
+type chavePresenca struct{}
+
+func campoPresente(ctx context.Context, campo string) bool {
+	m, _ := ctx.Value(chavePresenca{}).(map[string]json.RawMessage)
+	_, ok := m[campo]
+	return ok
+}
+
+// presenca guarda as chaves de topo do corpo de um PATCH, para distinguir campo ausente de null.
+func presenca(proximo http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPatch || r.Body == nil {
+			proximo.ServeHTTP(w, r)
+			return
+		}
+		corpo, err := io.ReadAll(r.Body)
+		if err != nil {
+			escreverErro(w, r, fmt.Errorf("%w: corpo ilegível", errValidacao))
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(corpo))
+		var m map[string]json.RawMessage
+		_ = json.Unmarshal(corpo, &m)
+		proximo.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), chavePresenca{}, m)))
+	})
+}
