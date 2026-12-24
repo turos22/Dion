@@ -1,0 +1,22 @@
+version: '3'
+
+tasks:
+  frontend:
+    dir: ..
+    cmds:
+      - pnpm --filter web build
+      - rm -rf desktop/frontend/dist
+      - mkdir -p desktop/frontend
+      - cp -r web/dist desktop/frontend/dist
+      - touch desktop/frontend/dist/.gitkeep
+
+  build:
+    summary: Gera o binário do Dion desktop em bin/
+    deps: [frontend]
+    cmds:
+      - go build -tags production -o bin/dion-desktop{{if eq OS "windows"}}.exe{{end}} .
+
+  run:
+    deps: [build]
+    cmds:
+      - ./bin/dion-desktop

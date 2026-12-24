@@ -382,6 +382,7 @@ type Item struct {
 	Codigo     string             `json:"codigo"`
 	DiaDoPrazo bool               `json:"dia_do_prazo"`
 	DiaInteiro bool               `json:"dia_inteiro"`
+	Fim        *time.Time         `json:"fim"`
 	Hora       *Hora              `json:"hora"`
 	HoraFim    *Hora              `json:"hora_fim"`
 	Nome       string             `json:"nome"`

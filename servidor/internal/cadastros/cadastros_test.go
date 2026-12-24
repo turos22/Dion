@@ -174,3 +174,17 @@ func TestOrigemCicloCompleto(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestListarSetoresPorOrdemDeCriacao(t *testing.T) {
+	r, _, u := novoRepo(t)
+	ctx := context.Background()
+	for _, c := range [][2]string{{"Zeta", "ZET"}, {"Alfa", "ALF"}} {
+		if _, err := r.CriarSetor(ctx, u, c[0], c[1], nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l, err := r.ListarSetores(ctx, u, true)
+	if err != nil || len(l) != 2 || l[0].Nome != "Zeta" || l[1].Nome != "Alfa" {
+		t.Fatalf("ordem: %v %v", l, err)
+	}
+}

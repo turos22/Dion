@@ -1,0 +1,21 @@
+{
+  "name": "@dion/offline",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "build": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dion/api": "workspace:*",
+    "idb": "8.0.4"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.9",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -165,6 +165,14 @@ Mais: detalhe/edição de tarefa, Configurações (perfil, senha, conta Google, 
 
 Fase 1 entrega Início (sem recomendações), Calendário e Setores; Chat aparece na fase 3. Layout, tipografia e paleta (base azul) decididos com mockups antes de codar a UI.
 
+**Direção visual — "Bússola"** (decidida por Arthur em 2026-12-24, por mockup):
+- Claro, fonte do sistema (`system-ui`), cabeçalho azul-royal `#1F4FE0` com contadores do dia (para hoje, atrasadas, caixa de entrada).
+- Cada setor tem uma cor; o código da tarefa (`ACT-42`) aparece como etiqueta nessa cor. Paleta padrão de setor: `#1F4FE0`, `#EA580C`, `#0EA5A4`, `#7C3AED`, depois `#DB2777`, `#65A30D`.
+- Início: seção **Atrasadas** separada no topo (bloco vermelho claro, `#DC2626`, com "venceu ontem / há N dias"), depois **Para hoje**.
+- Calendário: mês com pontinhos na cor do setor por dia; lista do dia selecionado abaixo.
+- Setores: lista com crachá colorido; árvore indentada com barra de progresso.
+- Modo escuro derivado da mesma paleta.
+
 ## 9. Comportamento offline (abordagem C)
 
 - Cada cliente guarda cópia local do que já carregou: tarefas de hoje, mês corrente do calendário, setores e árvores abertas, cadastros. Mobile: SQLite; web/desktop: IndexedDB (*decisão do Claude*).

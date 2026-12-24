@@ -73,3 +73,17 @@ func TestConfigURLLocalhostExata(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigOrigens(t *testing.T) {
+	base := map[string]string{"DION_BANCO_URL": "postgres://x", "DION_URL_PUBLICA": "https://d.exemplo.com"}
+	base["DION_ORIGENS_PERMITIDAS"] = "https://a.com, wails://localhost"
+	c, err := Carregar(env(base))
+	if err != nil || !reflect.DeepEqual(c.OrigensPermitidas, []string{"https://a.com", "wails://localhost"}) {
+		t.Fatalf("%v %v", c.OrigensPermitidas, err)
+	}
+	base["DION_ORIGENS_PERMITIDAS"] = "https://a.com/x"
+	_, err = Carregar(env(base))
+	if err == nil || !strings.Contains(err.Error(), "DION_ORIGENS_PERMITIDAS") || strings.Contains(err.Error(), "a.com") {
+		t.Fatalf("erro inesperado: %v", err)
+	}
+}

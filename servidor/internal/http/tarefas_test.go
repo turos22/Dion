@@ -1,6 +1,7 @@
 package http
 
 import (
+	"strings"
 	"encoding/json"
 	"testing"
 	"time"
@@ -174,5 +175,25 @@ func TestIsolamentoUsuarios(t *testing.T) {
 	st, m := c.chamar("GET", "/tarefas/"+tar["id"].(string), b, nil)
 	if st != 404 || m["codigo"] != "nao_encontrado" {
 		t.Fatalf("veio %d %v", st, m)
+	}
+}
+
+func TestHojeAtrasadaTemFim(t *testing.T) {
+	c := novoCenario(t)
+	a := c.entrarComConta()
+	setor := c.criarSetor(a, "ACT")
+	c.criarTarefa(a, map[string]any{"setor_id": setor, "nome": "Velha", "dia_inteiro": true,
+		"inicio_dia": "2020-01-01", "fim_dia": "2020-01-02"})
+	st, m := c.chamar("GET", "/hoje", a, nil)
+	if st != 200 {
+		t.Fatalf("%d %v", st, m)
+	}
+	atr := m["atrasadas"].([]any)
+	if len(atr) != 1 {
+		t.Fatalf("atrasadas: %v", m)
+	}
+	fim, ok := atr[0].(map[string]any)["fim"].(string)
+	if !ok || !strings.HasPrefix(fim, "2020-01-0") {
+		t.Fatalf("fim: %v", atr[0])
 	}
 }
