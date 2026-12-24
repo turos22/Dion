@@ -215,19 +215,21 @@ function Cadastros({ tipo, titulo, singular, itens, online }: { tipo: Cadastro; 
 }
 
 function Sair() {
-  const { sessao, cache, fila, queryClient } = useDion();
+  const { sessao, cache, fila, queryClient, marcarAnonimo } = useDion();
   const navegar = useNavigate();
   const [pendentes, setPendentes] = useState<number | null>(null);
+  const [saindo, setSaindo] = useState(false);
 
   const sair = async () => {
-    try {
-      await sessao.sair();
-    } catch {
-      // sem conexão: segue limpando localmente
-    }
-    for (let i = 0; i < 100 && queryClient.isFetching() > 0; i++) await new Promise((r) => setTimeout(r, 20));
-    await Promise.allSettled([cache.limparTudo(), fila.limparTudo()]);
-    await navegar("/entrar", { replace: true });
+    setSaindo(true);
+    await queryClient.cancelQueries();
+    await sessao.sair().catch(() => undefined);
+    marcarAnonimo();
+    aplicarTema("sistema");
+    const limpezas = await Promise.allSettled([cache.limparTudo(), fila.limparTudo()]);
+    const falhou = limpezas.some((l) => l.status === "rejected");
+    if (falhou) console.error("falha ao apagar os dados locais no logout");
+    await navegar("/entrar", { replace: true, state: falhou ? { aviso: "Não foi possível apagar os dados locais deste aparelho." } : null });
     queryClient.clear();
   };
 
@@ -240,7 +242,7 @@ function Sair() {
   return (
     <section className="cartao-setor" aria-label="Sessão">
       <div className="acoes">
-        <button type="button" className="botao secundario" onClick={() => void pedir()}>Sair</button>
+        <button type="button" className="botao secundario" disabled={saindo} onClick={() => void pedir()}>Sair</button>
       </div>
       {pendentes !== null && (
         <Confirmacao

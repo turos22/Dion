@@ -124,4 +124,54 @@ describe("Configuracoes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(chamadas.some((c) => c.caminho === "DELETE /categorias/c1")).toBe(true));
   });
+
+  it("SairPendura: /auth/sair sem resposta não trava; vai a /entrar com armazenamento limpo", async () => {
+    const { fetchFn } = servidor({ "POST /auth/sair": () => new Promise<Response>(() => {}) });
+    const armazenamento = armazenamentoFalso("r0");
+    const { router } = await montar("/configuracoes", fetchFn, armazenamento);
+    fireEvent.click(await screen.findByRole("button", { name: "Sair" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
+    expect(await armazenamento.lerRenovacao()).toBeNull();
+  });
+
+  it("SairLeituraLenta: leitura que termina após o logout não regrava o cache", async () => {
+    let liberar!: () => void;
+    const porta = new Promise<void>((r) => (liberar = r));
+    const { fetchFn } = servidor({
+      "GET /eu": async () => {
+        await porta;
+        return resposta(200, { id: "u1", nome: "Arthur", email: "a@x.com", tem_senha: true, google_vinculado: true });
+      },
+    });
+    const { router, deps } = await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"));
+    fireEvent.click(await screen.findByRole("button", { name: "Sair" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
+    liberar();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await deps.cache.ler("eu")).toBeNull();
+  });
+
+  it("SairFalhaLimpeza: se apagar o cache falhar, avisa e encerra a sessão mesmo assim", async () => {
+    const erroLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fetchFn } = servidor();
+    const armazenamento = armazenamentoFalso("r0");
+    const { router, deps } = await montar("/configuracoes", fetchFn, armazenamento);
+    vi.spyOn(deps.cache, "limparTudo").mockRejectedValue(new Error("falha"));
+    fireEvent.click(await screen.findByRole("button", { name: "Sair" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Não foi possível apagar os dados locais deste aparelho/);
+    expect(await armazenamento.lerRenovacao()).toBeNull();
+    expect(erroLog).toHaveBeenCalled();
+  });
+
+  it("SairRestauraTema: volta data-tema para sistema e não volta à tela protegida", async () => {
+    const { fetchFn } = servidor();
+    const { router } = await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"));
+    fireEvent.click(await screen.findByRole("radio", { name: "Escuro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sair" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
+    expect(document.documentElement.dataset.tema).toBe("sistema");
+    await router.navigate("/configuracoes");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
+  });
 });

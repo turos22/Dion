@@ -16,7 +16,7 @@ export type Dependencias = {
 
 export type EstadoSessao = "verificando" | "autenticado" | "anonimo";
 
-type ValorDion = Dependencias & { estado: EstadoSessao; marcarAutenticado: () => void };
+type ValorDion = Dependencias & { estado: EstadoSessao; marcarAutenticado: () => void; marcarAnonimo: () => void };
 
 const ContextoDion = createContext<ValorDion | null>(null);
 
@@ -27,6 +27,11 @@ export function DionProvider({ deps, children }: { deps: Dependencias; children:
   const marcarAutenticado = useCallback(() => {
     logado.current = true;
     setEstado("autenticado");
+  }, []);
+
+  const marcarAnonimo = useCallback(() => {
+    logado.current = false;
+    setEstado("anonimo");
   }, []);
 
   useEffect(() => {
@@ -51,7 +56,7 @@ export function DionProvider({ deps, children }: { deps: Dependencias; children:
     };
   }, [deps.sessao]);
 
-  const valor = useMemo(() => ({ ...deps, estado, marcarAutenticado }), [deps, estado, marcarAutenticado]);
+  const valor = useMemo(() => ({ ...deps, estado, marcarAutenticado, marcarAnonimo }), [deps, estado, marcarAutenticado, marcarAnonimo]);
 
   return (
     <ContextoDion.Provider value={valor}>

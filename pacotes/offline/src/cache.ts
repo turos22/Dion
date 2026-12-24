@@ -18,9 +18,16 @@ export function abrirBanco(nome = "dion"): Promise<BancoOffline> {
 }
 
 export class Cache {
+  private geracao = 0;
+
   constructor(private b: BancoOffline) {}
 
-  async gravar(chave: string, valor: unknown): Promise<void> {
+  epoca(): number {
+    return this.geracao;
+  }
+
+  async gravar(chave: string, valor: unknown, epoca?: number): Promise<void> {
+    if (epoca !== undefined && epoca !== this.geracao) return;
     await this.b.put("cache", { valor, gravadoEm: Date.now() }, chave);
   }
 
@@ -30,6 +37,7 @@ export class Cache {
   }
 
   async limparTudo(): Promise<void> {
+    this.geracao++;
     await this.b.clear("cache");
   }
 }

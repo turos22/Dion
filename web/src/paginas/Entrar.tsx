@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useDion } from "../contexto";
 import { LayoutPublico, mensagemDeErro } from "../comum/LayoutPublico";
 
@@ -60,7 +60,8 @@ export function Entrar() {
   const navegar = useNavigate();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
+  const aviso = (useLocation().state as { aviso?: string } | null)?.aviso ?? null;
+  const [erro, setErro] = useState<string | null>(aviso);
   const [enviando, setEnviando] = useState(false);
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 

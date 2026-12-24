@@ -45,9 +45,11 @@ export class Sessao {
     const renovacao = await this.armazenamento.lerRenovacao();
     this.token = null;
     try {
-      if (renovacao) await this.enviar("/auth/sair", { renovacao });
-    } finally {
       await this.armazenamento.limpar();
+    } finally {
+      if (renovacao) {
+        this.enviar("/auth/sair", { renovacao }, AbortSignal.timeout(5000)).catch(() => undefined);
+      }
     }
   }
 
@@ -103,11 +105,12 @@ export class Sessao {
     await this.armazenamento.gravarRenovacao(s.renovacao);
   }
 
-  private enviar(caminho: string, corpo: unknown): Promise<Response> {
+  private enviar(caminho: string, corpo: unknown, signal?: AbortSignal): Promise<Response> {
     return this.fetchFn(this.baseUrl.replace(/\/$/, "") + caminho, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(corpo),
+      signal,
     });
   }
 }
