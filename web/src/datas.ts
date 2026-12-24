@@ -49,3 +49,34 @@ export function diasDoMes(ano: number, mes: number): { data: string; doMes: bool
   }
   return dias;
 }
+
+function partesNoFuso(ms: number, fuso: string) {
+  const p = new Intl.DateTimeFormat("en-CA", {
+    timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(ms));
+  const v = (t: string) => p.find((x) => x.type === t)!.value;
+  return { data: `${v("year")}-${v("month")}-${v("day")}`, hora: `${v("hour")}:${v("minute")}` };
+}
+
+export function localNoFuso(iso: string, fuso: string): string {
+  const { data, hora } = partesNoFuso(new Date(iso).getTime(), fuso);
+  return `${data}T${hora}`;
+}
+
+export function instanteNoFuso(local: string, fuso: string): string {
+  const [data, hora = "00:00"] = local.split("T") as [string, string?];
+  const [h, mi] = hora.split(":").map(Number) as [number, number];
+  const alvo = utc(data) + (h * 60 + mi) * 60_000;
+  let t = alvo;
+  for (let i = 0; i < 2; i++) {
+    const p = partesNoFuso(t, fuso);
+    const [ph, pm] = p.hora.split(":").map(Number) as [number, number];
+    t += alvo - (utc(p.data) + (ph * 60 + pm) * 60_000);
+  }
+  return new Date(t).toISOString();
+}
+
+export function diaMes(iso: string, fuso: string): string {
+  const [, m, d] = diaNoFuso(iso, fuso).split("-");
+  return `${d}/${m}`;
+}

@@ -8,7 +8,7 @@ import { diaDoPrazo, useHoje } from "../dados/hoje";
 import { useEmAberto, type Item } from "../dados/emAberto";
 import { usePreferencias } from "../dados/preferencias";
 import { useCorDoSetor } from "../dados/setores";
-import { useConclusao, useFilaPendente } from "../dados/tarefas";
+import { useConclusao, useCriacoesPendentes, useFilaPendente } from "../dados/tarefas";
 import { useOnline } from "../dados/leitura";
 
 export function Inicio() {
@@ -19,6 +19,7 @@ export function Inicio() {
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
   const online = useOnline();
   const pendentes = useFilaPendente();
+  const criacoes = useCriacoesPendentes();
   const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
   const [aberto, setAberto] = useState(false);
 
@@ -60,6 +61,24 @@ export function Inicio() {
                 const meta = prazo ? textoVenceu(diasEntre(prazo, dados.data)) : "atrasada";
                 return <Linha key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onMarcar={() => void marcar(i, dados.data, true)} />;
               })}
+            </ul>
+          </>
+        )}
+        {criacoes.length > 0 && (
+          <>
+            <Secao titulo="Pendentes de envio" contagem={criacoes.length} />
+            <ul className="lista">
+              {criacoes.map((c) => (
+                <li key={c.id} className="linha">
+                  <span className="chk" aria-hidden="true" />
+                  <div className="linha-corpo">
+                    <div>{(c.corpo as { nome: string }).nome}</div>
+                    <div className="linha-meta">
+                      <span className="meta pendente">pendente de envio</span>
+                    </div>
+                  </div>
+                </li>
+              ))}
             </ul>
           </>
         )}

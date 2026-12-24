@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { AvisoOffline } from "../comum/AvisoOffline";
 import { BarraProgresso } from "../comum/BarraProgresso";
 import { Codigo } from "../comum/Codigo";
-import { diaNoFuso } from "../datas";
+import { diaMes } from "../datas";
 import { useOnline } from "../dados/leitura";
 import { usePreferencias } from "../dados/preferencias";
 import { useAcoesSetor, useArvore, useCorDoSetor, useTodosSetores, type NoArvore } from "../dados/setores";
@@ -12,10 +12,7 @@ const NIVEIS_ABERTOS = 2;
 
 function periodo(no: NoArvore, fuso: string): string {
   const { inicio, fim } = no.tarefa.periodo_efetivo;
-  const dm = (iso: string) => {
-    const [, m, d] = diaNoFuso(iso, fuso).split("-");
-    return `${d}/${m}`;
-  };
+  const dm = (iso: string) => diaMes(iso, fuso);
   if (inicio && fim) return `${dm(inicio)} – ${dm(fim)}`;
   return dm((inicio ?? fim) as string);
 }

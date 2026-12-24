@@ -4,6 +4,8 @@ import { Inicio } from "./paginas/Inicio";
 import { Calendario } from "./paginas/Calendario";
 import { Setores } from "./paginas/Setores";
 import { Setor } from "./paginas/Setor";
+import { Tarefa } from "./paginas/Tarefa";
+import { NovaTarefa } from "./paginas/NovaTarefa";
 import { Casca } from "./layout/Casca";
 import { Entrar } from "./paginas/Entrar";
 import { DefinirSenha } from "./paginas/DefinirSenha";
@@ -36,8 +38,8 @@ export const rotas: RouteObject[] = [
       { path: "calendario", Component: Calendario },
       { path: "setores", Component: Setores },
       { path: "setores/:id", Component: Setor },
-      { path: "tarefas/nova", element: <Provisoria titulo="Nova tarefa" /> },
-      { path: "tarefas/:id", element: <Provisoria titulo="Tarefa" /> },
+      { path: "tarefas/nova", Component: NovaTarefa },
+      { path: "tarefas/:id", Component: Tarefa },
       { path: "configuracoes", element: <Provisoria titulo="Configurações" /> },
     ],
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataLonga, diaNoFuso, diasDesde, diasDoMes, diasEntre, formatarDiaLongo, hojeNoFuso, textoVenceu } from "./datas";
+import { dataLonga, diaNoFuso, diasDesde, diasDoMes, diasEntre, formatarDiaLongo, hojeNoFuso, textoVenceu, instanteNoFuso, localNoFuso, diaMes } from "./datas";
 
 describe("datas", () => {
   it("diaNoFuso usa o fuso informado", () => {
@@ -35,5 +35,14 @@ describe("datas do calendário", () => {
   it("diasDesde e formatarDiaLongo", () => {
     expect(diasDesde("2026-12-21", "2026-12-24")).toBe(3);
     expect(formatarDiaLongo("2026-12-24")).toBe("quinta, 24 de dezembro");
+  });
+});
+
+describe("datas com hora no fuso", () => {
+  it("converte hora local do fuso em instante e volta", () => {
+    expect(instanteNoFuso("2026-12-24T23:30", "America/Sao_Paulo")).toBe("2026-12-25T02:30:00.000Z");
+    expect(instanteNoFuso("2026-07-01T08:00", "Europe/Lisbon")).toBe("2026-07-01T07:00:00.000Z");
+    expect(localNoFuso("2026-12-25T02:30:00Z", "America/Sao_Paulo")).toBe("2026-12-24T23:30");
+    expect(diaMes("2026-12-25T02:30:00Z", "America/Sao_Paulo")).toBe("24/12");
   });
 });
