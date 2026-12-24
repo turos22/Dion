@@ -7,6 +7,10 @@ banco=dion-banco-teste
 export DION_E2E_EMAIL=e2e@dion.test
 export DION_E2E_SENHA=senha-e2e-somente-teste
 porta=8080
+if (exec 3<>"/dev/tcp/127.0.0.1/$porta") 2>/dev/null; then
+  echo "erro: a porta $porta já está em uso; libere-a antes de rodar o e2e" >&2
+  exit 1
+fi
 tmp=$(mktemp -d)
 pid=""
 
@@ -40,11 +44,17 @@ SQL
 
 "$tmp/dion" servir >"$tmp/servidor.log" 2>&1 &
 pid=$!
+pronto=0
 for _ in $(seq 1 50); do
-  curl -sf "http://localhost:$porta/" >/dev/null && break
+  if curl -sf "http://localhost:$porta/" >/dev/null; then pronto=1; break; fi
   kill -0 "$pid" 2>/dev/null || { cat "$tmp/servidor.log"; exit 1; }
   sleep 0.2
 done
+if [ "$pronto" -ne 1 ]; then
+  echo "erro: servidor não respondeu em 10s" >&2
+  cat "$tmp/servidor.log"
+  exit 1
+fi
 
 export E2E_URL=http://localhost:$porta
 if ! (cd "$raiz/web" && pnpm exec playwright test "$@"); then

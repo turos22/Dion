@@ -14,7 +14,7 @@ tasks:
     summary: Gera o binário do Dion desktop em bin/
     deps: [frontend]
     cmds:
-      - go build -o bin/dion-desktop{{if eq OS "windows"}}.exe{{end}} .
+      - go build -tags production -o bin/dion-desktop{{if eq OS "windows"}}.exe{{end}} .
 
   run:
     deps: [build]

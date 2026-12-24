@@ -21,7 +21,7 @@ export function mapearResposta(status: number, corpo: unknown): ResultadoEnvio {
   if (status >= 200 && status < 300) return "ok";
   const c = (corpo ?? {}) as { codigo?: string; mensagem?: string };
   if (status === 409 && c.codigo === "idempotencia_em_andamento") return "repetir";
-  if (status >= 500) return "repetir";
+  if (status >= 500 || status === 408 || status === 425 || status === 429) return "repetir";
   return { erro: { codigo: c.codigo ?? "desconhecido", mensagem: c.mensagem ?? "" } };
 }
 

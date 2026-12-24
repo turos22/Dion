@@ -176,6 +176,10 @@ describe("mapearResposta", () => {
     expect(mapearResposta(401, null)).toEqual({ erro: { codigo: "desconhecido", mensagem: "" } });
   });
 
+  it("MapearRespostaTransitorios", () => {
+    for (const status of [408, 425, 429]) expect(mapearResposta(status, {})).toBe("repetir");
+  });
+
   it("MapearErro", () => {
     expect(mapearErro(new TypeError("Failed to fetch"))).toBe("repetir");
     expect(mapearErro(new ErroApi(503, "sessao_indisponivel", "m"))).toBe("repetir");
