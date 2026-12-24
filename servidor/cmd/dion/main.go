@@ -68,7 +68,7 @@ func comando(saida io.Writer, getenv func(string) string, f func(context.Context
 
 func migrar(ctx context.Context, cfg config.Config, saida io.Writer) error {
 	if err := banco.Migrar(ctx, cfg.BancoURL); err != nil {
-		return err
+		return errors.New("falha ao migrar o banco")
 	}
 	fmt.Fprintln(saida, "migrações aplicadas")
 	return nil
@@ -99,7 +99,7 @@ func contaCriar(args []string, getenv func(string) string, saida io.Writer) int 
 	defer cancelar()
 	pool, err := banco.Abrir(ctx, cfg.BancoURL)
 	if err != nil {
-		fmt.Fprintln(saida, "erro:", err)
+		fmt.Fprintln(saida, "erro: falha ao conectar ao banco")
 		return 1
 	}
 	defer pool.Close()
@@ -124,21 +124,19 @@ func contaCriar(args []string, getenv func(string) string, saida io.Writer) int 
 func servir(ctx context.Context, cfg config.Config, _ io.Writer) error {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	if err := banco.Migrar(ctx, cfg.BancoURL); err != nil {
-		return err
+		return errors.New("falha ao migrar o banco")
 	}
 	pool, err := banco.Abrir(ctx, cfg.BancoURL)
 	if err != nil {
-		return err
+		return errors.New("falha ao conectar ao banco")
 	}
 	defer pool.Close()
 
-	var rem email.Remetente = &email.Falso{}
+	rem := email.NovoDescartar(log)
 	if cfg.SMTPHost != "" {
 		rem = email.NovoSMTP(cfg.SMTPHost, cfg.SMTPPorta, cfg.SMTPUsuario, cfg.SMTPSenha, cfg.SMTPDe)
-	} else {
-		log.Warn("SMTP não configurado; e-mails não serão enviados")
 	}
-	dep := dionhttp.Dependencias{Pool: pool}
+	dep := dionhttp.Dependencias{Pool: pool, AtrasDeProxy: cfg.AtrasDeProxy}
 	if len(cfg.GoogleClientIDs) > 0 {
 		v, err := contas.NovoVerificadorGoogle(ctx, cfg.GoogleClientIDs)
 		if err != nil {

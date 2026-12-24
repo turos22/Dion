@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -35,8 +36,7 @@ func Carregar(getenv func(string) string) (Config, error) {
 	if c.URLPublica == "" {
 		return Config{}, fmt.Errorf("variável DION_URL_PUBLICA é obrigatória")
 	}
-	if !strings.HasPrefix(c.URLPublica, "https://") &&
-		!strings.HasPrefix(c.URLPublica, "http://localhost") {
+	if !urlPublicaValida(c.URLPublica) {
 		return Config{}, fmt.Errorf("variável DION_URL_PUBLICA deve começar com https:// (ou http://localhost)")
 	}
 	if p := getenv("DION_SMTP_PORTA"); p != "" {
@@ -53,4 +53,19 @@ func Carregar(getenv func(string) string) (Config, error) {
 	}
 	c.AtrasDeProxy = getenv("DION_ATRAS_DE_PROXY") == "1"
 	return c, nil
+}
+
+func urlPublicaValida(bruta string) bool {
+	u, err := url.Parse(bruta)
+	if err != nil || u.Host == "" || u.User != nil {
+		return false
+	}
+	if u.Scheme == "https" {
+		return true
+	}
+	switch u.Hostname() {
+	case "localhost", "127.0.0.1", "::1":
+		return u.Scheme == "http"
+	}
+	return false
 }

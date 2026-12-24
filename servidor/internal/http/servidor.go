@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/turos22/Dion/servidor/internal/cadastros"
@@ -25,6 +24,8 @@ type Dependencias struct {
 	Tarefas    *tarefas.Servico
 	Calendario *calendario.Consulta
 	Pool       *pgxpool.Pool
+
+	AtrasDeProxy bool
 }
 
 type servidor struct {
@@ -42,7 +43,7 @@ func Montar(d Dependencias) http.Handler {
 		BaseURL:          prefixoAPI,
 		ErrorHandlerFunc: erroDeRequisicao,
 	})
-	return borda(d.Contas, os.Getenv("DION_ATRAS_DE_PROXY") == "1", idempotencia(d.Pool, presenca(rotas)))
+	return borda(d.Contas, d.AtrasDeProxy, idempotencia(d.Pool, presenca(rotas)))
 }
 
 func (s *servidor) Saude(context.Context, SaudeRequestObject) (SaudeResponseObject, error) {

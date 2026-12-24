@@ -59,3 +59,17 @@ func TestConfigPortaInvalida(t *testing.T) {
 		t.Fatalf("veio %v", err)
 	}
 }
+
+func TestConfigURLLocalhostExata(t *testing.T) {
+	for _, u := range []string{"http://localhost.evil.com", "http://localhost@host.com", "http://localhostx:8080"} {
+		_, err := Carregar(env(map[string]string{"DION_BANCO_URL": "postgres://x", "DION_URL_PUBLICA": u}))
+		if err == nil {
+			t.Errorf("%q deveria ser rejeitada", u)
+		}
+	}
+	for _, u := range []string{"http://localhost:8080", "http://127.0.0.1:9", "http://[::1]:8080", "https://a.com"} {
+		if _, err := Carregar(env(map[string]string{"DION_BANCO_URL": "postgres://x", "DION_URL_PUBLICA": u})); err != nil {
+			t.Errorf("%q deveria ser aceita: %v", u, err)
+		}
+	}
+}
