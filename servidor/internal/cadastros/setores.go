@@ -58,6 +58,10 @@ func normalizarPrefixo(p string) (string, error) {
 
 const colunasSetor = `id, nome, prefixo, cor, arquivado`
 
+// proximoNumeroSQL continua a numeração já usada pelo prefixo $3 nas tarefas do usuário $1.
+const proximoNumeroSQL = `(SELECT 1 + COALESCE(MAX(substring(codigo FROM char_length($3) + 2)::bigint), 0)
+	FROM tarefas WHERE usuario_id = $1 AND codigo ~ ('^' || $3 || '-[0-9]+$'))`
+
 func lerSetor(l pgx.Row) (Setor, error) {
 	var s Setor
 	err := l.Scan(&s.ID, &s.Nome, &s.Prefixo, &s.Cor, &s.Arquivado)
@@ -70,7 +74,8 @@ func (r *Repositorio) CriarSetor(ctx context.Context, usuarioID uuid.UUID, nome,
 		return Setor{}, err
 	}
 	s, err := lerSetor(r.pool.QueryRow(ctx,
-		`INSERT INTO setores (usuario_id, nome, prefixo, cor) VALUES ($1, $2, $3, $4) RETURNING `+colunasSetor,
+		`INSERT INTO setores (usuario_id, nome, prefixo, cor, proximo_numero)
+		 VALUES ($1, $2, $3, $4, `+proximoNumeroSQL+`) RETURNING `+colunasSetor,
 		usuarioID, nome, p, cor))
 	if err != nil {
 		return Setor{}, fmt.Errorf("criar setor: %w", traduzirErro(err))
@@ -103,8 +108,10 @@ func (r *Repositorio) EditarSetor(ctx context.Context, usuarioID, id uuid.UUID, 
 		return Setor{}, err
 	}
 	s, err := lerSetor(r.pool.QueryRow(ctx,
-		`UPDATE setores SET nome = $3, prefixo = $4, cor = $5 WHERE id = $1 AND usuario_id = $2 RETURNING `+colunasSetor,
-		id, usuarioID, nome, p, cor))
+		`UPDATE setores SET nome = $2, prefixo = $3, cor = $4,
+		 proximo_numero = CASE WHEN prefixo = $3 THEN proximo_numero ELSE `+proximoNumeroSQL+` END
+		 WHERE usuario_id = $1 AND id = $5 RETURNING `+colunasSetor,
+		usuarioID, nome, p, cor, id))
 	if err != nil {
 		return Setor{}, fmt.Errorf("editar setor: %w", traduzirErro(err))
 	}

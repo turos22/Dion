@@ -81,7 +81,7 @@ func TestCodigoImutavelAoEditarPrefixo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.Codigo != "ACT-1" || t2.Codigo != "ACX-2" {
+	if o.Codigo != "ACT-1" || t2.Codigo != "ACX-1" {
 		t.Fatalf("códigos: %s %s", o.Codigo, t2.Codigo)
 	}
 }
@@ -355,5 +355,25 @@ func TestTarefaDeOutroUsuario(t *testing.T) {
 	}
 	if _, err := a.s.Arvore(ctx, outro, a.act); !errors.Is(err, ErrNaoEncontrado) {
 		t.Fatalf("árvore: %v", err)
+	}
+}
+
+func TestPrefixoReusadoContinuaNumeracao(t *testing.T) {
+	a := novoAmbiente(t)
+	ctx := context.Background()
+	a.criar(t, EntradaTarefa{SetorID: &a.act})
+	if _, err := a.setores.EditarSetor(ctx, a.u, a.act, "Activit", "XYZ", nil); err != nil {
+		t.Fatal(err)
+	}
+	b, err := a.setores.CriarSetor(ctx, a.u, "Outro", "ACT", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tf, err := a.s.Criar(ctx, a.u, EntradaTarefa{Nome: "x", SetorID: &b.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tf.Codigo != "ACT-2" {
+		t.Fatalf("código: %s", tf.Codigo)
 	}
 }
