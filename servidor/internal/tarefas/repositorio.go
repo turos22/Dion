@@ -347,3 +347,25 @@ func substituirCategorias(ctx context.Context, tx pgx.Tx, usuarioID, id uuid.UUI
 	}
 	return inserirCategorias(ctx, tx, usuarioID, id, ids)
 }
+
+func carregarOcorrencias(ctx context.Context, q consultor, ids []uuid.UUID) (map[uuid.UUID]map[datas.Data]string, error) {
+	linhas, err := q.Query(ctx, `SELECT tarefa_id, data, estado FROM ocorrencias WHERE tarefa_id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer linhas.Close()
+	r := map[uuid.UUID]map[datas.Data]string{}
+	for linhas.Next() {
+		var id uuid.UUID
+		var d time.Time
+		var estado string
+		if err := linhas.Scan(&id, &d, &estado); err != nil {
+			return nil, err
+		}
+		if r[id] == nil {
+			r[id] = map[datas.Data]string{}
+		}
+		r[id][*tempoParaData(&d)] = estado
+	}
+	return r, linhas.Err()
+}

@@ -201,7 +201,11 @@ func (s *Servico) Obter(ctx context.Context, usuarioID, id uuid.UUID) (Tarefa, e
 	if err != nil {
 		return Tarefa{}, fmt.Errorf("obter tarefa: %w", err)
 	}
-	raizes := montarArvore(lista, loc)
+	prog, err := s.dadosProgresso(ctx, s.pool, lista, loc)
+	if err != nil {
+		return Tarefa{}, err
+	}
+	raizes := montarArvore(lista, loc, prog)
 	if len(raizes) == 0 {
 		return Tarefa{}, ErrNaoEncontrado
 	}
@@ -223,7 +227,11 @@ func (s *Servico) Arvore(ctx context.Context, usuarioID, setorID uuid.UUID) ([]N
 	if err != nil {
 		return nil, fmt.Errorf("árvore do setor: %w", err)
 	}
-	return montarArvore(lista, loc), nil
+	prog, err := s.dadosProgresso(ctx, s.pool, lista, loc)
+	if err != nil {
+		return nil, err
+	}
+	return montarArvore(lista, loc, prog), nil
 }
 
 func (s *Servico) Mover(ctx context.Context, usuarioID, id uuid.UUID, novoPaiID *uuid.UUID, novoSetorID *uuid.UUID) (Tarefa, error) {
@@ -280,7 +288,7 @@ func (s *Servico) Mover(ctx context.Context, usuarioID, id uuid.UUID, novoPaiID 
 			if err != nil {
 				return Tarefa{}, err
 			}
-			if aj, err := ajustesDaSubarvore(montarArvore(lista, loc)[0], lim, loc, true); err != nil || len(aj) > 0 {
+			if aj, err := ajustesDaSubarvore(montarArvore(lista, loc, nil)[0], lim, loc, true); err != nil || len(aj) > 0 {
 				return Tarefa{}, ErrForaDoPeriodo{Limite: *lim}
 			}
 		}
@@ -323,7 +331,7 @@ func (s *Servico) Excluir(ctx context.Context, usuarioID, id uuid.UUID) error {
 	return tx.Commit(ctx)
 }
 
-func montarArvore(lista []*Tarefa, loc *time.Location) []NoArvore {
+func montarArvore(lista []*Tarefa, loc *time.Location, prog *dadosProgresso) []NoArvore {
 	presentes := map[uuid.UUID]bool{}
 	filhos := map[uuid.UUID][]*Tarefa{}
 	var raizes []*Tarefa
@@ -350,6 +358,9 @@ func montarArvore(lista []*Tarefa, loc *time.Location) []NoArvore {
 			np.Filhos = append(np.Filhos, fp)
 		}
 		no.TemFilhos = len(no.Filhos) > 0
+		if prog != nil && t.Recorrencia != nil {
+			np.Ocorrencias = prog.contagem(t)
+		}
 		no.Progresso = Progresso(np)
 		no.PeriodoEfetivo = periodoEfetivo(no, loc)
 		return no, np
@@ -629,7 +640,7 @@ func (s *Servico) Editar(ctx context.Context, usuarioID, id uuid.UUID, ed Edicao
 	if err != nil {
 		return Tarefa{}, fmt.Errorf("editar tarefa: %w", err)
 	}
-	arvore := montarArvore(lista, loc)
+	arvore := montarArvore(lista, loc, nil)
 	if len(arvore) == 0 {
 		return Tarefa{}, ErrNaoEncontrado
 	}

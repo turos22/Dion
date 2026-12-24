@@ -218,7 +218,7 @@ func TestPersisteCampos(t *testing.T) {
 	if len(o.Janelas) != 1 || o.Janelas[0].Inicio != (datas.HoraDoDia{Hora: 8, Minuto: 30}) || len(o.Janelas[0].DiasSemana) != 2 || o.Janelas[0].DiasSemana[1] != time.Friday {
 		t.Fatalf("janelas: %+v", o.Janelas)
 	}
-	if len(o.Metas) != 2 || !o.Metas[0].Feita || o.Metas[1].Texto != "b" || o.Progresso != 50 {
+	if len(o.Metas) != 2 || !o.Metas[0].Feita || o.Metas[1].Texto != "b" || o.Progresso != 0 {
 		t.Fatalf("metas: %+v progresso %d", o.Metas, o.Progresso)
 	}
 	if o.Recorrencia == nil || o.Recorrencia.Fim == nil || *o.Recorrencia.Fim != fimRegra || o.Recorrencia.DiasSemana[0] != time.Monday {
