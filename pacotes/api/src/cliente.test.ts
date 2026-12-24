@@ -133,4 +133,104 @@ describe("sessão e cliente", () => {
     expect(e.codigo).toBe("conflito_periodo");
     expect(e.detalhes).toEqual({ afetadas: [{ id: 1 }] });
   });
+
+  function montar(renovar: () => Response | Promise<Response>, aceitar = "Bearer novo") {
+    const contagem = { renovar: 0, outras: 0 };
+    const fetchFn = vi.fn(async (entrada: Request | string | URL, init?: RequestInit) => {
+      const req = entrada instanceof Request ? entrada : new Request(entrada, init);
+      const url = new URL(req.url).pathname;
+      if (url === "/api/v1/auth/entrar") return sessaoJson("velho", "r1");
+      if (url === "/api/v1/auth/renovar") {
+        contagem.renovar++;
+        return renovar();
+      }
+      contagem.outras++;
+      return req.headers.get("authorization") === aceitar ? json({ ok: true }) : json({ codigo: "nao_autenticado", mensagem: "x" }, 401);
+    }) as unknown as typeof fetch;
+    return { fetchFn, contagem };
+  }
+
+  for (const [nome, falha] of [
+    ["5xx", () => json({ codigo: "x", mensagem: "x" }, 503)],
+    ["429", () => json({ codigo: "x", mensagem: "x" }, 429)],
+    ["erro de rede", () => Promise.reject(new TypeError("falhou"))],
+  ] as const) {
+    it(`RenovacaoIndisponivel (${nome}): mantém sessão e responde 503 sessao_indisponivel`, async () => {
+      const { fetchFn, contagem } = montar(falha as () => Response);
+      const arm = armazenamentoFalso();
+      const sessao = new Sessao(arm, BASE, fetchFn);
+      const aoExpirar = vi.fn();
+      sessao.aoExpirar(aoExpirar);
+      await sessao.entrar("a@b.c", "senha");
+      const cliente = criarCliente(sessao, BASE, fetchFn);
+
+      const rs = await Promise.all([cliente.GET("/eu"), cliente.GET("/setores")]);
+
+      expect(rs.map((r) => r.response.status)).toEqual([503, 503]);
+      expect((rs[0]!.error as { codigo: string }).codigo).toBe("sessao_indisponivel");
+      expect(contagem.renovar).toBe(1);
+      expect(aoExpirar).not.toHaveBeenCalled();
+      expect(arm.limpar).not.toHaveBeenCalled();
+      expect(await arm.lerRenovacao()).toBe("r1");
+    });
+  }
+
+  it("ExpiracaoConcorrente: 3 GETs, renovação 401 -> 1 renovação, 1 aoExpirar, 1 limpar", async () => {
+    const { fetchFn, contagem } = montar(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+      return json({ codigo: "x", mensagem: "x" }, 401);
+    });
+    const arm = armazenamentoFalso();
+    const sessao = new Sessao(arm, BASE, fetchFn);
+    const aoExpirar = vi.fn();
+    sessao.aoExpirar(aoExpirar);
+    await sessao.entrar("a@b.c", "senha");
+    const cliente = criarCliente(sessao, BASE, fetchFn);
+
+    const rs = await Promise.all([cliente.GET("/eu"), cliente.GET("/setores"), cliente.GET("/categorias")]);
+
+    expect(rs.map((r) => r.response.status)).toEqual([401, 401, 401]);
+    expect(contagem.renovar).toBe(1);
+    expect(aoExpirar).toHaveBeenCalledTimes(1);
+    expect(arm.limpar).toHaveBeenCalledTimes(1);
+  });
+
+  it("TokenDefasado: 401 com token já trocado repete direto, sem nova renovação", async () => {
+    const { fetchFn, contagem } = montar(() => sessaoJson("novo"));
+    const sessao = new Sessao(armazenamentoFalso(), BASE, fetchFn);
+    await sessao.entrar("a@b.c", "senha");
+    const cliente = criarCliente(sessao, BASE, fetchFn);
+    const original = fetchFn as unknown as ReturnType<typeof vi.fn>;
+    const impl = original.getMockImplementation() as (e: Request | string | URL, i?: RequestInit) => Promise<Response>;
+    let primeira = true;
+    original.mockImplementation(async (e: Request | string | URL, i?: RequestInit) => {
+      const req = e instanceof Request ? e : new Request(e, i);
+      if (primeira && new URL(req.url).pathname === "/api/v1/eu") {
+        primeira = false;
+        await sessao.renovar();
+        return json({ codigo: "nao_autenticado", mensagem: "x" }, 401);
+      }
+      return impl(e, i);
+    });
+    expect(sessao.acesso()).toBe("velho");
+
+    const { response } = await cliente.GET("/eu");
+
+    expect(response.status).toBe(200);
+    expect(contagem.renovar).toBe(1);
+  });
+
+  it("OuvinteComDefeito: exceção de um ouvinte não impede os demais", async () => {
+    const { fetchFn } = montar(() => json({ codigo: "x", mensagem: "x" }, 401));
+    const sessao = new Sessao(armazenamentoFalso(), BASE, fetchFn);
+    const segundo = vi.fn();
+    sessao.aoExpirar(() => {
+      throw new Error("boom");
+    });
+    sessao.aoExpirar(segundo);
+    await sessao.entrar("a@b.c", "senha");
+
+    expect(await sessao.renovar()).toBe("expirada");
+    expect(segundo).toHaveBeenCalledTimes(1);
+  });
 });

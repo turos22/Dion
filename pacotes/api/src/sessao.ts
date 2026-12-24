@@ -9,9 +9,11 @@ export interface ArmazenamentoSessao {
   limpar(): Promise<void>;
 }
 
+export type ResultadoRenovacao = "ok" | "expirada" | "indisponivel";
+
 export class Sessao {
   private token: string | null = null;
-  private emVoo: Promise<boolean> | null = null;
+  private emVoo: Promise<ResultadoRenovacao> | null = null;
   private ouvintes: Array<() => void> = [];
 
   constructor(
@@ -46,31 +48,42 @@ export class Sessao {
     }
   }
 
-  renovar(): Promise<boolean> {
+  renovar(): Promise<ResultadoRenovacao> {
     this.emVoo ??= this.renovarAgora().finally(() => {
       this.emVoo = null;
     });
     return this.emVoo;
   }
 
-  private async renovarAgora(): Promise<boolean> {
+  private async renovarAgora(): Promise<ResultadoRenovacao> {
     const renovacao = await this.armazenamento.lerRenovacao();
     if (renovacao) {
+      let r: Response;
       try {
-        const r = await this.enviar("/auth/renovar", { renovacao });
-        if (r.ok) {
-          await this.guardar((await r.json()) as Esquemas["Sessao"]);
-          return true;
-        }
-        if (r.status >= 500) return false;
+        r = await this.enviar("/auth/renovar", { renovacao });
       } catch {
-        return false;
+        return "indisponivel";
       }
+      if (r.ok) {
+        try {
+          await this.guardar((await r.json()) as Esquemas["Sessao"]);
+        } catch {
+          return "indisponivel";
+        }
+        return "ok";
+      }
+      if (![400, 401, 403].includes(r.status)) return "indisponivel";
     }
     this.token = null;
     await this.armazenamento.limpar();
-    this.ouvintes.forEach((fn) => fn());
-    return false;
+    for (const fn of this.ouvintes) {
+      try {
+        fn();
+      } catch {
+        // ouvinte com defeito não impede os demais
+      }
+    }
+    return "expirada";
   }
 
   private async criar(caminho: string, corpo: unknown): Promise<void> {
