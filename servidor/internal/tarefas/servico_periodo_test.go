@@ -117,6 +117,13 @@ func TestEncolherSemConfirmar(t *testing.T) {
 	if *o.FimDia != *dez(31) {
 		t.Fatalf("pai gravado: %v", o.FimDia)
 	}
+	f, err := a.s.Obter(ctx, a.u, filho.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *f.InicioDia != *dez(20) || *f.FimDia != *dez(25) {
+		t.Fatalf("filho gravado: %v–%v", f.InicioDia, f.FimDia)
+	}
 }
 
 func TestEncolherConfirmado(t *testing.T) {
@@ -125,8 +132,14 @@ func TestEncolherConfirmado(t *testing.T) {
 	if _, err := a.s.Editar(ctx, a.u, pai.ID, EdicaoTarefa{FimDia: pp(*dez(15))}, true); err != nil {
 		t.Fatal(err)
 	}
-	p, _ := a.s.Obter(ctx, a.u, pai.ID)
-	f, _ := a.s.Obter(ctx, a.u, filho.ID)
+	p, err := a.s.Obter(ctx, a.u, pai.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := a.s.Obter(ctx, a.u, filho.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	conferirPeriodo(t, p.PeriodoEfetivo, dez(1), dez(15))
 	if *f.InicioDia != *dez(15) || *f.FimDia != *dez(15) {
 		t.Fatalf("filho: %v–%v", f.InicioDia, f.FimDia)
@@ -143,7 +156,10 @@ func TestEncolherAjustaRecorrente(t *testing.T) {
 	if _, err := a.s.Editar(ctx, a.u, pai.ID, EdicaoTarefa{FimDia: pp(*dez(15))}, true); err != nil {
 		t.Fatal(err)
 	}
-	o, _ := a.s.Obter(ctx, a.u, rec.ID)
+	o, err := a.s.Obter(ctx, a.u, rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if o.Recorrencia.Inicio != *dez(15) || *o.Recorrencia.Fim != *dez(15) {
 		t.Fatalf("regra: %+v", o.Recorrencia)
 	}
@@ -250,5 +266,66 @@ func TestEditarCamposEIsolamento(t *testing.T) {
 	}
 	if _, err := a.s.Editar(ctx, outro, tf.ID, EdicaoTarefa{Nome: &nome}, false); !errors.Is(err, ErrNaoEncontrado) {
 		t.Fatalf("outro usuário: %v", err)
+	}
+}
+
+func TestEncolherPaiComHorasAjustaDiaInteiroParaDentro(t *testing.T) {
+	a := novoAmbiente(t)
+	ctx := context.Background()
+	ini := dez(1).InicioEm(saoPaulo)
+	fim := dez(31).FimEm(saoPaulo)
+	pai := a.criar(t, EntradaTarefa{SetorID: &a.act, Inicio: &ini, Fim: &fim, DatasFixas: true})
+	f := diaInteiro(dez(10), dez(25), false)
+	f.PaiID = &pai.ID
+	filho := a.criar(t, f)
+
+	novoIni := time.Date(2026, 12, 12, 9, 0, 0, 0, saoPaulo)
+	novoFim := time.Date(2026, 12, 15, 10, 0, 0, 0, saoPaulo)
+	_, err := a.s.Editar(ctx, a.u, pai.ID, EdicaoTarefa{Inicio: pp(novoIni), Fim: pp(novoFim)}, false)
+	var conflito ErrConflitoPeriodo
+	if !errors.As(err, &conflito) || len(conflito.Afetadas) != 1 {
+		t.Fatalf("esperava 1 afetada, veio %v", err)
+	}
+	ajustado := conflito.Afetadas[0].Ajustado
+	if _, err := a.s.Editar(ctx, a.u, pai.ID, EdicaoTarefa{Inicio: pp(novoIni), Fim: pp(novoFim)}, true); err != nil {
+		t.Fatal(err)
+	}
+	o, err := a.s.Obter(ctx, a.u, filho.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *o.InicioDia != *dez(13) || *o.FimDia != *dez(14) {
+		t.Fatalf("filho: %v–%v", o.InicioDia, o.FimDia)
+	}
+	lim := Periodo{Inicio: &novoIni, Fim: &novoFim}
+	if err := ValidarDentro(o.PeriodoEfetivo, lim); err != nil {
+		t.Fatalf("filho gravado fora do pai: %+v", o.PeriodoEfetivo)
+	}
+	if !o.PeriodoEfetivo.Inicio.Equal(*ajustado.Inicio) || !o.PeriodoEfetivo.Fim.Equal(*ajustado.Fim) {
+		t.Fatalf("ajustado %+v difere do gravado %+v", ajustado, o.PeriodoEfetivo)
+	}
+}
+
+func TestEncolherSemDiaInteiroDentroFalha(t *testing.T) {
+	a := novoAmbiente(t)
+	ctx := context.Background()
+	ini := dez(1).InicioEm(saoPaulo)
+	fim := dez(31).FimEm(saoPaulo)
+	pai := a.criar(t, EntradaTarefa{SetorID: &a.act, Inicio: &ini, Fim: &fim, DatasFixas: true})
+	f := diaInteiro(dez(10), dez(25), false)
+	f.PaiID = &pai.ID
+	filho := a.criar(t, f)
+	novoIni := time.Date(2026, 12, 15, 9, 0, 0, 0, saoPaulo)
+	novoFim := time.Date(2026, 12, 15, 18, 0, 0, 0, saoPaulo)
+	var fora ErrForaDoPeriodo
+	if _, err := a.s.Editar(ctx, a.u, pai.ID, EdicaoTarefa{Inicio: pp(novoIni), Fim: pp(novoFim)}, true); !errors.As(err, &fora) {
+		t.Fatalf("esperava ErrForaDoPeriodo, veio %v", err)
+	}
+	o, err := a.s.Obter(ctx, a.u, filho.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *o.InicioDia != *dez(10) || *o.FimDia != *dez(25) {
+		t.Fatalf("filho alterado: %v–%v", o.InicioDia, o.FimDia)
 	}
 }

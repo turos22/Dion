@@ -142,7 +142,7 @@ func (s *Servico) Criar(ctx context.Context, usuarioID uuid.UUID, e EntradaTaref
 			return Tarefa{}, err
 		}
 		nova := NoArvore{Tarefa: tarefaDeEntrada(e)}
-		if aj := ajustesDaSubarvore(nova, lim, loc, true); len(aj) > 0 {
+		if aj, err := ajustesDaSubarvore(nova, lim, loc, true); err != nil || len(aj) > 0 {
 			return Tarefa{}, ErrForaDoPeriodo{Limite: *lim}
 		}
 	} else {
@@ -280,7 +280,7 @@ func (s *Servico) Mover(ctx context.Context, usuarioID, id uuid.UUID, novoPaiID 
 			if err != nil {
 				return Tarefa{}, err
 			}
-			if aj := ajustesDaSubarvore(montarArvore(lista, loc)[0], lim, loc, true); len(aj) > 0 {
+			if aj, err := ajustesDaSubarvore(montarArvore(lista, loc)[0], lim, loc, true); err != nil || len(aj) > 0 {
 				return Tarefa{}, ErrForaDoPeriodo{Limite: *lim}
 			}
 		}
@@ -461,10 +461,12 @@ func limiteSob(ctx context.Context, q consultor, usuarioID, paiID uuid.UUID, loc
 	return lim, nil
 }
 
-func ajustarAoLimite(t Tarefa, p, lim Periodo) (Periodo, bool) {
+// ajustarAoLimite devolve o período ajustado e se estava fora; erro se a tarefa
+// usa dias inteiros e nenhum dia inteiro cabe no limite.
+func ajustarAoLimite(t Tarefa, p, lim Periodo, loc *time.Location) (Periodo, bool, error) {
 	semFim := t.Recorrencia != nil && p.Fim == nil && lim.Fim != nil
 	if !semFim && ValidarDentro(p, lim) == nil {
-		return p, false
+		return p, false, nil
 	}
 	a := Ajustar(p, lim)
 	if semFim {
@@ -473,18 +475,58 @@ func ajustarAoLimite(t Tarefa, p, lim Periodo) (Periodo, bool) {
 			a.Inicio = copiar(a.Fim)
 		}
 	}
-	return a, true
+	if t.Recorrencia == nil && !t.DiaInteiro {
+		return a, true, nil
+	}
+	ini, fim := diaParaDentro(a.Inicio, loc, true), diaParaDentro(a.Fim, loc, false)
+	if ini != nil && fim != nil && fim.Antes(*ini) {
+		ultimo := diaParaDentro(lim.Fim, loc, false)
+		if ultimo == nil || (lim.Inicio != nil && ultimo.InicioEm(loc).Before(*lim.Inicio)) {
+			return Periodo{}, true, ErrForaDoPeriodo{Limite: lim}
+		}
+		ini, fim = ultimo, ultimo
+	}
+	var r Periodo
+	if ini != nil {
+		v := ini.InicioEm(loc)
+		r.Inicio = &v
+	}
+	if fim != nil {
+		v := fim.FimEm(loc)
+		r.Fim = &v
+	}
+	return r, true, nil
+}
+
+// diaParaDentro converte um instante no dia inteiro mais próximo para dentro do intervalo.
+func diaParaDentro(t *time.Time, loc *time.Location, inicio bool) *datas.Data {
+	if t == nil {
+		return nil
+	}
+	d := datas.DeInstante(*t, loc)
+	if inicio && !t.Equal(d.InicioEm(loc)) {
+		d = d.Somar(1)
+	}
+	if !inicio && !t.Equal(d.FimEm(loc)) {
+		d = d.Somar(-1)
+	}
+	return &d
 }
 
 // ajustesDaSubarvore lista as tarefas da subárvore que saem do limite herdado,
 // propagando para baixo os períodos já ajustados dos nós fixos.
-func ajustesDaSubarvore(raiz NoArvore, lim *Periodo, loc *time.Location, incluirRaiz bool) []Ajuste {
+func ajustesDaSubarvore(raiz NoArvore, lim *Periodo, loc *time.Location, incluirRaiz bool) ([]Ajuste, error) {
 	var ajustes []Ajuste
+	var falha error
 	var visitar func(n NoArvore, lim *Periodo, checar bool)
 	visitar = func(n NoArvore, lim *Periodo, checar bool) {
 		p := periodoProprio(n.Tarefa, loc)
 		if checar && lim != nil {
-			if a, fora := ajustarAoLimite(n.Tarefa, p, *lim); fora {
+			a, fora, err := ajustarAoLimite(n.Tarefa, p, *lim, loc)
+			if err != nil && falha == nil {
+				falha = err
+			}
+			if fora {
 				ajustes = append(ajustes, Ajuste{TarefaID: n.ID, Codigo: n.Codigo, Nome: n.Nome, Atual: p, Ajustado: a})
 				p = a
 			}
@@ -499,7 +541,7 @@ func ajustesDaSubarvore(raiz NoArvore, lim *Periodo, loc *time.Location, incluir
 		}
 	}
 	visitar(raiz, lim, incluirRaiz)
-	return ajustes
+	return ajustes, falha
 }
 
 func tarefaDeEntrada(e EntradaTarefa) Tarefa {
@@ -620,11 +662,14 @@ func (s *Servico) Editar(ctx context.Context, usuarioID, id uuid.UUID, ed Edicao
 	editada := raiz
 	editada.Tarefa = tarefaDeEntrada(e)
 	if lim != nil {
-		if _, fora := ajustarAoLimite(editada.Tarefa, periodoProprio(editada.Tarefa, loc), *lim); fora {
+		if _, fora, _ := ajustarAoLimite(editada.Tarefa, periodoProprio(editada.Tarefa, loc), *lim, loc); fora {
 			return Tarefa{}, ErrForaDoPeriodo{Limite: *lim}
 		}
 	}
-	ajustes := ajustesDaSubarvore(editada, lim, loc, false)
+	ajustes, err := ajustesDaSubarvore(editada, lim, loc, false)
+	if err != nil {
+		return Tarefa{}, err
+	}
 	if len(ajustes) > 0 && !confirmar {
 		return Tarefa{}, ErrConflitoPeriodo{Afetadas: ajustes}
 	}
