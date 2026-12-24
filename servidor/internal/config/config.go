@@ -1,0 +1,56 @@
+package config
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+type Config struct {
+	BancoURL, Endereco, URLPublica string
+	SMTPHost                       string
+	SMTPPorta                      int
+	SMTPUsuario, SMTPSenha, SMTPDe string
+	GoogleClientIDs                []string
+	AtrasDeProxy                   bool
+}
+
+func Carregar(getenv func(string) string) (Config, error) {
+	c := Config{
+		BancoURL:    getenv("DION_BANCO_URL"),
+		Endereco:    getenv("DION_ENDERECO"),
+		URLPublica:  getenv("DION_URL_PUBLICA"),
+		SMTPHost:    getenv("DION_SMTP_HOST"),
+		SMTPUsuario: getenv("DION_SMTP_USUARIO"),
+		SMTPSenha:   getenv("DION_SMTP_SENHA"),
+		SMTPDe:      getenv("DION_SMTP_DE"),
+		SMTPPorta:   587,
+	}
+	if c.BancoURL == "" {
+		return Config{}, fmt.Errorf("variável DION_BANCO_URL é obrigatória")
+	}
+	if c.Endereco == "" {
+		c.Endereco = ":8080"
+	}
+	if c.URLPublica == "" {
+		return Config{}, fmt.Errorf("variável DION_URL_PUBLICA é obrigatória")
+	}
+	if !strings.HasPrefix(c.URLPublica, "https://") &&
+		!strings.HasPrefix(c.URLPublica, "http://localhost") {
+		return Config{}, fmt.Errorf("variável DION_URL_PUBLICA deve começar com https:// (ou http://localhost)")
+	}
+	if p := getenv("DION_SMTP_PORTA"); p != "" {
+		n, err := strconv.Atoi(p)
+		if err != nil || n <= 0 || n > 65535 {
+			return Config{}, fmt.Errorf("variável DION_SMTP_PORTA deve ser uma porta válida")
+		}
+		c.SMTPPorta = n
+	}
+	for _, id := range strings.Split(getenv("DION_GOOGLE_CLIENT_IDS"), ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			c.GoogleClientIDs = append(c.GoogleClientIDs, id)
+		}
+	}
+	c.AtrasDeProxy = getenv("DION_ATRAS_DE_PROXY") == "1"
+	return c, nil
+}
