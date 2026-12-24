@@ -145,3 +145,24 @@ a { color: var(--cor-primaria); }
 .pts { display: flex; justify-content: center; gap: 2px; height: 5px; margin-top: 2px; align-items: center; }
 .pts i { width: 4px; height: 4px; border-radius: 50%; display: block; }
 .pts b { font-size: 9px; line-height: 4px; }
+
+.setor { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--divisoria); }
+.setor-corpo { flex: 1; min-width: 0; }
+.setor-corpo a { color: var(--texto); text-decoration: none; }
+.tag {
+  width: 34px; height: 34px; border-radius: 9px; color: #fff; display: flex; align-items: center; justify-content: center;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 10px; font-weight: 700; flex: none;
+}
+.cartao-setor { display: flex; flex-direction: column; gap: 12px; padding: 14px 0; }
+.cores { display: flex; gap: 8px; }
+.cor { width: 28px; height: 28px; border-radius: 50%; display: inline-block; cursor: pointer; position: relative; }
+.cor input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.cor.sel { outline: 2px solid var(--texto); outline-offset: 2px; }
+.cor:focus-within { outline: 2px solid var(--cor-primaria); outline-offset: 2px; }
+.voltar { color: inherit; }
+.arvore, .no-filhos { list-style: none; margin: 0; padding: 0; }
+.no-filhos { padding-left: 14px; margin-left: 9px; border-left: 2px solid var(--divisoria); }
+.no { display: flex; align-items: flex-start; gap: 6px; padding: 9px 0; border-bottom: 1px solid var(--divisoria); }
+.no a { color: var(--texto); text-decoration: none; }
+.no.concluido a { text-decoration: line-through; color: var(--texto-2); }
+.no-alternar { width: 20px; height: 20px; flex: none; padding: 0; border: 0; background: transparent; color: var(--texto-2); cursor: pointer; font-size: 13px; }

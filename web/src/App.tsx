@@ -2,6 +2,8 @@ import { createBrowserRouter, Navigate, RouterProvider, type RouteObject } from 
 import { useDion } from "./contexto";
 import { Inicio } from "./paginas/Inicio";
 import { Calendario } from "./paginas/Calendario";
+import { Setores } from "./paginas/Setores";
+import { Setor } from "./paginas/Setor";
 import { Casca } from "./layout/Casca";
 import { Entrar } from "./paginas/Entrar";
 import { DefinirSenha } from "./paginas/DefinirSenha";
@@ -32,8 +34,8 @@ export const rotas: RouteObject[] = [
     children: [
       { index: true, Component: Inicio },
       { path: "calendario", Component: Calendario },
-      { path: "setores", element: <Provisoria titulo="Setores" /> },
-      { path: "setores/:id", element: <Provisoria titulo="Setor" /> },
+      { path: "setores", Component: Setores },
+      { path: "setores/:id", Component: Setor },
       { path: "tarefas/nova", element: <Provisoria titulo="Nova tarefa" /> },
       { path: "tarefas/:id", element: <Provisoria titulo="Tarefa" /> },
       { path: "configuracoes", element: <Provisoria titulo="Configurações" /> },
