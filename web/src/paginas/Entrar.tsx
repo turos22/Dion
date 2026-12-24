@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ehDesktop } from "../desktop";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useDion } from "../contexto";
 import { LayoutPublico, mensagemDeErro } from "../comum/LayoutPublico";
@@ -106,7 +107,7 @@ export function Entrar() {
           Entrar
         </button>
       </form>
-      {clientId && <BotaoGoogle clientId={clientId} desabilitado={enviando} aoCredencial={(t) => void concluir(() => sessao.entrarComGoogle(t))} />}
+      {clientId && !ehDesktop() && <BotaoGoogle clientId={clientId} desabilitado={enviando} aoCredencial={(t) => void concluir(() => sessao.entrarComGoogle(t))} />}
       <div className="links">
         <Link to="/esqueci-senha">Esqueci minha senha</Link>
       </div>

@@ -6,15 +6,34 @@ import { abrirBanco, Cache, Fila, Rede } from "@dion/offline";
 import { DionProvider } from "./contexto";
 import { criarEnviar } from "./offline/sincronizar";
 import { armazenamentoWeb } from "./armazenamentoWeb";
+import type { ArmazenamentoSessao } from "@dion/api";
+import { carregarChamar, ehDesktop } from "./desktop";
+import { criarArmazenamentoDesktop } from "./armazenamentoDesktop";
+import { ConfigurarServidor } from "./paginas/ConfigurarServidor";
 import { aplicarTemaDoCache } from "./tema/aplicar";
 import { App } from "./App";
 import "./tema/tokens.css";
 import "./tema/estilos.css";
 
-const baseUrl = `${import.meta.env.VITE_API_URL ?? ""}/api/v1`;
-
 async function iniciar() {
-  const sessao = new Sessao(armazenamentoWeb, baseUrl);
+  const raiz = createRoot(document.getElementById("raiz")!);
+  let origemApi = import.meta.env.VITE_API_URL ?? "";
+  let armazenamento: ArmazenamentoSessao = armazenamentoWeb;
+  if (ehDesktop()) {
+    const chamar = await carregarChamar();
+    origemApi = (await chamar("main.ConfigServico.URLServidor")) as string;
+    if (!origemApi) {
+      raiz.render(
+        <StrictMode>
+          <ConfigurarServidor gravar={async (url) => void (await chamar("main.ConfigServico.GravarURLServidor", url))} aoConcluir={() => window.location.reload()} />
+        </StrictMode>,
+      );
+      return;
+    }
+    armazenamento = criarArmazenamentoDesktop(chamar);
+  }
+  const baseUrl = `${origemApi}/api/v1`;
+  const sessao = new Sessao(armazenamento, baseUrl);
   const cliente = criarCliente(sessao, baseUrl);
   const banco = await abrirBanco();
   const cache = new Cache(banco);
@@ -27,7 +46,7 @@ async function iniciar() {
     rede: new Rede(),
     queryClient: criarQueryClient(),
   };
-  createRoot(document.getElementById("raiz")!).render(
+  raiz.render(
     <StrictMode>
       <DionProvider deps={deps}>
         <App />

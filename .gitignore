@@ -3,3 +3,4 @@
 node_modules/
 dist/
 web/test-results/
+desktop/bin/

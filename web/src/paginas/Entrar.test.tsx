@@ -40,3 +40,17 @@ describe("Entrar", () => {
     expect(screen.queryByText("Entrar com Google")).toBeNull();
   });
 });
+
+describe("Entrar no desktop", () => {
+  it("esconde o botão do Google mesmo com VITE_GOOGLE_CLIENT_ID", async () => {
+    vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "cid");
+    vi.doMock("../desktop", async (orig) => ({ ...(await orig<typeof import("../desktop")>()), ehDesktop: () => true }));
+    vi.resetModules();
+    const { montar: montarNovo } = await import("../testes/montar");
+    await montarNovo("/entrar", vi.fn() as unknown as typeof fetch);
+    await screen.findByLabelText("E-mail");
+    expect(screen.queryByLabelText("Entrar com Google")).toBeNull();
+    vi.doUnmock("../desktop");
+    vi.unstubAllEnvs();
+  });
+});
