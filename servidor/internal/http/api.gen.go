@@ -339,7 +339,7 @@ type EntradaTrocarSenha struct {
 	Nova  string `json:"nova"`
 }
 
-// Erro defines model for Erro.
+// Erro Códigos de idempotência: idempotencia_em_andamento (409, reenviar mais tarde) e idempotencia_divergente (422, não reenviar).
 type Erro struct {
 	Codigo string `json:"codigo"`
 
@@ -530,6 +530,12 @@ type Id = openapi_types.UUID
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
+// IdempotenciaDivergente Códigos de idempotência: idempotencia_em_andamento (409, reenviar mais tarde) e idempotencia_divergente (422, não reenviar).
+type IdempotenciaDivergente = Erro
+
+// IdempotenciaEmAndamento Códigos de idempotência: idempotencia_em_andamento (409, reenviar mais tarde) e idempotencia_divergente (422, não reenviar).
+type IdempotenciaEmAndamento = Erro
+
 // ListarSetoresParams defines parameters for ListarSetores.
 type ListarSetoresParams struct {
 	Arquivados *bool `form:"arquivados,omitempty" json:"arquivados,omitempty"`
@@ -537,6 +543,7 @@ type ListarSetoresParams struct {
 
 // CriarTarefaParams defines parameters for CriarTarefa.
 type CriarTarefaParams struct {
+	// IdempotencyKey Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline. A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx; reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -552,6 +559,7 @@ type ConcluirTarefaParams struct {
 
 // MarcarOcorrenciaParams defines parameters for MarcarOcorrencia.
 type MarcarOcorrenciaParams struct {
+	// IdempotencyKey Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline. A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx; reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -1768,6 +1776,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 type ErroJSONResponse Erro
 
+type IdempotenciaDivergenteJSONResponse Erro
+
+type IdempotenciaEmAndamentoJSONResponse Erro
+
 type EntrarRequestObject struct {
 	Body *EntrarJSONRequestBody
 }
@@ -2871,6 +2883,38 @@ func (response CriarTarefa201JSONResponse) VisitCriarTarefaResponse(w http.Respo
 	return err
 }
 
+type CriarTarefa409JSONResponse struct {
+	IdempotenciaEmAndamentoJSONResponse
+}
+
+func (response CriarTarefa409JSONResponse) VisitCriarTarefaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.IdempotenciaEmAndamentoJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CriarTarefa422JSONResponse struct {
+	IdempotenciaDivergenteJSONResponse
+}
+
+func (response CriarTarefa422JSONResponse) VisitCriarTarefaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.IdempotenciaDivergenteJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CriarTarefadefaultJSONResponse struct {
 	Body       Erro
 	StatusCode int
@@ -3137,6 +3181,38 @@ type MarcarOcorrencia204Response struct {
 func (response MarcarOcorrencia204Response) VisitMarcarOcorrenciaResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type MarcarOcorrencia409JSONResponse struct {
+	IdempotenciaEmAndamentoJSONResponse
+}
+
+func (response MarcarOcorrencia409JSONResponse) VisitMarcarOcorrenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.IdempotenciaEmAndamentoJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarcarOcorrencia422JSONResponse struct {
+	IdempotenciaDivergenteJSONResponse
+}
+
+func (response MarcarOcorrencia422JSONResponse) VisitMarcarOcorrenciaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.IdempotenciaDivergenteJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type MarcarOcorrenciadefaultJSONResponse struct {

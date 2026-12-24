@@ -338,6 +338,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Tarefa" }
+        "409": { $ref: "#/components/responses/IdempotenciaEmAndamento" }
+        "422": { $ref: "#/components/responses/IdempotenciaDivergente" }
         default: { $ref: "#/components/responses/Erro" }
   /tarefas/{id}:
     parameters:
@@ -445,6 +447,8 @@ paths:
             schema: { $ref: "#/components/schemas/EntradaOcorrencia" }
       responses:
         "204": { description: Ocorrência marcada. }
+        "409": { $ref: "#/components/responses/IdempotenciaEmAndamento" }
+        "422": { $ref: "#/components/responses/IdempotenciaDivergente" }
         default: { $ref: "#/components/responses/Erro" }
   /hoje:
     get:
@@ -526,8 +530,25 @@ components:
       name: Idempotency-Key
       in: header
       required: false
-      schema: { type: string }
+      description: >-
+        Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline.
+        A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx;
+        reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar
+        de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira
+        ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx
+        não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio.
+      schema: { type: string, maxLength: 100 }
   responses:
+    IdempotenciaEmAndamento:
+      description: "idempotencia_em_andamento: outra requisição com a mesma chave ainda está em andamento; reenviar mais tarde."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Erro" }
+    IdempotenciaDivergente:
+      description: "idempotencia_divergente: a chave já foi usada com outro corpo; não reenviar."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Erro" }
     Erro:
       description: Erro.
       content:
@@ -544,6 +565,9 @@ components:
       example: "07:30"
     Erro:
       type: object
+      description: >-
+        Códigos de idempotência: idempotencia_em_andamento (409, reenviar mais tarde) e
+        idempotencia_divergente (422, não reenviar).
       required: [codigo, mensagem]
       properties:
         codigo: { type: string }

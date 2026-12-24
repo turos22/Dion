@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -63,9 +64,14 @@ func repetir(w http.ResponseWriter, reg registro) {
 // então só uma requisição concorrente com a mesma chave chega ao handler.
 func idempotencia(pool *pgxpool.Pool, proximo http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		chave := r.Header.Get("Idempotency-Key")
-		if chave == "" || !comIdempotencia(r) {
+		_, enviada := r.Header["Idempotency-Key"]
+		if !enviada || !comIdempotencia(r) {
 			proximo.ServeHTTP(w, r)
+			return
+		}
+		chave := r.Header.Get("Idempotency-Key")
+		if strings.TrimSpace(chave) == "" {
+			escreverErro(w, r, fmt.Errorf("%w: Idempotency-Key vazia", errValidacao))
 			return
 		}
 		if len(chave) > limiteChave {
@@ -89,6 +95,15 @@ func idempotencia(pool *pgxpool.Pool, proximo http.Handler) http.Handler {
 			return
 		}
 		if tag.RowsAffected() == 0 {
+			tag, err = pool.Exec(ctx, `UPDATE idempotencia SET criada_em = now(), hash_corpo = $3
+				WHERE usuario_id = $1 AND chave = $2 AND status IS NULL AND criada_em < now() - interval '1 minute'`,
+				usuario, chave, hash)
+			if err != nil {
+				escreverErro(w, r, fmt.Errorf("assumir chave: %w", err))
+				return
+			}
+		}
+		if tag.RowsAffected() == 0 {
 			reg, err := aguardarRegistro(ctx, pool, usuario, chave, hash)
 			switch {
 			case err != nil:
@@ -105,12 +120,26 @@ func idempotencia(pool *pgxpool.Pool, proximo http.Handler) http.Handler {
 			return
 		}
 
+		ctxFinal := context.WithoutCancel(ctx)
+		liberar := func() error {
+			_, err := pool.Exec(ctxFinal, `DELETE FROM idempotencia WHERE usuario_id = $1 AND chave = $2`, usuario, chave)
+			return err
+		}
 		g := &gravador{cabecalho: http.Header{}}
-		proximo.ServeHTTP(g, r)
+		func() {
+			defer func() {
+				if p := recover(); p != nil {
+					if err := liberar(); err != nil {
+						slog.Error("liberar idempotência", "erro", err)
+					}
+					panic(p)
+				}
+			}()
+			proximo.ServeHTTP(g, r)
+		}()
 		if g.status == 0 {
 			g.status = http.StatusOK
 		}
-		ctxFinal := context.WithoutCancel(ctx)
 		if g.status >= 200 && g.status < 500 && !(g.status >= 300 && g.status < 400) {
 			var resposta any
 			if g.corpo.Len() > 0 && json.Valid(g.corpo.Bytes()) {
@@ -119,7 +148,7 @@ func idempotencia(pool *pgxpool.Pool, proximo http.Handler) http.Handler {
 			_, err = pool.Exec(ctxFinal, `UPDATE idempotencia SET status = $3, resposta = $4
 				WHERE usuario_id = $1 AND chave = $2`, usuario, chave, g.status, resposta)
 		} else {
-			_, err = pool.Exec(ctxFinal, `DELETE FROM idempotencia WHERE usuario_id = $1 AND chave = $2`, usuario, chave)
+			err = liberar()
 		}
 		if err != nil {
 			slog.Error("gravar idempotência", "erro", err)
