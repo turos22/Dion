@@ -55,6 +55,11 @@ export class Fila {
     this.avisar();
   }
 
+  async limparTudo(): Promise<void> {
+    await this.b.clear("fila");
+    this.avisar();
+  }
+
   async reenviar(id: number): Promise<void> {
     const item = await this.b.get("fila", id);
     if (!item) return;

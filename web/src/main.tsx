@@ -5,6 +5,7 @@ import { Sessao, criarCliente } from "@dion/api";
 import { abrirBanco, Cache, Fila, Rede, mapearErro, mapearResposta, type ItemFila } from "@dion/offline";
 import { DionProvider, type Cliente } from "./contexto";
 import { armazenamentoWeb } from "./armazenamentoWeb";
+import { aplicarTemaDoCache } from "./tema/aplicar";
 import { App } from "./App";
 import "./tema/tokens.css";
 import "./tema/estilos.css";
@@ -33,10 +34,12 @@ async function iniciar() {
   const sessao = new Sessao(armazenamentoWeb, baseUrl);
   const cliente = criarCliente(sessao, baseUrl);
   const banco = await abrirBanco();
+  const cache = new Cache(banco);
+  await aplicarTemaDoCache(cache);
   const deps = {
     sessao,
     cliente,
-    cache: new Cache(banco),
+    cache,
     fila: new Fila(banco, enviarItem(cliente)),
     rede: new Rede(),
     queryClient: criarQueryClient(),
