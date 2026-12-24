@@ -3,11 +3,10 @@ import { Link, useParams } from "react-router";
 import { AvisoOffline } from "../comum/AvisoOffline";
 import { BarraProgresso } from "../comum/BarraProgresso";
 import { Codigo } from "../comum/Codigo";
-import { corDoSetor } from "../tema/cores";
 import { diaNoFuso } from "../datas";
 import { useOnline } from "../dados/leitura";
 import { usePreferencias } from "../dados/preferencias";
-import { useAcoesSetor, useArvore, useTodosSetores, type NoArvore } from "../dados/setores";
+import { useAcoesSetor, useArvore, useCorDoSetor, useTodosSetores, type NoArvore } from "../dados/setores";
 
 const NIVEIS_ABERTOS = 2;
 
@@ -74,6 +73,7 @@ export function Setor() {
   const online = useOnline();
   const prefs = usePreferencias();
   const todos = useTodosSetores();
+  const corDoSetor = useCorDoSetor();
   const arvore = useArvore(id);
   const { arquivar, desarquivar } = useAcoesSetor();
   const [alternados, setAlternados] = useState<Set<string>>(new Set());
@@ -83,9 +83,8 @@ export function Setor() {
   if (!arvore.data || !prefs.data) return <div className="carregando" role="alert">Não foi possível carregar o setor.</div>;
 
   const lista = todos.data?.dados ?? [];
-  const indice = lista.findIndex((s) => s.id === id);
-  const setor = lista[indice];
-  const cor = corDoSetor(setor ?? {}, Math.max(0, indice));
+  const setor = lista.find((s) => s.id === id);
+  const cor = corDoSetor(id);
   const nos = arvore.data.dados;
   const fechados = new Set(recolhidosIniciais(nos));
   alternados.forEach((a) => (fechados.has(a) ? fechados.delete(a) : fechados.add(a)));

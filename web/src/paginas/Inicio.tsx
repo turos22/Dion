@@ -3,12 +3,11 @@ import { Link } from "react-router";
 import { LinhaItem as Linha } from "../comum/LinhaItem";
 import { Confirmacao } from "../comum/Confirmacao";
 import { Secao } from "../comum/Secao";
-import { corDoSetor } from "../tema/cores";
 import { dataLonga, diasEntre, textoVenceu } from "../datas";
 import { diaDoPrazo, useHoje } from "../dados/hoje";
 import { useEmAberto, type Item } from "../dados/emAberto";
 import { usePreferencias } from "../dados/preferencias";
-import { useSetores } from "../dados/setores";
+import { useCorDoSetor } from "../dados/setores";
 import { useConclusao, useFilaPendente } from "../dados/tarefas";
 import { useOnline } from "../dados/leitura";
 
@@ -16,8 +15,8 @@ export function Inicio() {
   const hoje = useHoje();
   const prefs = usePreferencias();
   const emAberto = useEmAberto();
-  const setores = useSetores().data?.dados ?? [];
-  const corDe = (i: Item) => corDoSetor({ cor: i.setor_cor }, Math.max(0, setores.findIndex((x) => x.id === i.setor_id)));
+  const corDoSetor = useCorDoSetor();
+  const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
   const online = useOnline();
   const pendentes = useFilaPendente();
   const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();

@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { ErroApi, exigir, type components } from "@dion/api";
 import { useDion } from "../contexto";
+import { corDoSetor } from "../tema/cores";
 import { diaNoFuso } from "../datas";
 import { lerComCache, useRefazerAoMudarRede } from "./leitura";
 
@@ -80,15 +81,23 @@ export function useAcoesSetor() {
   return {
     criar: async (corpo: { nome: string; prefixo: string; cor?: string }) => {
       exigir(await cliente.POST("/setores", { body: corpo }));
-      await atualizar();
+      await atualizar().catch(() => undefined);
     },
     arquivar: async (id: string) => {
       exigir(await cliente.POST("/setores/{id}/arquivar", { params: { path: { id } } }));
-      await atualizar();
+      await atualizar().catch(() => undefined);
     },
     desarquivar: async (id: string) => {
       exigir(await cliente.POST("/setores/{id}/desarquivar", { params: { path: { id } } }));
-      await atualizar();
+      await atualizar().catch(() => undefined);
     },
+  };
+}
+
+export function useCorDoSetor() {
+  const lista = useTodosSetores().data?.dados;
+  return (setorId: string, cor?: string | null): string => {
+    const i = lista?.findIndex((s) => s.id === setorId) ?? -1;
+    return corDoSetor({ cor: cor ?? lista?.[i]?.cor }, Math.max(0, i));
   };
 }

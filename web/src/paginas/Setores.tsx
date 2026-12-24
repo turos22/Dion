@@ -3,13 +3,12 @@ import { Link } from "react-router";
 import { AvisoOffline } from "../comum/AvisoOffline";
 import { Confirmacao } from "../comum/Confirmacao";
 import { LinhaItem } from "../comum/LinhaItem";
-import { Secao } from "../comum/Secao";
-import { corDoSetor, PALETA } from "../tema/cores";
+import { PALETA } from "../tema/cores";
 import { hojeNoFuso } from "../datas";
 import { useEmAberto, type Item } from "../dados/emAberto";
 import { useOnline } from "../dados/leitura";
 import { usePreferencias } from "../dados/preferencias";
-import { contarFolhas, mensagemErroSetor, useAcoesSetor, useArvoresEmCache, useTodosSetores, type Setor } from "../dados/setores";
+import { contarFolhas, mensagemErroSetor, useAcoesSetor, useArvoresEmCache, useCorDoSetor, useTodosSetores, type Setor } from "../dados/setores";
 import { useConclusao, useFilaPendente } from "../dados/tarefas";
 
 const PREFIXO = /^[A-Za-z]{2,5}$/;
@@ -90,6 +89,7 @@ export function Setores() {
   const fuso = prefs.data?.dados.fuso;
   const hoje = fuso ? hojeNoFuso(fuso) : null;
   const todos = useTodosSetores();
+  const corDoSetor = useCorDoSetor();
   const lista = todos.data?.dados ?? [];
   const arvores = useArvoresEmCache(lista.map((s) => s.id));
   const { arquivar, desarquivar } = useAcoesSetor();
@@ -104,11 +104,10 @@ export function Setores() {
   if (todos.isPending) return <div className="carregando" role="status">Carregando…</div>;
   if (!todos.data) return <div className="carregando" role="alert">Não foi possível carregar os setores.</div>;
 
-  const cores = new Map(lista.map((s, i) => [s.id, corDoSetor(s, i)]));
-  const ativos = lista.filter((s) => !s.arquivado);
+    const ativos = lista.filter((s) => !s.arquivado);
   const arquivados = lista.filter((s) => s.arquivado);
   const abertos = emAberto.data?.dados ?? [];
-  const corDe = (i: Item) => (i.setor_cor || cores.get(i.setor_id)) ?? corDoSetor({}, 0);
+  const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
 
   const contagem = (s: Setor) => {
     const arvore = arvores.get(s.id);
@@ -125,7 +124,7 @@ export function Setores() {
     }
   };
   const linha = (s: Setor) => (
-    <LinhaSetor key={s.id} setor={s} cor={cores.get(s.id)!} contagem={contagem(s)} online={online} onAlternar={() => void alternar(s)} />
+    <LinhaSetor key={s.id} setor={s} cor={corDoSetor(s.id, s.cor)} contagem={contagem(s)} online={online} onAlternar={() => void alternar(s)} />
   );
 
   return (
@@ -153,7 +152,6 @@ export function Setores() {
             {verArquivados && <ul className="lista">{arquivados.map(linha)}</ul>}
           </>
         )}
-        <Secao titulo="Em aberto" contagem={abertos.length} />
         <button type="button" className="botao secundario" aria-expanded={verEmAberto} onClick={() => setVerEmAberto((v) => !v)}>
           Em aberto ({abertos.length})
         </button>

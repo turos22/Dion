@@ -85,7 +85,7 @@ func (r *Repositorio) CriarSetor(ctx context.Context, usuarioID uuid.UUID, nome,
 
 func (r *Repositorio) ListarSetores(ctx context.Context, usuarioID uuid.UUID, incluirArquivados bool) ([]Setor, error) {
 	linhas, err := r.pool.Query(ctx,
-		`SELECT `+colunasSetor+` FROM setores WHERE usuario_id = $1 AND ($2 OR NOT arquivado) ORDER BY nome, id`,
+		`SELECT `+colunasSetor+` FROM setores WHERE usuario_id = $1 AND ($2 OR NOT arquivado) ORDER BY criado_em, id`,
 		usuarioID, incluirArquivados)
 	if err != nil {
 		return nil, fmt.Errorf("listar setores: %w", err)

@@ -199,4 +199,24 @@ describe("Setores", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Em aberto \(1\)/ }));
     expect(screen.getByText("Folha solta")).toBeTruthy();
   });
+
+  it("CorUnica: com um setor arquivado primeiro, Início e Setores usam a mesma cor", async () => {
+    const lista = [
+      { id: "s0", nome: "Velho", prefixo: "VEL", cor: null, arquivado: true },
+      { id: "s1", nome: "Activit", prefixo: "ACT", cor: null, arquivado: false },
+    ];
+    const item = { tarefa_id: "e1", codigo: "ACT-5", nome: "Folha solta", caminho: [], setor_id: "s1", setor_nome: "Activit", setor_cor: null, prioridade: "media", dia_inteiro: true, dia_do_prazo: true, atrasada: false, progresso: 0 };
+    const { fetchFn } = servidor({
+      "GET /hoje": () => resposta(200, { data: "2026-12-24", atrasadas: [], do_dia: [item] }),
+      "GET /em-aberto": () => resposta(200, [item]),
+      "GET /setores": (req) => resposta(200, new URL(req.url).searchParams.get("arquivados") === "true" ? lista : lista.filter((x) => !x.arquivado)),
+    }, lista);
+    await abrir("/", fetchFn);
+    const cod = await screen.findByText("ACT-5");
+    await waitFor(() => expect((cod as HTMLElement).style.background).toBe("rgb(234, 88, 12)"));
+    cleanup();
+    await abrir("/setores", fetchFn);
+    const tag = await screen.findByText("ACT");
+    expect((tag as HTMLElement).style.background).toBe("rgb(234, 88, 12)");
+  });
 });

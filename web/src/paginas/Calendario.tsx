@@ -2,11 +2,10 @@ import { useState } from "react";
 import { LinhaItem } from "../comum/LinhaItem";
 import { Confirmacao } from "../comum/Confirmacao";
 import { Secao } from "../comum/Secao";
-import { corDoSetor } from "../tema/cores";
 import { diasDoMes, formatarDiaLongo, hojeNoFuso } from "../datas";
 import { useMes } from "../dados/calendario";
 import type { Item } from "../dados/emAberto";
-import { useSetores } from "../dados/setores";
+import { useCorDoSetor, useTodosSetores } from "../dados/setores";
 import { useConclusao, useFilaPendente } from "../dados/tarefas";
 import { usePreferencias } from "../dados/preferencias";
 import { useOnline } from "../dados/leitura";
@@ -31,16 +30,13 @@ export function Calendario() {
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const periodo: Periodo | null = navegado ?? (hoje ? { ano: Number(hoje.slice(0, 4)), mes: Number(hoje.slice(5, 7)) } : null);
   const consulta = useMes(periodo);
-  const setoresConsulta = useSetores();
-  const setores = setoresConsulta.data?.dados ?? [];
+  const setoresConsulta = useTodosSetores();
+  const corDoSetor = useCorDoSetor();
   const online = useOnline();
   const pendentes = useFilaPendente();
   const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
 
-  const corDe = (i: Item) => {
-    const indice = setores.findIndex((x) => x.id === i.setor_id);
-    return corDoSetor({ cor: i.setor_cor ?? setores[indice]?.cor }, Math.max(0, indice));
-  };
+  const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
 
   const navegar = (delta: number) => {
     if (!periodo) return;
