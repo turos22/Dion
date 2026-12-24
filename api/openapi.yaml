@@ -1,0 +1,943 @@
+openapi: 3.0.3
+info:
+  title: Dion
+  version: 1.0.0
+  description: API do Dion. Datas civis em "YYYY-MM-DD", horas do dia em "HH:MM" e instantes em RFC 3339.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /saude:
+    get:
+      operationId: Saude
+      security: []
+      responses:
+        "200":
+          description: Servidor no ar.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Saude" }
+        default: { $ref: "#/components/responses/Erro" }
+  /auth/entrar:
+    post:
+      operationId: Entrar
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaLogin" }
+      responses:
+        "200":
+          description: Sessão criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sessao" }
+        default: { $ref: "#/components/responses/Erro" }
+  /auth/renovar:
+    post:
+      operationId: Renovar
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaRenovacao" }
+      responses:
+        "200":
+          description: Sessão renovada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sessao" }
+        default: { $ref: "#/components/responses/Erro" }
+  /auth/sair:
+    post:
+      operationId: Sair
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaRenovacao" }
+      responses:
+        "204": { description: Sessão encerrada. }
+        default: { $ref: "#/components/responses/Erro" }
+  /auth/google:
+    post:
+      operationId: EntrarComGoogle
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaGoogle" }
+      responses:
+        "200":
+          description: Sessão criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sessao" }
+        default: { $ref: "#/components/responses/Erro" }
+  /auth/senha/esqueci:
+    post:
+      operationId: EsqueciSenha
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaEsqueci" }
+      responses:
+        "204": { description: Pedido aceito (não revela se a conta existe). }
+        default: { $ref: "#/components/responses/Erro" }
+  /auth/senha/definir:
+    post:
+      operationId: DefinirSenha
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaDefinirSenha" }
+      responses:
+        "204": { description: Senha definida. }
+        default: { $ref: "#/components/responses/Erro" }
+  /auth/senha/trocar:
+    post:
+      operationId: TrocarSenha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaTrocarSenha" }
+      responses:
+        "204": { description: Senha trocada; as outras sessões são revogadas. }
+        default: { $ref: "#/components/responses/Erro" }
+  /eu:
+    get:
+      operationId: ObterEu
+      responses:
+        "200":
+          description: Usuário autenticado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Eu" }
+        default: { $ref: "#/components/responses/Erro" }
+  /preferencias:
+    get:
+      operationId: ObterPreferencias
+      responses:
+        "200":
+          description: Preferências.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preferencias" }
+        default: { $ref: "#/components/responses/Erro" }
+    put:
+      operationId: SalvarPreferencias
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Preferencias" }
+      responses:
+        "200":
+          description: Preferências salvas.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preferencias" }
+        default: { $ref: "#/components/responses/Erro" }
+  /setores:
+    get:
+      operationId: ListarSetores
+      parameters:
+        - name: arquivados
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Setores.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Setor" }
+        default: { $ref: "#/components/responses/Erro" }
+    post:
+      operationId: CriarSetor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaSetor" }
+      responses:
+        "201":
+          description: Setor criado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Setor" }
+        default: { $ref: "#/components/responses/Erro" }
+  /setores/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      operationId: EditarSetor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EdicaoSetor" }
+      responses:
+        "200":
+          description: Setor editado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Setor" }
+        default: { $ref: "#/components/responses/Erro" }
+  /setores/{id}/arquivar:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: ArquivarSetor
+      responses:
+        "204": { description: Setor arquivado. }
+        default: { $ref: "#/components/responses/Erro" }
+  /setores/{id}/desarquivar:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: DesarquivarSetor
+      responses:
+        "204": { description: Setor desarquivado. }
+        default: { $ref: "#/components/responses/Erro" }
+  /setores/{id}/arvore:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: ArvoreDoSetor
+      responses:
+        "200":
+          description: Tarefas do setor em árvore.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/NoArvore" }
+        default: { $ref: "#/components/responses/Erro" }
+  /categorias:
+    get:
+      operationId: ListarCategorias
+      responses:
+        "200":
+          description: Categorias.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Categoria" }
+        default: { $ref: "#/components/responses/Erro" }
+    post:
+      operationId: CriarCategoria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaCategoria" }
+      responses:
+        "201":
+          description: Categoria criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Categoria" }
+        default: { $ref: "#/components/responses/Erro" }
+  /categorias/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      operationId: EditarCategoria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EdicaoCategoria" }
+      responses:
+        "200":
+          description: Categoria editada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Categoria" }
+        default: { $ref: "#/components/responses/Erro" }
+    delete:
+      operationId: ExcluirCategoria
+      responses:
+        "204": { description: Categoria excluída. }
+        default: { $ref: "#/components/responses/Erro" }
+  /origens:
+    get:
+      operationId: ListarOrigens
+      responses:
+        "200":
+          description: Origens.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Origem" }
+        default: { $ref: "#/components/responses/Erro" }
+    post:
+      operationId: CriarOrigem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaOrigem" }
+      responses:
+        "201":
+          description: Origem criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Origem" }
+        default: { $ref: "#/components/responses/Erro" }
+  /origens/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      operationId: EditarOrigem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EdicaoOrigem" }
+      responses:
+        "200":
+          description: Origem editada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Origem" }
+        default: { $ref: "#/components/responses/Erro" }
+    delete:
+      operationId: ExcluirOrigem
+      responses:
+        "204": { description: Origem excluída. }
+        default: { $ref: "#/components/responses/Erro" }
+  /tarefas:
+    post:
+      operationId: CriarTarefa
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaTarefa" }
+      responses:
+        "201":
+          description: Tarefa criada (ou a resposta original, no reenvio com a mesma chave).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tarefa" }
+        default: { $ref: "#/components/responses/Erro" }
+  /tarefas/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: ObterTarefa
+      responses:
+        "200":
+          description: Tarefa.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tarefa" }
+        default: { $ref: "#/components/responses/Erro" }
+    patch:
+      operationId: EditarTarefa
+      parameters:
+        - $ref: "#/components/parameters/Confirmar"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EdicaoTarefa" }
+      responses:
+        "200":
+          description: Tarefa editada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tarefa" }
+        default: { $ref: "#/components/responses/Erro" }
+    delete:
+      operationId: ExcluirTarefa
+      responses:
+        "204": { description: Tarefa excluída. }
+        default: { $ref: "#/components/responses/Erro" }
+  /tarefas/{id}/mover:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: MoverTarefa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaMover" }
+      responses:
+        "200":
+          description: Tarefa movida.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tarefa" }
+        default: { $ref: "#/components/responses/Erro" }
+  /tarefas/{id}/concluir:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: ConcluirTarefa
+      parameters:
+        - $ref: "#/components/parameters/Confirmar"
+      responses:
+        "200":
+          description: Tarefa concluída.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tarefa" }
+        default: { $ref: "#/components/responses/Erro" }
+  /tarefas/{id}/cancelar:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: CancelarTarefa
+      responses:
+        "200":
+          description: Tarefa cancelada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tarefa" }
+        default: { $ref: "#/components/responses/Erro" }
+  /tarefas/{id}/reabrir:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: ReabrirTarefa
+      responses:
+        "200":
+          description: Tarefa reaberta.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tarefa" }
+        default: { $ref: "#/components/responses/Erro" }
+  /tarefas/{id}/ocorrencias/{data}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - name: data
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Data" }
+    put:
+      operationId: MarcarOcorrencia
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaOcorrencia" }
+      responses:
+        "204": { description: Ocorrência marcada. }
+        default: { $ref: "#/components/responses/Erro" }
+  /hoje:
+    get:
+      operationId: ObterHoje
+      responses:
+        "200":
+          description: Atrasadas e itens do dia, no fuso do usuário.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Hoje" }
+        default: { $ref: "#/components/responses/Erro" }
+  /calendario/dia/{data}:
+    get:
+      operationId: CalendarioDia
+      parameters:
+        - name: data
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/Data" }
+      responses:
+        "200":
+          description: Itens do dia.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Item" }
+        default: { $ref: "#/components/responses/Erro" }
+  /calendario/mes/{ano}/{mes}:
+    get:
+      operationId: CalendarioMes
+      parameters:
+        - name: ano
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: mes
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        "200":
+          description: Dias do mês que têm itens, em ordem.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DiaDoMes" }
+        default: { $ref: "#/components/responses/Erro" }
+  /em-aberto:
+    get:
+      operationId: EmAberto
+      responses:
+        "200":
+          description: Folhas abertas de setores não arquivados.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Item" }
+        default: { $ref: "#/components/responses/Erro" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Confirmar:
+      name: confirmar
+      in: query
+      required: false
+      schema: { type: boolean, default: false }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string }
+  responses:
+    Erro:
+      description: Erro.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Erro" }
+  schemas:
+    Data:
+      type: string
+      pattern: '^\d{4}-\d{2}-\d{2}$'
+      example: "2026-12-24"
+    Hora:
+      type: string
+      pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+      example: "07:30"
+    Erro:
+      type: object
+      required: [codigo, mensagem]
+      properties:
+        codigo: { type: string }
+        mensagem: { type: string }
+        detalhes:
+          type: object
+          additionalProperties: true
+          description: >-
+            conflito_periodo traz {afetadas: Ajuste[]}; filhos_abertos traz {quantidade: integer};
+            fora_do_periodo traz {limite: Periodo}.
+    Saude:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+    EntradaLogin:
+      type: object
+      required: [email, senha]
+      properties:
+        email: { type: string }
+        senha: { type: string }
+    EntradaRenovacao:
+      type: object
+      required: [renovacao]
+      properties:
+        renovacao: { type: string }
+    EntradaGoogle:
+      type: object
+      required: [id_token]
+      properties:
+        id_token: { type: string }
+    EntradaEsqueci:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string }
+    EntradaDefinirSenha:
+      type: object
+      required: [token, senha]
+      properties:
+        token: { type: string }
+        senha: { type: string }
+    EntradaTrocarSenha:
+      type: object
+      required: [atual, nova]
+      properties:
+        atual: { type: string }
+        nova: { type: string }
+    Sessao:
+      type: object
+      required: [acesso, renovacao, acesso_expira]
+      properties:
+        acesso: { type: string }
+        renovacao: { type: string }
+        acesso_expira: { type: string, format: date-time }
+    Eu:
+      type: object
+      required: [id, nome, email, tem_senha, google_vinculado]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        email: { type: string }
+        tem_senha: { type: boolean }
+        google_vinculado: { type: boolean }
+    Preferencias:
+      type: object
+      required: [fuso, resumo_ativo, resumo_horario, tema]
+      properties:
+        fuso: { type: string, example: America/Sao_Paulo }
+        resumo_ativo: { type: boolean }
+        resumo_horario: { $ref: "#/components/schemas/Hora" }
+        tema:
+          type: string
+          enum: [sistema, claro, escuro]
+    Setor:
+      type: object
+      required: [id, nome, prefixo, arquivado]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        prefixo: { type: string }
+        cor: { type: string, nullable: true }
+        arquivado: { type: boolean }
+    EntradaSetor:
+      type: object
+      required: [nome, prefixo]
+      properties:
+        nome: { type: string }
+        prefixo: { type: string }
+        cor: { type: string, nullable: true }
+    EdicaoSetor:
+      type: object
+      description: Campos ausentes ficam como estão; cor null remove a cor.
+      properties:
+        nome: { type: string }
+        prefixo: { type: string }
+        cor: { type: string, nullable: true }
+    Categoria:
+      type: object
+      required: [id, nome]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        cor: { type: string, nullable: true }
+    EntradaCategoria:
+      type: object
+      required: [nome]
+      properties:
+        nome: { type: string }
+        cor: { type: string, nullable: true }
+    EdicaoCategoria:
+      type: object
+      description: Campos ausentes ficam como estão; cor null remove a cor.
+      properties:
+        nome: { type: string }
+        cor: { type: string, nullable: true }
+    Origem:
+      type: object
+      required: [id, nome]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+    EntradaOrigem:
+      type: object
+      required: [nome]
+      properties:
+        nome: { type: string }
+    EdicaoOrigem:
+      type: object
+      properties:
+        nome: { type: string }
+    Prioridade:
+      type: string
+      enum: [baixa, media, alta, urgente]
+    EstadoTarefa:
+      type: string
+      enum: [aberta, concluida, cancelada]
+    EstadoOcorrencia:
+      type: string
+      enum: [feita, pulada, pendente]
+    DiaSemana:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: 0 = domingo ... 6 = sábado.
+    Janela:
+      type: object
+      required: [dias_semana, inicio, fim]
+      properties:
+        dias_semana:
+          type: array
+          items: { $ref: "#/components/schemas/DiaSemana" }
+        inicio: { $ref: "#/components/schemas/Hora" }
+        fim: { $ref: "#/components/schemas/Hora" }
+    Regra:
+      type: object
+      required: [frequencia, intervalo, inicio]
+      properties:
+        frequencia:
+          type: string
+          enum: [diaria, semanal, mensal]
+        intervalo: { type: integer, minimum: 1 }
+        dias_semana:
+          type: array
+          items: { $ref: "#/components/schemas/DiaSemana" }
+        dia_mes: { type: integer, minimum: 1, maximum: 31 }
+        inicio: { $ref: "#/components/schemas/Data" }
+        fim: { allOf: [{ $ref: "#/components/schemas/Data" }], nullable: true }
+        hora: { allOf: [{ $ref: "#/components/schemas/Hora" }], nullable: true }
+        hora_fim: { allOf: [{ $ref: "#/components/schemas/Hora" }], nullable: true }
+    Meta:
+      type: object
+      required: [id, texto, feita]
+      properties:
+        id: { type: string, format: uuid }
+        texto: { type: string }
+        feita: { type: boolean }
+    EntradaMeta:
+      type: object
+      required: [texto]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Ausente cria uma meta nova.
+        texto: { type: string }
+        feita: { type: boolean, default: false }
+    Periodo:
+      type: object
+      properties:
+        inicio: { type: string, format: date-time, nullable: true }
+        fim: { type: string, format: date-time, nullable: true }
+    Ajuste:
+      type: object
+      required: [tarefa_id, codigo, nome, atual, ajustado]
+      properties:
+        tarefa_id: { type: string, format: uuid }
+        codigo: { type: string }
+        nome: { type: string }
+        atual: { $ref: "#/components/schemas/Periodo" }
+        ajustado: { $ref: "#/components/schemas/Periodo" }
+    Tarefa:
+      type: object
+      required:
+        - id
+        - codigo
+        - setor_id
+        - nome
+        - descricao
+        - prioridade
+        - categoria_ids
+        - motivo
+        - como
+        - porque
+        - dia_inteiro
+        - datas_fixas
+        - janelas
+        - metas
+        - estado
+        - periodo_efetivo
+        - progresso
+        - tem_filhos
+        - criada_em
+        - alterada_em
+      properties:
+        id: { type: string, format: uuid }
+        codigo: { type: string, example: ACT-1 }
+        setor_id: { type: string, format: uuid }
+        pai_id: { type: string, format: uuid, nullable: true }
+        nome: { type: string }
+        descricao: { type: string }
+        prioridade: { $ref: "#/components/schemas/Prioridade" }
+        origem_id: { type: string, format: uuid, nullable: true }
+        categoria_ids:
+          type: array
+          items: { type: string, format: uuid }
+        motivo: { type: string }
+        como: { type: string }
+        porque: { type: string }
+        inicio: { type: string, format: date-time, nullable: true }
+        fim: { type: string, format: date-time, nullable: true }
+        inicio_dia: { allOf: [{ $ref: "#/components/schemas/Data" }], nullable: true }
+        fim_dia: { allOf: [{ $ref: "#/components/schemas/Data" }], nullable: true }
+        dia_inteiro: { type: boolean }
+        datas_fixas: { type: boolean }
+        janelas:
+          type: array
+          items: { $ref: "#/components/schemas/Janela" }
+        recorrencia: { allOf: [{ $ref: "#/components/schemas/Regra" }], nullable: true }
+        metas:
+          type: array
+          items: { $ref: "#/components/schemas/Meta" }
+        progresso_manual: { type: integer, minimum: 0, maximum: 100, nullable: true }
+        lembrete_minutos_antes: { type: integer, minimum: 0, nullable: true }
+        estado: { $ref: "#/components/schemas/EstadoTarefa" }
+        periodo_efetivo: { $ref: "#/components/schemas/Periodo" }
+        progresso: { type: integer, minimum: 0, maximum: 100 }
+        tem_filhos: { type: boolean }
+        criada_em: { type: string, format: date-time }
+        alterada_em: { type: string, format: date-time }
+        concluida_em: { type: string, format: date-time, nullable: true }
+    EntradaTarefa:
+      type: object
+      required: [nome]
+      description: Tarefa raiz exige setor_id; filha herda o setor do pai.
+      properties:
+        setor_id: { type: string, format: uuid }
+        pai_id: { type: string, format: uuid }
+        nome: { type: string }
+        descricao: { type: string }
+        prioridade: { $ref: "#/components/schemas/Prioridade" }
+        origem_id: { type: string, format: uuid }
+        categoria_ids:
+          type: array
+          items: { type: string, format: uuid }
+        motivo: { type: string }
+        como: { type: string }
+        porque: { type: string }
+        inicio: { type: string, format: date-time }
+        fim: { type: string, format: date-time }
+        inicio_dia: { $ref: "#/components/schemas/Data" }
+        fim_dia: { $ref: "#/components/schemas/Data" }
+        dia_inteiro: { type: boolean }
+        datas_fixas: { type: boolean }
+        janelas:
+          type: array
+          items: { $ref: "#/components/schemas/Janela" }
+        recorrencia: { $ref: "#/components/schemas/Regra" }
+        metas:
+          type: array
+          items: { $ref: "#/components/schemas/EntradaMeta" }
+        progresso_manual: { type: integer, minimum: 0, maximum: 100 }
+        lembrete_minutos_antes: { type: integer, minimum: 0 }
+    CampoLimpavel:
+      type: string
+      enum:
+        - origem_id
+        - inicio
+        - fim
+        - inicio_dia
+        - fim_dia
+        - recorrencia
+        - progresso_manual
+        - lembrete_minutos_antes
+    EdicaoTarefa:
+      type: object
+      description: >-
+        Campos ausentes ficam como estão. Para apagar um campo opcional, liste-o em
+        "limpar" (um campo não pode vir preenchido e em "limpar" ao mesmo tempo).
+      properties:
+        nome: { type: string }
+        descricao: { type: string }
+        prioridade: { $ref: "#/components/schemas/Prioridade" }
+        origem_id: { type: string, format: uuid }
+        categoria_ids:
+          type: array
+          items: { type: string, format: uuid }
+        motivo: { type: string }
+        como: { type: string }
+        porque: { type: string }
+        inicio: { type: string, format: date-time }
+        fim: { type: string, format: date-time }
+        inicio_dia: { $ref: "#/components/schemas/Data" }
+        fim_dia: { $ref: "#/components/schemas/Data" }
+        dia_inteiro: { type: boolean }
+        datas_fixas: { type: boolean }
+        janelas:
+          type: array
+          items: { $ref: "#/components/schemas/Janela" }
+        recorrencia: { $ref: "#/components/schemas/Regra" }
+        metas:
+          type: array
+          items: { $ref: "#/components/schemas/EntradaMeta" }
+        progresso_manual: { type: integer, minimum: 0, maximum: 100 }
+        lembrete_minutos_antes: { type: integer, minimum: 0 }
+        limpar:
+          type: array
+          items: { $ref: "#/components/schemas/CampoLimpavel" }
+    EntradaMover:
+      type: object
+      description: Informe pai_id para mover para dentro de outra tarefa, ou só setor_id para virar raiz no setor.
+      properties:
+        pai_id: { type: string, format: uuid, nullable: true }
+        setor_id: { type: string, format: uuid, nullable: true }
+    EntradaOcorrencia:
+      type: object
+      required: [estado]
+      properties:
+        estado: { $ref: "#/components/schemas/EstadoOcorrencia" }
+    NoArvore:
+      type: object
+      required: [tarefa, filhos]
+      properties:
+        tarefa: { $ref: "#/components/schemas/Tarefa" }
+        filhos:
+          type: array
+          items: { $ref: "#/components/schemas/NoArvore" }
+    Item:
+      type: object
+      required: [tarefa_id, codigo, nome, caminho, setor_id, setor_nome, prioridade, dia_inteiro, dia_do_prazo, atrasada, progresso]
+      properties:
+        tarefa_id: { type: string, format: uuid }
+        codigo: { type: string }
+        nome: { type: string }
+        caminho:
+          type: array
+          items: { type: string }
+        setor_id: { type: string, format: uuid }
+        setor_nome: { type: string }
+        setor_cor: { type: string, nullable: true }
+        prioridade: { $ref: "#/components/schemas/Prioridade" }
+        dia_inteiro: { type: boolean }
+        hora: { allOf: [{ $ref: "#/components/schemas/Hora" }], nullable: true }
+        hora_fim: { allOf: [{ $ref: "#/components/schemas/Hora" }], nullable: true }
+        dia_do_prazo: { type: boolean }
+        atrasada: { type: boolean }
+        ocorrencia: { allOf: [{ $ref: "#/components/schemas/EstadoOcorrencia" }], nullable: true }
+        progresso: { type: integer, minimum: 0, maximum: 100 }
+    Hoje:
+      type: object
+      required: [data, atrasadas, do_dia]
+      properties:
+        data: { $ref: "#/components/schemas/Data" }
+        atrasadas:
+          type: array
+          items: { $ref: "#/components/schemas/Item" }
+        do_dia:
+          type: array
+          items: { $ref: "#/components/schemas/Item" }
+    DiaDoMes:
+      type: object
+      required: [data, itens]
+      properties:
+        data: { $ref: "#/components/schemas/Data" }
+        itens:
+          type: array
+          items: { $ref: "#/components/schemas/Item" }
