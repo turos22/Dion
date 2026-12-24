@@ -8,10 +8,8 @@ import { dataLonga, diasEntre, textoVenceu } from "../datas";
 import { diaDoPrazo, useHoje } from "../dados/hoje";
 import { useEmAberto, type Item } from "../dados/emAberto";
 import { useSetores } from "../dados/setores";
-import { useAcoesTarefa, useFilaPendente } from "../dados/tarefas";
+import { useConclusao, useFilaPendente } from "../dados/tarefas";
 import { useOnline } from "../dados/leitura";
-
-type Pedido = { item: Item; quantidade: number };
 
 export function Inicio() {
   const hoje = useHoje();
@@ -20,40 +18,14 @@ export function Inicio() {
   const corDe = (i: Item) => corDoSetor({ cor: i.setor_cor }, Math.max(0, setores.findIndex((x) => x.id === i.setor_id)));
   const online = useOnline();
   const pendentes = useFilaPendente();
-  const { concluir, marcarOcorrencia } = useAcoesTarefa();
-  const [pedido, setPedido] = useState<Pedido | null>(null);
+  const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
   const [aberto, setAberto] = useState(false);
-  const [falha, setFalha] = useState<string | null>(null);
 
   const leitura = hoje.data;
   if (hoje.isPending) return <div className="carregando" role="status">Carregando…</div>;
   if (!leitura) return <div className="carregando" role="alert">Não foi possível carregar o Início.</div>;
   const dados = leitura.dados;
   const abertos = emAberto.data?.dados ?? [];
-
-  const marcar = async (item: Item, dataOcorrencia: string, atrasada = false) => {
-    setFalha(null);
-    try {
-      if (!atrasada && item.ocorrencia != null) await marcarOcorrencia(item.tarefa_id, dataOcorrencia);
-      else {
-        const r = await concluir(item.tarefa_id);
-        if (!r.ok) setPedido({ item, quantidade: r.filhosAbertos });
-      }
-    } catch {
-      setFalha("Não foi possível concluir. Tente de novo.");
-    }
-  };
-
-  const confirmar = async () => {
-    const p = pedido;
-    setPedido(null);
-    if (!p) return;
-    try {
-      await concluir(p.item.tarefa_id, true);
-    } catch {
-      setFalha("Não foi possível concluir. Tente de novo.");
-    }
-  };
 
   const hora = (i: Item) => (i.dia_inteiro || !i.hora ? "" : i.hora);
   const pai = (i: Item) => i.caminho[i.caminho.length - 1];
@@ -120,7 +92,7 @@ export function Inicio() {
           titulo={`Concluir ${pedido.item.codigo} mesmo assim?`}
           itens={[`${pedido.quantidade} ${pedido.quantidade === 1 ? "subtarefa aberta" : "subtarefas abertas"}`]}
           onConfirmar={() => void confirmar()}
-          onCancelar={() => setPedido(null)}
+          onCancelar={cancelar}
         />
       )}
     </>

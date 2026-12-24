@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { Item } from "./emAberto";
 import { ErroApi, exigir } from "@dion/api";
 import type { ItemFila } from "@dion/offline";
 import { useDion } from "../contexto";
@@ -69,4 +70,37 @@ export function useAcoesTarefa() {
   );
 
   return { concluir, marcarOcorrencia };
+}
+
+export function useConclusao() {
+  const { concluir, marcarOcorrencia } = useAcoesTarefa();
+  const [pedido, setPedido] = useState<{ item: Item; quantidade: number } | null>(null);
+  const [falha, setFalha] = useState<string | null>(null);
+  const mensagem = "Não foi possível concluir. Tente de novo.";
+
+  const marcar = async (item: Item, dataOcorrencia: string, atrasada = false) => {
+    setFalha(null);
+    try {
+      if (!atrasada && item.ocorrencia != null) await marcarOcorrencia(item.tarefa_id, dataOcorrencia);
+      else {
+        const r = await concluir(item.tarefa_id);
+        if (!r.ok) setPedido({ item, quantidade: r.filhosAbertos });
+      }
+    } catch {
+      setFalha(mensagem);
+    }
+  };
+
+  const confirmar = async () => {
+    const p = pedido;
+    setPedido(null);
+    if (!p) return;
+    try {
+      await concluir(p.item.tarefa_id, true);
+    } catch {
+      setFalha(mensagem);
+    }
+  };
+
+  return { marcar, pedido, confirmar, cancelar: () => setPedido(null), falha };
 }
