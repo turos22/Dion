@@ -34,6 +34,27 @@ func TestHashMalformado(t *testing.T) {
 	}
 }
 
+func TestHashForaDosLimites(t *testing.T) {
+	sal := "c2FsdHNhbHRzYWx0c2FsdA"
+	chave := "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE"
+	casos := map[string]string{
+		"p zero":      "$argon2id$v=19$m=65536,t=3,p=0$" + sal + "$" + chave,
+		"m enorme":    "$argon2id$v=19$m=4294967295,t=3,p=2$" + sal + "$" + chave,
+		"algoritmo":   "$argon2i$v=19$m=65536,t=3,p=2$" + sal + "$" + chave,
+		"t zero":      "$argon2id$v=19$m=65536,t=0,p=2$" + sal + "$" + chave,
+		"sal curto":   "$argon2id$v=19$m=65536,t=3,p=2$YWI$" + chave,
+		"chave curta": "$argon2id$v=19$m=65536,t=3,p=2$" + sal + "$YWI",
+		"base64 ruim": "$argon2id$v=19$m=65536,t=3,p=2$!!!$" + chave,
+		"versao ruim": "$argon2id$v=18$m=65536,t=3,p=2$" + sal + "$" + chave,
+	}
+	for nome, h := range casos {
+		ok, err := ConferirSenha(h, "x")
+		if !errors.Is(err, ErrHashInvalido) || ok {
+			t.Errorf("%s: esperava ErrHashInvalido, veio ok=%v err=%v", nome, ok, err)
+		}
+	}
+}
+
 func TestSenhaFraca(t *testing.T) {
 	if err := ValidarSenhaNova("curta"); !errors.Is(err, ErrSenhaFraca) {
 		t.Fatalf("esperava ErrSenhaFraca, veio %v", err)
