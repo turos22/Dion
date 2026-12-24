@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { Sessao, criarCliente } from "@dion/api";
 import type { Cache, Fila, Rede } from "@dion/offline";
+import { iniciarSincronizacao } from "./offline/sincronizar";
 
 export type Cliente = ReturnType<typeof criarCliente>;
 
@@ -55,6 +56,11 @@ export function DionProvider({ deps, children }: { deps: Dependencias; children:
       cancelar?.();
     };
   }, [deps.sessao]);
+
+  useEffect(() => {
+    if (estado !== "autenticado") return;
+    return iniciarSincronizacao({ fila: deps.fila, rede: deps.rede, queryClient: deps.queryClient });
+  }, [estado, deps.fila, deps.rede, deps.queryClient]);
 
   const valor = useMemo(() => ({ ...deps, estado, marcarAutenticado, marcarAnonimo }), [deps, estado, marcarAutenticado, marcarAnonimo]);
 

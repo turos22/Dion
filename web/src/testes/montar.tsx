@@ -44,7 +44,7 @@ export async function montar(caminho: string, fetchFn: typeof fetch, armazenamen
     sessao,
     cliente,
     cache: new Cache(banco),
-    fila: new Fila(banco, async () => "ok" as const),
+    fila: new Fila(banco, async () => "repetir" as const),
     rede: new Rede(),
     queryClient: criarQueryClient({ retry: false }),
   };

@@ -31,5 +31,7 @@ export function useOnline(): boolean {
 
 export function useRefazerAoMudarRede(chave: string) {
   const { rede, queryClient } = useDion();
-  useEffect(() => rede.aoMudar(() => void queryClient.invalidateQueries({ queryKey: [chave] })), [rede, queryClient, chave]);
+  useEffect(() => rede.aoMudar((online) => {
+        if (!online) void queryClient.invalidateQueries({ queryKey: [chave] });
+      }), [rede, queryClient, chave]);
 }

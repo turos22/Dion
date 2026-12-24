@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { NavLink, Outlet } from "react-router";
 import { AvisoOffline } from "../comum/AvisoOffline";
+import { PainelFila } from "../comum/PainelFila";
 
 const ESTREITA = "(max-width: 768px)";
 
@@ -49,6 +50,7 @@ export function Casca() {
       )}
       <main className="casca-conteudo">
         <AvisoOffline />
+        <PainelFila />
         <Outlet />
       </main>
       {estreita && (

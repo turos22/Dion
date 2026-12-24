@@ -217,15 +217,21 @@ export function afetadasDoConflito(e: unknown, fuso: string): string[] | null {
   return afetadas.map((a) => `${a.codigo} · ${a.nome}: ${periodoCurto(a.atual, fuso, "–")} → ${periodoCurto(a.ajustado, fuso, "–")}`);
 }
 
+export function textoDoCodigo(codigo: string, mensagem = ""): string | null {
+  if (codigo === "ciclo") return "Não dá para mover uma tarefa para dentro dela mesma.";
+  if (codigo === "setor_arquivado") return "Este setor está arquivado.";
+  if (codigo === "validacao" && mensagem) return mensagem;
+  return null;
+}
+
 export function mensagemErroTarefa(e: unknown, fuso: string): string {
   if (e instanceof ErroApi) {
     if (e.codigo === "fora_do_periodo") {
       const limite = (e.detalhes as { limite?: Periodo } | undefined)?.limite;
       return `Fora do período do pai (${periodoCurto(limite, fuso, " – ")})`;
     }
-    if (e.codigo === "ciclo") return "Não dá para mover uma tarefa para dentro dela mesma.";
-    if (e.codigo === "setor_arquivado") return "Este setor está arquivado.";
-    if (e.codigo === "validacao") return e.message;
+    const texto = textoDoCodigo(e.codigo, e.message);
+    if (texto) return texto;
   }
   return "Não foi possível salvar a tarefa. Tente de novo.";
 }
