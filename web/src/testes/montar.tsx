@@ -36,7 +36,7 @@ export function simularLargura(largura: number) {
   }) as typeof window.matchMedia;
 }
 
-export async function montar(caminho: string, fetchFn: typeof fetch, armazenamento = armazenamentoFalso(), bancoExistente?: Awaited<ReturnType<typeof abrirBanco>>) {
+export async function montar(caminho: string, fetchFn: typeof fetch, armazenamento = armazenamentoFalso(), bancoExistente?: Awaited<ReturnType<typeof abrirBanco>>, enviar: ConstructorParameters<typeof Fila>[1] = async () => "repetir") {
   const sessao = new Sessao(armazenamento, "/api/v1", fetchFn);
   const cliente = criarCliente(sessao, "http://teste/api/v1", fetchFn);
   const banco = bancoExistente ?? (await abrirBanco(`teste-${crypto.randomUUID()}`));
@@ -44,7 +44,7 @@ export async function montar(caminho: string, fetchFn: typeof fetch, armazenamen
     sessao,
     cliente,
     cache: new Cache(banco),
-    fila: new Fila(banco, async () => "repetir" as const),
+    fila: new Fila(banco, enviar),
     rede: new Rede(),
     queryClient: criarQueryClient({ retry: false }),
   };

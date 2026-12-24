@@ -215,13 +215,14 @@ function Cadastros({ tipo, titulo, singular, itens, online }: { tipo: Cadastro; 
 }
 
 function Sair() {
-  const { sessao, cache, fila, queryClient, marcarAnonimo } = useDion();
+  const { sessao, cache, fila, queryClient, marcarAnonimo, encerrarSincronizacao } = useDion();
   const navegar = useNavigate();
   const [pendentes, setPendentes] = useState<number | null>(null);
   const [saindo, setSaindo] = useState(false);
 
   const sair = async () => {
     setSaindo(true);
+    await encerrarSincronizacao();
     await queryClient.cancelQueries();
     await sessao.sair().catch(() => undefined);
     marcarAnonimo();

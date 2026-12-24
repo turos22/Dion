@@ -69,6 +69,23 @@ describe("criarEnviar", () => {
     expect(await c.enviar(item({}))).toBe("repetir");
   });
 
+  it("401 (resposta ou ErroApi) é repetir, não erro permanente", async () => {
+    const a = cenario([() => resposta(401, { codigo: "nao_autenticado", mensagem: "x" })]);
+    expect(await a.enviar(item({}))).toBe("repetir");
+    const b = cenario([() => resposta(401, { codigo: "nao_autenticado", mensagem: "x" }), () => resposta(200, { acesso: "n", renovacao: "r2" }), () => resposta(401, { codigo: "nao_autenticado", mensagem: "x" })]);
+    expect(await b.enviar(item({}))).toBe("repetir");
+  });
+
+  it("Integração: Fila + criarEnviar, 2 itens -> 2 POSTs, cada um com sua chave", async () => {
+    const { chamadas, enviar } = cenario([() => resposta(201, { id: "t" })]);
+    const fila = new Fila(await abrirBanco(`int-${crypto.randomUUID()}`), enviar);
+    const a = await fila.adicionar("criar_tarefa", { nome: "A" });
+    const b = await fila.adicionar("criar_tarefa", { nome: "B" });
+    expect(await fila.esvaziar()).toEqual({ enviados: 2, comErro: 0, adiados: 0 });
+    expect(chamadas.map((c) => c.chave)).toEqual([a.chave, b.chave]);
+    expect(chamadas.map((c) => c.metodo)).toEqual(["POST", "POST"]);
+  });
+
   it("MesmaChaveNoReenvio: erro de rede e depois 201 usam a mesma Idempotency-Key", async () => {
     const { chamadas, enviar } = cenario([
       () => {
@@ -84,6 +101,22 @@ describe("criarEnviar", () => {
 });
 
 describe("iniciarSincronizacao", () => {
+  it("emCurso espera o esvaziar em andamento", async () => {
+    let liberar!: () => void;
+    const enviar = vi.fn(() => new Promise<"ok">((r) => (liberar = () => r("ok"))));
+    const { fila, rede, queryClient } = await montarSync(enviar);
+    await fila.adicionar("criar_tarefa", { nome: "A" });
+    const sync = iniciarSincronizacao({ fila, rede: rede as never, queryClient });
+    await vi.waitFor(() => expect(enviar).toHaveBeenCalled());
+    let resolvido = false;
+    void sync.emCurso().then(() => (resolvido = true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(resolvido).toBe(false);
+    liberar();
+    await vi.waitFor(() => expect(resolvido).toBe(true));
+    sync.parar();
+  });
+
   it("ReconectarEsvazia: 2 itens, rede volta -> 2 envios, fila vazia, hoje invalidada depois do envio", async () => {
     const ordem: string[] = [];
     const enviar = vi.fn(async () => {
@@ -95,24 +128,24 @@ describe("iniciarSincronizacao", () => {
     rede.ligada = false;
     await fila.adicionar("criar_tarefa", { nome: "A" });
     await fila.adicionar("criar_tarefa", { nome: "B" });
-    const parar = iniciarSincronizacao({ fila, rede: rede as never, queryClient });
+    const sync = iniciarSincronizacao({ fila, rede: rede as never, queryClient });
     rede.mudar(true);
     await vi.waitFor(() => expect(invalidar).toHaveBeenCalled());
     expect(enviar).toHaveBeenCalledTimes(2);
     expect(await fila.listar()).toEqual([]);
     expect(ordem.indexOf("invalidar")).toBeGreaterThan(ordem.lastIndexOf("envio"));
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ["hoje"] });
-    parar();
+    sync.parar();
   });
 
   it("na abertura envia o que há; sem itens enviados não invalida", async () => {
     const enviar = vi.fn(async () => "ok" as const);
     const { fila, rede, queryClient, invalidar } = await montarSync(enviar);
-    const parar = iniciarSincronizacao({ fila, rede: rede as never, queryClient });
+    const sync = iniciarSincronizacao({ fila, rede: rede as never, queryClient });
     await new Promise((r) => setTimeout(r, 20));
     expect(enviar).not.toHaveBeenCalled();
     expect(invalidar).not.toHaveBeenCalled();
-    parar();
+    sync.parar();
   });
 
   it("a cada 60 s esvazia se houver itens; não roda offline; para ao cancelar", async () => {
@@ -120,7 +153,7 @@ describe("iniciarSincronizacao", () => {
     const enviar = vi.fn(async () => "repetir" as const);
     const { fila, rede, queryClient } = await montarSync(enviar);
     await fila.adicionar("criar_tarefa", { nome: "A" });
-    const parar = iniciarSincronizacao({ fila, rede: rede as never, queryClient });
+    const sync = iniciarSincronizacao({ fila, rede: rede as never, queryClient });
     await vi.waitFor(() => expect(enviar).toHaveBeenCalledTimes(1));
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => expect(enviar).toHaveBeenCalledTimes(2));
@@ -132,7 +165,7 @@ describe("iniciarSincronizacao", () => {
     rede.mudar(true);
     await vi.waitFor(() => expect(enviar).toHaveBeenCalledTimes(3));
     expect(vi.getTimerCount()).toBe(1);
-    parar();
+    sync.parar();
     expect(vi.getTimerCount()).toBe(0);
   });
 });

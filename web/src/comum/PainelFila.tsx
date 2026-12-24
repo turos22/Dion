@@ -17,7 +17,7 @@ function textoDoErro(i: ItemFila): string {
 }
 
 export function PainelFila() {
-  const { fila } = useDion();
+  const { fila, sincronizarAgora } = useDion();
   const [itens, setItens] = useState<ItemFila[]>([]);
   const [aberto, setAberto] = useState(false);
 
@@ -49,7 +49,7 @@ export function PainelFila() {
               {i.erro && <div className="painel-fila-erro">{textoDoErro(i)}</div>}
               <div className="painel-fila-acoes">
                 {i.erro && (
-                  <button type="button" onClick={() => void fila.reenviar(i.id)}>
+                  <button type="button" onClick={() => void fila.reenviar(i.id).then(sincronizarAgora)}>
                     Tentar de novo
                   </button>
                 )}

@@ -77,6 +77,23 @@ describe("Configuracoes", () => {
     expect(await armazenamento.lerRenovacao()).toBeNull();
   });
 
+  it("SairComEnvioEmVoo: espera o esvaziar em andamento antes de limpar", async () => {
+    const { fetchFn } = servidor();
+    const banco = await abrirBanco(`teste-${crypto.randomUUID()}`);
+    await new Fila(banco, async () => "ok").adicionar("criar_tarefa", { nome: "x" });
+    let liberar!: () => void;
+    const enviar = vi.fn(() => new Promise<"ok">((r) => (liberar = () => r("ok"))));
+    const { router, deps } = await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"), banco, enviar);
+    await vi.waitFor(() => expect(enviar).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole("button", { name: "Sair" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar" }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(router.state.location.pathname).toBe("/configuracoes");
+    liberar();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
+    expect(await deps.fila.listar()).toEqual([]);
+  });
+
   it("SairComFila: com itens pendentes pede confirmação e depois esvazia a fila", async () => {
     const { fetchFn } = servidor();
     const banco = await abrirBanco(`teste-${crypto.randomUUID()}`);
