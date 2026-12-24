@@ -33,6 +33,7 @@ type Item struct {
 	Atrasada      bool
 	Ocorrencia    *tarefas.EstadoOcorrencia
 	Progresso     int
+	Fim           *time.Time
 }
 
 func horaLocal(t time.Time, loc *time.Location) *datas.HoraDoDia {
@@ -48,6 +49,7 @@ func itemBase(c Candidata) Item {
 		TarefaID: t.ID, Codigo: t.Codigo, Nome: t.Nome, Caminho: c.Caminho,
 		SetorID: t.SetorID, SetorNome: c.Setor.Nome, SetorCor: c.Setor.Cor,
 		Prioridade: t.Prioridade, DiaInteiro: t.DiaInteiro, Progresso: t.Progresso,
+		Fim: t.PeriodoEfetivo.Fim,
 	}
 }
 

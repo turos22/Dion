@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { Sessao, criarCliente } from "@dion/api";
@@ -8,13 +8,13 @@ import { DionProvider } from "../contexto";
 import { rotas } from "../App";
 import { armazenamentoFalso, resposta, simularLargura } from "../testes/montar";
 
-const item = (o: Record<string, unknown>) => ({
+const item = (o: Record<string, unknown>): Record<string, unknown> => ({
   tarefa_id: "t0", codigo: "ACT-1", nome: "Tarefa", caminho: [], setor_id: "s1", setor_nome: "Setor",
   setor_cor: null, prioridade: "media", dia_inteiro: true, hora: null, hora_fim: null,
   dia_do_prazo: true, atrasada: false, ocorrencia: null, progresso: 0, ...o,
 });
 
-const HOJE = {
+const HOJE: { data: string; atrasadas: Record<string, unknown>[]; do_dia: Record<string, unknown>[] } = {
   data: "2026-12-24",
   atrasadas: [
     item({ tarefa_id: "a1", codigo: "ACT-41", nome: "Responder chamado", atrasada: true }),
@@ -26,10 +26,8 @@ const HOJE = {
     item({ tarefa_id: "d3", codigo: "FAC-12", nome: "Rotina de estudo", ocorrencia: "pendente" }),
   ],
 };
-const PRAZOS: Record<string, string> = {
-  a1: "2026-12-24T02:30:00Z",
-  a2: "2026-12-21T15:00:00Z",
-};
+HOJE.atrasadas[0]!.fim = "2026-12-24T02:30:00Z";
+HOJE.atrasadas[1]!.fim = "2026-12-21T15:00:00Z";
 
 type Rota = (req: Request) => Response | Promise<Response>;
 
@@ -45,8 +43,7 @@ function servidor(rotas: Record<string, Rota> = {}) {
     if (chave === "GET /hoje") return resposta(200, HOJE);
     if (chave === "GET /em-aberto") return resposta(200, [item({ tarefa_id: "e1", codigo: "ACT-5", nome: "Folha solta" })]);
     if (chave === "GET /preferencias") return resposta(200, { fuso: "America/Sao_Paulo", resumo_ativo: false, resumo_horario: "08:00", tema: "sistema" });
-    const m = /^GET \/tarefas\/(\w+)$/.exec(chave);
-    if (m && PRAZOS[m[1]!]) return resposta(200, { id: m[1], periodo_efetivo: { fim: PRAZOS[m[1]!] } });
+    if (chave === "GET /setores") return resposta(200, [{ id: "s1", nome: "Setor", prefixo: "ACT", cor: null }, { id: "s2", nome: "B", prefixo: "SYS", cor: null }]);
     return resposta(404, { codigo: "nao_encontrado", mensagem: "x" });
   });
   return { fetchFn: fetchFn as unknown as typeof fetch, chamadas };
@@ -60,7 +57,7 @@ async function montarInicio(fetchFn: typeof fetch, banco?: Awaited<ReturnType<ty
   const b = banco ?? (await abrirBanco(`teste-${crypto.randomUUID()}`));
   const deps = {
     sessao, cliente, cache: new Cache(b), fila: new Fila(b, async () => "ok" as const),
-    rede: new Rede(), queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    rede: new Rede(), queryClient: new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: "always" } } }),
   };
   const router = createMemoryRouter(rotas, { initialEntries: ["/"] });
   render(
@@ -75,7 +72,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("Inicio", () => {
   it("SecaoAtrasadas: atrasadas antes de para hoje, com contagem e 'venceu ontem'", async () => {
-    const { fetchFn } = servidor();
+    const { fetchFn, chamadas } = servidor();
     await montarInicio(fetchFn);
     const atrasadas = await screen.findByRole("heading", { name: "Atrasadas" });
     const paraHoje = screen.getByRole("heading", { name: "Para hoje" });
@@ -91,6 +88,7 @@ describe("Inicio", () => {
     expect(dia.textContent).toContain("Paeeon Web");
     expect(within(dia).getByRole("progressbar").getAttribute("aria-valuenow")).toBe("60");
     expect(screen.getByText("quinta-feira, 24 de dezembro")).toBeTruthy();
+    expect(chamadas.some((c) => /\/tarefas\/\w+$/.test(c.url) && c.metodo === "GET")).toBe(false);
     expect(screen.getByRole("link", { name: "Nova tarefa" }).getAttribute("href")).toBe("/tarefas/nova");
   });
 
@@ -148,5 +146,52 @@ describe("Inicio", () => {
     await waitFor(() => expect(n).toBe(2));
     const posts = chamadas.filter((c) => c.metodo === "POST" && c.url.includes("/concluir"));
     expect(posts[1]!.url).toContain("confirmar=true");
+  });
+
+  it("OfflineAoVivo: evento offline em página viva, remount com QueryClient vazio mostra cache e horário", async () => {
+    const { fetchFn } = servidor();
+    const { deps, router } = await montarInicio(fetchFn);
+    await screen.findByText("Revisar migração");
+    await waitFor(async () => expect(await deps.cache.ler("hoje")).not.toBeNull());
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
+    await act(() => router.navigate("/calendario"));
+    deps.queryClient.clear();
+    await act(() => router.navigate("/"));
+    expect(await screen.findByText("Revisar migração")).toBeTruthy();
+    expect(screen.getByText(/Dados salvos às \d{2}:\d{2}/)).toBeTruthy();
+  });
+
+  it("ErroServidorNaoViraCache: 500 com cache gravado mostra erro, não dados velhos", async () => {
+    const { fetchFn } = servidor();
+    const { deps, banco } = await montarInicio(fetchFn);
+    await screen.findByText("Revisar migração");
+    await waitFor(async () => expect(await deps.cache.ler("hoje")).not.toBeNull());
+    cleanup();
+    const quebrado = vi.fn(async () => resposta(500, { codigo: "interno", mensagem: "x" })) as unknown as typeof fetch;
+    await montarInicio(quebrado, banco);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("Revisar migração")).toBeNull();
+  });
+
+  it("AtrasadaSempreConclui: atrasada nunca manda ocorrência, mesmo vinda com ocorrencia", async () => {
+    HOJE.atrasadas[0]!.ocorrencia = "pendente";
+    let putVisto = false;
+    let concluiu = false;
+    const { fetchFn } = servidor({
+      "PUT /tarefas/a1/ocorrencias/2026-12-24": () => ((putVisto = true), resposta(204)),
+      "POST /tarefas/a1/concluir": () => ((concluiu = true), resposta(200, { id: "a1" })),
+    });
+    try {
+      await montarInicio(fetchFn);
+      const linha = (await screen.findByText("Responder chamado")).closest("li")!;
+      fireEvent.click(within(linha).getByRole("button", { name: /concluir/i }));
+      await waitFor(() => expect(concluiu).toBe(true));
+      expect(putVisto).toBe(false);
+    } finally {
+      HOJE.atrasadas[0]!.ocorrencia = null;
+    }
   });
 });

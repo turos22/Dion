@@ -8,18 +8,19 @@ import { corDoSetor } from "../tema/cores";
 import { dataLonga, diasEntre, textoVenceu } from "../datas";
 import { diaDoPrazo, useHoje } from "../dados/hoje";
 import { useEmAberto, type Item } from "../dados/emAberto";
+import { useSetores } from "../dados/setores";
 import { useAcoesTarefa, useFilaPendente } from "../dados/tarefas";
 import { useOnline } from "../dados/leitura";
 
 type Pedido = { item: Item; quantidade: number };
 
 function Linha({
-  item, meta, atrasada, pendente, offline, onMarcar,
+  item, cor, meta, atrasada, pendente, offline, onMarcar,
 }: {
-  item: Item; meta: string; atrasada?: boolean; pendente: boolean; offline: boolean; onMarcar: () => void;
+  item: Item; cor: string; meta: string; atrasada?: boolean; pendente: boolean; offline: boolean; onMarcar: () => void;
 }) {
-  const recorrente = item.ocorrencia != null;
-  const feita = item.ocorrencia === "feita";
+  const recorrente = !atrasada && item.ocorrencia != null;
+  const feita = recorrente && item.ocorrencia === "feita";
   const bloqueado = pendente || feita || (offline && !recorrente);
   const rotulo = recorrente ? `Marcar como feita: ${item.nome}` : `Concluir ${item.nome}`;
   const dica = offline && !recorrente ? "Indisponível sem conexão" : undefined;
@@ -31,7 +32,7 @@ function Linha({
       <div className="linha-corpo">
         <div>{item.nome}</div>
         <div className="linha-meta">
-          <Codigo codigo={item.codigo} cor={corDoSetor({ cor: item.setor_cor }, 0)} />
+          <Codigo codigo={item.codigo} cor={cor} />
           {meta && <span className={atrasada ? "atrmeta" : "meta"}>{meta}</span>}
           {pendente && <span className="meta pendente">pendente de envio</span>}
         </div>
@@ -44,6 +45,8 @@ function Linha({
 export function Inicio() {
   const hoje = useHoje();
   const emAberto = useEmAberto();
+  const setores = useSetores().data?.dados ?? [];
+  const corDe = (i: Item) => corDoSetor({ cor: i.setor_cor }, Math.max(0, setores.findIndex((x) => x.id === i.setor_id)));
   const online = useOnline();
   const pendentes = useFilaPendente();
   const { concluir, marcarOcorrencia } = useAcoesTarefa();
@@ -57,10 +60,10 @@ export function Inicio() {
   const dados = leitura.dados;
   const abertos = emAberto.data?.dados ?? [];
 
-  const marcar = async (item: Item, dataOcorrencia: string) => {
+  const marcar = async (item: Item, dataOcorrencia: string, atrasada = false) => {
     setFalha(null);
     try {
-      if (item.ocorrencia != null) await marcarOcorrencia(item.tarefa_id, dataOcorrencia);
+      if (!atrasada && item.ocorrencia != null) await marcarOcorrencia(item.tarefa_id, dataOcorrencia);
       else {
         const r = await concluir(item.tarefa_id);
         if (!r.ok) setPedido({ item, quantidade: r.filhosAbertos });
@@ -108,10 +111,9 @@ export function Inicio() {
             <Secao titulo="Atrasadas" contagem={dados.atrasadas.length} variante="atrasada" />
             <ul className="lista bloco-atrasadas">
               {dados.atrasadas.map((i) => {
-                const prazo = diaDoPrazo(dados, i.tarefa_id);
+                const prazo = diaDoPrazo(dados, i);
                 const meta = prazo ? textoVenceu(diasEntre(prazo, dados.data)) : "atrasada";
-                const d = prazo ?? dados.data;
-                return <Linha key={i.tarefa_id} item={i} atrasada meta={meta} pendente={chaveOc(i, d)} offline={!online} onMarcar={() => void marcar(i, d)} />;
+                return <Linha key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onMarcar={() => void marcar(i, dados.data, true)} />;
               })}
             </ul>
           </>
@@ -122,6 +124,7 @@ export function Inicio() {
             <Linha
               key={i.tarefa_id}
               item={i}
+              cor={corDe(i)}
               meta={[hora(i), pai(i)].filter(Boolean).join(" · ")}
               pendente={chaveOc(i, dados.data)}
               offline={!online}
@@ -135,7 +138,7 @@ export function Inicio() {
         {aberto && (
           <ul className="lista">
             {abertos.map((i) => (
-              <Linha key={i.tarefa_id} item={i} meta={pai(i) ?? ""} pendente={false} offline={!online} onMarcar={() => void marcar(i, dados.data)} />
+              <Linha key={i.tarefa_id} item={i} cor={corDe(i)} meta={pai(i) ?? ""} pendente={chaveOc(i, dados.data)} offline={!online} onMarcar={() => void marcar(i, dados.data)} />
             ))}
           </ul>
         )}

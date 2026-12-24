@@ -34,7 +34,7 @@ describe("DionProvider", () => {
           cache: new Cache(banco),
           fila: new Fila(banco, async () => "ok"),
           rede: new Rede(),
-          queryClient: new QueryClient(),
+          queryClient: new QueryClient({ defaultOptions: { queries: { networkMode: "always" } } }),
         }}
       >
         <Sonda />

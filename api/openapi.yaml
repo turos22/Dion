@@ -948,6 +948,7 @@ components:
         atrasada: { type: boolean }
         ocorrencia: { allOf: [{ $ref: "#/components/schemas/EstadoOcorrencia" }], nullable: true }
         progresso: { type: integer, minimum: 0, maximum: 100 }
+        fim: { type: string, format: date-time, nullable: true }
     Hoje:
       type: object
       required: [data, atrasadas, do_dia]

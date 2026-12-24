@@ -802,6 +802,8 @@ export interface components {
             atrasada: boolean;
             ocorrencia?: components["schemas"]["EstadoOcorrencia"] | null;
             progresso: number;
+            /** Format: date-time */
+            fim?: string | null;
         };
         Hoje: {
             data: components["schemas"]["Data"];

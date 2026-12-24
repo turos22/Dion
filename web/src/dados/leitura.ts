@@ -6,16 +6,18 @@ export type Leitura<T> = { dados: T; desatualizado: boolean; gravadoEm?: number 
 type Deps = ReturnType<typeof useDion>;
 
 export async function lerComCache<T>(deps: Pick<Deps, "cache" | "rede">, chave: string, buscar: () => Promise<T>): Promise<Leitura<T>> {
+  let dados: T;
   try {
     if (!deps.rede.online()) throw new TypeError("sem conexão");
-    const dados = await buscar();
-    await deps.cache.gravar(chave, dados);
-    return { dados, desatualizado: false };
+    dados = await buscar();
   } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     const guardado = await deps.cache.ler<T>(chave);
     if (!guardado) throw e;
     return { dados: guardado.valor, desatualizado: true, gravadoEm: guardado.gravadoEm };
   }
+  await deps.cache.gravar(chave, dados).catch(() => undefined);
+  return { dados, desatualizado: false };
 }
 
 export function useOnline(): boolean {

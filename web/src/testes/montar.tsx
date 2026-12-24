@@ -46,7 +46,7 @@ export async function montar(caminho: string, fetchFn: typeof fetch, armazenamen
     cache: new Cache(banco),
     fila: new Fila(banco, async () => "ok" as const),
     rede: new Rede(),
-    queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    queryClient: new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: "always" } } }),
   };
   const router = createMemoryRouter(rotas, { initialEntries: [caminho] });
   render(

@@ -39,7 +39,7 @@ async function iniciar() {
     cache: new Cache(banco),
     fila: new Fila(banco, enviarItem(cliente)),
     rede: new Rede(),
-    queryClient: new QueryClient(),
+    queryClient: new QueryClient({ defaultOptions: { queries: { networkMode: "always" } } }),
   };
   createRoot(document.getElementById("raiz")!).render(
     <StrictMode>
