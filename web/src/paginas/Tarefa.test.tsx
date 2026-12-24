@@ -99,6 +99,34 @@ describe("Tarefa", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
 
+  it("MoverSetorOuPai: trocar o setor manda {setor_id}; escolher pai manda {pai_id}", async () => {
+    const { fetchFn, chamadas } = servidorTarefas(
+      {
+        "POST /tarefas/t1/mover": () => resposta(200, tarefaBase()),
+        "GET /setores/s2/arvore": () => resposta(200, [{ tarefa: tarefaBase({ id: "p9", codigo: "PES-9", nome: "Destino", setor_id: "s2" }), filhos: [] }]),
+      },
+      tarefaBase({ tem_filhos: false }),
+    );
+    await abrir(fetchFn);
+    fireEvent.click(await screen.findByRole("button", { name: "Mover" }));
+    let dialogo = await screen.findByRole("dialog", { name: "Mover tarefa" });
+    await within(dialogo).findByRole("option", { name: "Pessoal" });
+    fireEvent.change(within(dialogo).getByLabelText("Setor de destino"), { target: { value: "s2" } });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Mover" }));
+    await waitFor(() => expect(chamadas.filter((c) => c.url.endsWith("/mover"))).toHaveLength(1));
+    expect(JSON.parse(chamadas.find((c) => c.url.endsWith("/mover"))!.corpo)).toEqual({ setor_id: "s2" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Mover" }));
+    dialogo = await screen.findByRole("dialog", { name: "Mover tarefa" });
+    await within(dialogo).findByRole("option", { name: "Pessoal" });
+    fireEvent.change(within(dialogo).getByLabelText("Setor de destino"), { target: { value: "s2" } });
+    const opcao = await within(dialogo).findByRole("option", { name: /PES-9 · Destino/ });
+    fireEvent.change(within(dialogo).getByLabelText("Novo pai"), { target: { value: (opcao as HTMLOptionElement).value } });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Mover" }));
+    await waitFor(() => expect(chamadas.filter((c) => c.url.endsWith("/mover"))).toHaveLength(2));
+    expect(JSON.parse(chamadas.filter((c) => c.url.endsWith("/mover"))[1]!.corpo)).toEqual({ pai_id: "p9" });
+  });
+
   it("EdicaoOfflineSoLeitura: offline, os campos ficam desabilitados e o aviso aparece", async () => {
     const { fetchFn } = servidorTarefas();
     const { banco } = await abrir(fetchFn);

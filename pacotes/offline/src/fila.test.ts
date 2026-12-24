@@ -8,6 +8,13 @@ let n = 0;
 const novoBanco = () => abrirBanco(`t-fila-${n++}`);
 
 describe("Fila", () => {
+  it("FilaChaveInformada: adicionar com chave reaproveita a chave dada", async () => {
+    const f = new Fila(await abrirBanco(`t-${crypto.randomUUID()}`), async () => "ok");
+    const i = await f.adicionar("criar_tarefa", { nome: "a" }, undefined, "chave-1");
+    expect(i.chave).toBe("chave-1");
+    expect((await f.listar())[0]!.chave).toBe("chave-1");
+  });
+
   it("FilaOrdemEChave", async () => {
     const enviar = vi.fn(async (_i: ItemFila) => "repetir" as const);
     const f = new Fila(await novoBanco(), enviar);

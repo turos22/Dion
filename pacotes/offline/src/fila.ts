@@ -39,8 +39,8 @@ export class Fila {
     private enviar: (item: ItemFila) => Promise<ResultadoEnvio>,
   ) {}
 
-  async adicionar(tipo: ItemFila["tipo"], corpo: unknown, alvo?: ItemFila["alvo"]): Promise<ItemFila> {
-    const novo = { tipo, chave: crypto.randomUUID(), corpo, alvo, criadoEm: Date.now() };
+  async adicionar(tipo: ItemFila["tipo"], corpo: unknown, alvo?: ItemFila["alvo"], chave: string = crypto.randomUUID()): Promise<ItemFila> {
+    const novo = { tipo, chave, corpo, alvo, criadoEm: Date.now() };
     const id = await this.b.add("fila", novo);
     this.avisar();
     return { ...novo, id };

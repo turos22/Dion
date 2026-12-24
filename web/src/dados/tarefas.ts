@@ -168,16 +168,17 @@ export function useEdicaoTarefa() {
   return {
     criar: async (corpo: EntradaTarefa): Promise<Tarefa | null> => {
       await gravarUltimo(corpo.setor_id);
+      const chave = crypto.randomUUID();
       if (rede.online()) {
         try {
-          const t = exigir(await cliente.POST("/tarefas", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body: corpo }));
+          const t = exigir(await cliente.POST("/tarefas", { params: { header: { "Idempotency-Key": chave } }, body: corpo }));
           await atualizar();
           return t;
         } catch (e) {
           if (!(e instanceof TypeError) || corpo.pai_id) throw e;
         }
       }
-      await fila.adicionar("criar_tarefa", corpo);
+      await fila.adicionar("criar_tarefa", corpo, undefined, chave);
       return null;
     },
     editar: async (id: string, corpo: EdicaoTarefa, confirmar = false) => {

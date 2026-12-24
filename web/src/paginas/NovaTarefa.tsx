@@ -23,7 +23,8 @@ export function NovaTarefa() {
   const [enviando, setEnviando] = useState(false);
 
   const ativos = (setores.data?.dados ?? []).filter((s) => !s.arquivado);
-  const padrao = ativos.find((s) => s.id === ultimo.data)?.id ?? ultimo.data ?? ativos[0]?.id ?? "";
+  const listaCarregada = (setores.data?.dados.length ?? 0) > 0;
+  const padrao = ativos.find((s) => s.id === ultimo.data)?.id ?? (listaCarregada ? ativos[0]?.id : ultimo.data) ?? "";
   const setorId = setorEscolhido || padrao;
 
   const enviar = async (detalhes: boolean) => {

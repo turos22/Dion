@@ -27,6 +27,33 @@ describe("NovaTarefa", () => {
     expect((await deps.cache.ler("ultimo-setor"))?.valor).toBe("s2");
   });
 
+  it("FalhaDeRedeReusaChave: POST com TypeError vai para a fila com a mesma Idempotency-Key", async () => {
+    let chaveEnviada: string | null = null;
+    const { fetchFn } = servidorTarefas({
+      "POST /tarefas": (req) => {
+        chaveEnviada = req.headers.get("Idempotency-Key");
+        throw new TypeError("caiu");
+      },
+    });
+    const { deps } = await abrir(fetchFn);
+    fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "X" } });
+    await screen.findByRole("option", { name: "Activit" });
+    fireEvent.click(screen.getByRole("button", { name: "Criar" }));
+    await waitFor(async () => expect(await deps.fila.listar()).toHaveLength(1));
+    expect(chaveEnviada).toBeTruthy();
+    expect((await deps.fila.listar())[0]!.chave).toBe(chaveEnviada);
+  });
+
+  it("UltimoSetorArquivado: se o último setor não está entre os ativos, usa o primeiro ativo", async () => {
+    const { fetchFn } = servidorTarefas();
+    const { deps } = await abrir(fetchFn);
+    await deps.cache.gravar("ultimo-setor", "s-arquivado");
+    deps.queryClient.invalidateQueries({ queryKey: ["ultimo-setor"] });
+    await screen.findByRole("option", { name: "Pessoal" });
+    await waitFor(() => expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe("s1"));
+    expect(screen.queryByRole("option", { name: "Último usado" })).toBeNull();
+  });
+
   it("MaisDetalhes: cria e abre a página completa", async () => {
     const { fetchFn } = servidorTarefas({ "POST /tarefas": () => resposta(201, tarefaBase({ id: "t9" })) });
     const { router } = await abrir(fetchFn);
