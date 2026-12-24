@@ -15,6 +15,8 @@ export type ItemFila = {
 
 export type ResultadoEnvio = "ok" | "repetir" | { erro: ErroItem };
 
+export type ResumoEsvaziar = { enviados: number; comErro: number; adiados: number };
+
 export function mapearResposta(status: number, corpo: unknown): ResultadoEnvio {
   if (status >= 200 && status < 300) return "ok";
   const c = (corpo ?? {}) as { codigo?: string; mensagem?: string };
@@ -30,7 +32,7 @@ export function mapearErro(e: unknown): ResultadoEnvio {
 
 export class Fila {
   private ouvintes = new Set<() => void>();
-  private emCurso: Promise<{ enviados: number; comErro: number; adiados: number }> | null = null;
+  private emCurso: Promise<ResumoEsvaziar> | null = null;
 
   constructor(
     private b: BancoOffline,
@@ -77,22 +79,36 @@ export class Fila {
     this.ouvintes.forEach((fn) => fn());
   }
 
-  private async processar() {
+  private async processar(): Promise<ResumoEsvaziar> {
     const r = { enviados: 0, comErro: 0, adiados: 0 };
-    for (const item of await this.listar()) {
-      if (item.erro) continue;
-      const res = await this.enviar(item);
-      if (res === "ok") {
-        await this.b.delete("fila", item.id);
-        r.enviados++;
-      } else if (res === "repetir") {
-        r.adiados++;
-      } else {
-        await this.b.put("fila", { ...item, erro: res.erro });
-        r.comErro++;
+    const tentados = new Set<number>();
+    try {
+      for (;;) {
+        const proximo = (await this.listar()).find((i) => !i.erro && !tentados.has(i.id));
+        if (!proximo) break;
+        tentados.add(proximo.id);
+        let res: ResultadoEnvio;
+        try {
+          res = await this.enviar(proximo);
+        } catch {
+          res = "repetir";
+        }
+        if (res === "ok") {
+          await this.b.delete("fila", proximo.id);
+          r.enviados++;
+        } else if (res === "repetir") {
+          r.adiados++;
+        } else {
+          const atual = await this.b.get("fila", proximo.id);
+          if (atual) {
+            await this.b.put("fila", { ...atual, erro: res.erro });
+            r.comErro++;
+          }
+        }
       }
+    } finally {
+      this.avisar();
     }
-    this.avisar();
     return r;
   }
 }

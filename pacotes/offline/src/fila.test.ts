@@ -94,6 +94,65 @@ describe("Fila", () => {
   });
 });
 
+describe("Fila robustez", () => {
+  it("FilaExcecaoNaoAborta", async () => {
+    const enviar = vi.fn(async (i: ItemFila) => {
+      if ((i.corpo as { n: number }).n === 1) throw new TypeError("rede");
+      return "ok" as const;
+    });
+    const f = new Fila(await novoBanco(), enviar);
+    await f.adicionar("criar_tarefa", { n: 1 });
+    await f.adicionar("criar_tarefa", { n: 2 });
+    const mudou = vi.fn();
+    f.aoMudar(mudou);
+    expect(await f.esvaziar()).toEqual({ enviados: 1, comErro: 0, adiados: 1 });
+    expect(mudou).toHaveBeenCalled();
+    expect(await f.listar()).toHaveLength(1);
+  });
+
+  it("FilaDescartarEmVoo", async () => {
+    let f!: Fila;
+    const enviar = vi.fn(async (i: ItemFila) => {
+      await f.descartar(i.id);
+      return { erro: { codigo: "x", mensagem: "m" } };
+    });
+    f = new Fila(await novoBanco(), enviar);
+    await f.adicionar("criar_tarefa", {});
+    await f.esvaziar();
+    expect(await f.listar()).toHaveLength(0);
+  });
+
+  it("FilaDescartarNaoAlcancado", async () => {
+    let f!: Fila;
+    let segundo = 0;
+    const enviar = vi.fn(async (i: ItemFila) => {
+      if (i.id === 1) await f.descartar(segundo);
+      return "ok" as const;
+    });
+    f = new Fila(await novoBanco(), enviar);
+    await f.adicionar("criar_tarefa", {});
+    segundo = (await f.adicionar("criar_tarefa", {})).id;
+    await f.esvaziar();
+    expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it("FilaAdicionadoDuranteEnvio", async () => {
+    let f!: Fila;
+    let primeira = true;
+    const enviar = vi.fn(async () => {
+      if (primeira) {
+        primeira = false;
+        await f.adicionar("criar_tarefa", { n: 2 });
+      }
+      return "ok" as const;
+    });
+    f = new Fila(await novoBanco(), enviar);
+    await f.adicionar("criar_tarefa", { n: 1 });
+    expect(await f.esvaziar()).toEqual({ enviados: 2, comErro: 0, adiados: 0 });
+    expect(enviar).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("mapearResposta", () => {
   it("MapearResposta", () => {
     expect(mapearResposta(200, {})).toBe("ok");
