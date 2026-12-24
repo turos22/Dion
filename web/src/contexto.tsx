@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { Sessao, criarCliente } from "@dion/api";
 import type { Cache, Fila, Rede } from "@dion/offline";
@@ -23,23 +23,35 @@ const ContextoDion = createContext<ValorDion | null>(null);
 export function DionProvider({ deps, children }: { deps: Dependencias; children: ReactNode }) {
   const [estado, setEstado] = useState<EstadoSessao>(() => (deps.sessao.acesso() ? "autenticado" : "verificando"));
 
+  const logado = useRef(false);
+  const marcarAutenticado = useCallback(() => {
+    logado.current = true;
+    setEstado("autenticado");
+  }, []);
+
   useEffect(() => {
+    let cancelar: (() => void) | null = null;
     let ativo = true;
-    deps.sessao.aoExpirar(() => {
-      if (ativo) setEstado("anonimo");
-    });
-    if (!deps.sessao.acesso()) {
+    const ouvir = () => {
+      cancelar = deps.sessao.aoExpirar(() => setEstado("anonimo"));
+    };
+    if (deps.sessao.acesso()) ouvir();
+    else {
       // "indisponivel" só ocorre com token de renovação guardado: segue autenticado lendo do cache.
       void deps.sessao.renovar().then((r) => {
-        if (ativo) setEstado(r === "expirada" ? "anonimo" : "autenticado");
+        if (!ativo) return;
+        ouvir();
+        if (logado.current) return;
+        setEstado(r === "expirada" ? "anonimo" : "autenticado");
       });
     }
     return () => {
       ativo = false;
+      cancelar?.();
     };
   }, [deps.sessao]);
 
-  const valor = useMemo(() => ({ ...deps, estado, marcarAutenticado: () => setEstado("autenticado") }), [deps, estado]);
+  const valor = useMemo(() => ({ ...deps, estado, marcarAutenticado }), [deps, estado, marcarAutenticado]);
 
   return (
     <ContextoDion.Provider value={valor}>

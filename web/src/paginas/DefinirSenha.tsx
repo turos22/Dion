@@ -1,14 +1,19 @@
-import { useState, type FormEvent } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { exigir } from "@dion/api";
 import { useDion } from "../contexto";
 import { LayoutPublico, mensagemDeErro } from "../comum/LayoutPublico";
 
 export function DefinirSenha() {
   const { cliente } = useDion();
-  const [params] = useSearchParams();
-  const redefinir = useLocation().pathname === "/redefinir-senha";
-  const token = params.get("token") ?? "";
+  const { pathname, search } = useLocation();
+  const navegar = useNavigate();
+  const redefinir = pathname === "/redefinir-senha";
+  const [token] = useState(() => new URLSearchParams(search).get("token") ?? "");
+
+  useEffect(() => {
+    if (search) void navegar(pathname, { replace: true });
+  }, [search, pathname, navegar]);
   const [senha, setSenha] = useState("");
   const [confirmar, setConfirmar] = useState("");
   const [erro, setErro] = useState<string | null>(null);

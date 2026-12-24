@@ -233,4 +233,13 @@ describe("sessão e cliente", () => {
     expect(await sessao.renovar()).toBe("expirada");
     expect(segundo).toHaveBeenCalledTimes(1);
   });
+
+  it("aoExpirar devolve função que cancela a inscrição", async () => {
+    const sessao = new Sessao(armazenamentoFalso(null), "http://x/api/v1", vi.fn() as unknown as typeof fetch);
+    const ouvinte = vi.fn();
+    const cancelar = sessao.aoExpirar(ouvinte);
+    cancelar();
+    expect(await sessao.renovar()).toBe("expirada");
+    expect(ouvinte).not.toHaveBeenCalled();
+  });
 });

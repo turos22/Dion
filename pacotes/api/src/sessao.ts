@@ -26,8 +26,11 @@ export class Sessao {
     return this.token;
   }
 
-  aoExpirar(fn: () => void): void {
+  aoExpirar(fn: () => void): () => void {
     this.ouvintes.push(fn);
+    return () => {
+      this.ouvintes = this.ouvintes.filter((o) => o !== fn);
+    };
   }
 
   async entrar(email: string, senha: string): Promise<void> {

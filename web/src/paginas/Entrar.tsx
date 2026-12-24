@@ -18,7 +18,7 @@ type Google = {
   };
 };
 
-function BotaoGoogle({ clientId, aoCredencial }: { clientId: string; aoCredencial: (t: string) => void }) {
+function BotaoGoogle({ clientId, aoCredencial, desabilitado }: { clientId: string; aoCredencial: (t: string) => void; desabilitado: boolean }) {
   const alvo = useRef<HTMLDivElement>(null);
   const callback = useRef(aoCredencial);
   callback.current = aoCredencial;
@@ -43,7 +43,16 @@ function BotaoGoogle({ clientId, aoCredencial }: { clientId: string; aoCredencia
     return () => s.removeEventListener("load", iniciar);
   }, [clientId]);
 
-  return <div ref={alvo} role="group" aria-label="Entrar com Google" title="Entrar com Google" />;
+  return (
+    <div
+      ref={alvo}
+      role="group"
+      aria-label="Entrar com Google"
+      aria-disabled={desabilitado}
+      title="Entrar com Google"
+      style={desabilitado ? { pointerEvents: "none", opacity: 0.6 } : undefined}
+    />
+  );
 }
 
 export function Entrar() {
@@ -93,7 +102,7 @@ export function Entrar() {
           Entrar
         </button>
       </form>
-      {clientId && <BotaoGoogle clientId={clientId} aoCredencial={(t) => void concluir(() => sessao.entrarComGoogle(t))} />}
+      {clientId && <BotaoGoogle clientId={clientId} desabilitado={enviando} aoCredencial={(t) => void concluir(() => sessao.entrarComGoogle(t))} />}
       <div className="links">
         <Link to="/esqueci-senha">Esqueci minha senha</Link>
       </div>
