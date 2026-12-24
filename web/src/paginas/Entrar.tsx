@@ -63,6 +63,9 @@ export function Entrar() {
   const aviso = (useLocation().state as { aviso?: string } | null)?.aviso ?? null;
   const [erro, setErro] = useState<string | null>(aviso);
   const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    if (aviso) setErro(aviso);
+  }, [aviso]);
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 
   async function concluir(acao: () => Promise<void>) {

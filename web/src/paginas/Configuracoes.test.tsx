@@ -174,4 +174,14 @@ describe("Configuracoes", () => {
     await router.navigate("/configuracoes");
     await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
   });
+
+  it("SairFalhaLenta: falha tardia ao apagar o cache ainda mostra o aviso em /entrar", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fetchFn } = servidor();
+    const { router, deps } = await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"));
+    vi.spyOn(deps.cache, "limparTudo").mockImplementation(() => new Promise((_, rej) => setTimeout(() => rej(new Error("falha")), 50)));
+    fireEvent.click(await screen.findByRole("button", { name: "Sair" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Não foi possível apagar os dados locais deste aparelho/);
+  });
 });

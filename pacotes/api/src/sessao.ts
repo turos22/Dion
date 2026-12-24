@@ -48,7 +48,9 @@ export class Sessao {
       await this.armazenamento.limpar();
     } finally {
       if (renovacao) {
-        this.enviar("/auth/sair", { renovacao }, AbortSignal.timeout(5000)).catch(() => undefined);
+        Promise.resolve()
+          .then(() => this.enviar("/auth/sair", { renovacao }, AbortSignal.timeout(5000)))
+          .catch(() => undefined);
       }
     }
   }
