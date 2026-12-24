@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { QueryClient } from "@tanstack/react-query";
+import { criarQueryClient } from "./dados/queryClient";
 import { Sessao, criarCliente, type ArmazenamentoSessao } from "@dion/api";
 import { abrirBanco, Cache, Fila, Rede } from "@dion/offline";
 import { DionProvider, useDion } from "./contexto";
@@ -34,7 +34,7 @@ describe("DionProvider", () => {
           cache: new Cache(banco),
           fila: new Fila(banco, async () => "ok"),
           rede: new Rede(),
-          queryClient: new QueryClient({ defaultOptions: { queries: { networkMode: "always" } } }),
+          queryClient: criarQueryClient({ retry: false }),
         }}
       >
         <Sonda />

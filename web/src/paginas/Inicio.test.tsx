@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { QueryClient } from "@tanstack/react-query";
+import { criarQueryClient } from "../dados/queryClient";
 import { Sessao, criarCliente } from "@dion/api";
 import { abrirBanco, Cache, Fila, Rede } from "@dion/offline";
 import { DionProvider } from "../contexto";
@@ -57,7 +57,7 @@ async function montarInicio(fetchFn: typeof fetch, banco?: Awaited<ReturnType<ty
   const b = banco ?? (await abrirBanco(`teste-${crypto.randomUUID()}`));
   const deps = {
     sessao, cliente, cache: new Cache(b), fila: new Fila(b, async () => "ok" as const),
-    rede: new Rede(), queryClient: new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: "always" } } }),
+    rede: new Rede(), queryClient: criarQueryClient({ retry: false }),
   };
   const router = createMemoryRouter(rotas, { initialEntries: ["/"] });
   render(

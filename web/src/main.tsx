@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient } from "@tanstack/react-query";
+import { criarQueryClient } from "./dados/queryClient";
 import { Sessao, criarCliente } from "@dion/api";
 import { abrirBanco, Cache, Fila, Rede, mapearErro, mapearResposta, type ItemFila } from "@dion/offline";
 import { DionProvider, type Cliente } from "./contexto";
@@ -39,7 +39,7 @@ async function iniciar() {
     cache: new Cache(banco),
     fila: new Fila(banco, enviarItem(cliente)),
     rede: new Rede(),
-    queryClient: new QueryClient({ defaultOptions: { queries: { networkMode: "always" } } }),
+    queryClient: criarQueryClient(),
   };
   createRoot(document.getElementById("raiz")!).render(
     <StrictMode>

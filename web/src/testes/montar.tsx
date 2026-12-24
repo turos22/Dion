@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { QueryClient } from "@tanstack/react-query";
+import { criarQueryClient } from "../dados/queryClient";
 import { Sessao, criarCliente, type ArmazenamentoSessao } from "@dion/api";
 import { abrirBanco, Cache, Fila, Rede } from "@dion/offline";
 import { DionProvider } from "../contexto";
@@ -46,7 +46,7 @@ export async function montar(caminho: string, fetchFn: typeof fetch, armazenamen
     cache: new Cache(banco),
     fila: new Fila(banco, async () => "ok" as const),
     rede: new Rede(),
-    queryClient: new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: "always" } } }),
+    queryClient: criarQueryClient({ retry: false }),
   };
   const router = createMemoryRouter(rotas, { initialEntries: [caminho] });
   render(
