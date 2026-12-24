@@ -136,7 +136,8 @@ func servir(ctx context.Context, cfg config.Config, _ io.Writer) error {
 	if cfg.SMTPHost != "" {
 		rem = email.NovoSMTP(cfg.SMTPHost, cfg.SMTPPorta, cfg.SMTPUsuario, cfg.SMTPSenha, cfg.SMTPDe)
 	}
-	dep := dionhttp.Dependencias{Pool: pool, AtrasDeProxy: cfg.AtrasDeProxy}
+	dep := dionhttp.Dependencias{Pool: pool, AtrasDeProxy: cfg.AtrasDeProxy,
+		OrigensPermitidas: cfg.OrigensPermitidas, WebDir: cfg.WebDir}
 	if len(cfg.GoogleClientIDs) > 0 {
 		v, err := contas.NovoVerificadorGoogle(ctx, cfg.GoogleClientIDs)
 		if err != nil {

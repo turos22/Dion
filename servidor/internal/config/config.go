@@ -14,6 +14,8 @@ type Config struct {
 	SMTPUsuario, SMTPSenha, SMTPDe string
 	GoogleClientIDs                []string
 	AtrasDeProxy                   bool
+	OrigensPermitidas              []string
+	WebDir                         string
 }
 
 func Carregar(getenv func(string) string) (Config, error) {
@@ -51,6 +53,16 @@ func Carregar(getenv func(string) string) (Config, error) {
 			c.GoogleClientIDs = append(c.GoogleClientIDs, id)
 		}
 	}
+	for _, o := range strings.Split(getenv("DION_ORIGENS_PERMITIDAS"), ",") {
+		if o = strings.TrimSpace(o); o == "" {
+			continue
+		}
+		if !origemValida(o) {
+			return Config{}, fmt.Errorf("variável DION_ORIGENS_PERMITIDAS deve conter origens no formato esquema://host[:porta]")
+		}
+		c.OrigensPermitidas = append(c.OrigensPermitidas, o)
+	}
+	c.WebDir = getenv("DION_WEB_DIR")
 	c.AtrasDeProxy = getenv("DION_ATRAS_DE_PROXY") == "1"
 	return c, nil
 }
@@ -68,4 +80,12 @@ func urlPublicaValida(bruta string) bool {
 		return u.Scheme == "http"
 	}
 	return false
+}
+
+func origemValida(o string) bool {
+	u, err := url.Parse(o)
+	if err != nil || u.Scheme == "" || u.Host == "" || u.User != nil {
+		return false
+	}
+	return u.Path == "" && u.RawQuery == "" && u.Fragment == "" && !strings.HasSuffix(o, "/")
 }

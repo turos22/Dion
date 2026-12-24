@@ -25,7 +25,9 @@ type Dependencias struct {
 	Calendario *calendario.Consulta
 	Pool       *pgxpool.Pool
 
-	AtrasDeProxy bool
+	AtrasDeProxy      bool
+	OrigensPermitidas []string
+	WebDir            string
 }
 
 type servidor struct {
@@ -43,7 +45,11 @@ func Montar(d Dependencias) http.Handler {
 		BaseURL:          prefixoAPI,
 		ErrorHandlerFunc: erroDeRequisicao,
 	})
-	return borda(d.Contas, d.AtrasDeProxy, idempotencia(d.Pool, presenca(rotas)))
+	api := cors(d.OrigensPermitidas, borda(d.Contas, d.AtrasDeProxy, idempotencia(d.Pool, presenca(rotas))))
+	if d.WebDir == "" {
+		return api
+	}
+	return estatico(d.WebDir, api)
 }
 
 func (s *servidor) Saude(context.Context, SaudeRequestObject) (SaudeResponseObject, error) {
