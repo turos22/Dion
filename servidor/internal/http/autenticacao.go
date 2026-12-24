@@ -32,6 +32,7 @@ func rotaPublica(caminho string) bool {
 	return strings.HasPrefix(caminho, prefixoAPI+"/auth/") && caminho != prefixoAPI+"/auth/senha/trocar"
 }
 
+// ipCliente assume um único proxy confiável: usa o último salto do X-Forwarded-For.
 func ipCliente(r *http.Request, atrasDeProxy bool) string {
 	if atrasDeProxy {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
