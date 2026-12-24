@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { BarraProgresso } from "../comum/BarraProgresso";
-import { Codigo } from "../comum/Codigo";
+import { LinhaItem as Linha } from "../comum/LinhaItem";
 import { Confirmacao } from "../comum/Confirmacao";
 import { Secao } from "../comum/Secao";
 import { corDoSetor } from "../tema/cores";
@@ -13,34 +12,6 @@ import { useAcoesTarefa, useFilaPendente } from "../dados/tarefas";
 import { useOnline } from "../dados/leitura";
 
 type Pedido = { item: Item; quantidade: number };
-
-function Linha({
-  item, cor, meta, atrasada, pendente, offline, onMarcar,
-}: {
-  item: Item; cor: string; meta: string; atrasada?: boolean; pendente: boolean; offline: boolean; onMarcar: () => void;
-}) {
-  const recorrente = !atrasada && item.ocorrencia != null;
-  const feita = recorrente && item.ocorrencia === "feita";
-  const bloqueado = pendente || feita || (offline && !recorrente);
-  const rotulo = recorrente ? `Marcar como feita: ${item.nome}` : `Concluir ${item.nome}`;
-  const dica = offline && !recorrente ? "Indisponível sem conexão" : undefined;
-  return (
-    <li className="linha">
-      <button type="button" className={atrasada ? "chk atrasada" : "chk"} aria-label={rotulo} title={dica} disabled={bloqueado} onClick={onMarcar}>
-        {(feita || pendente) && "✓"}
-      </button>
-      <div className="linha-corpo">
-        <div>{item.nome}</div>
-        <div className="linha-meta">
-          <Codigo codigo={item.codigo} cor={cor} />
-          {meta && <span className={atrasada ? "atrmeta" : "meta"}>{meta}</span>}
-          {pendente && <span className="meta pendente">pendente de envio</span>}
-        </div>
-        {item.progresso > 0 && <BarraProgresso valor={item.progresso} />}
-      </div>
-    </li>
-  );
-}
 
 export function Inicio() {
   const hoje = useHoje();

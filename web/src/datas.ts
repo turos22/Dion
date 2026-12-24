@@ -21,3 +21,31 @@ export function textoVenceu(dias: number): string {
 export function dataLonga(data: string): string {
   return new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(utc(data)));
 }
+
+export function hojeNoFuso(fuso: string, agora: Date = new Date()): string {
+  return diaNoFuso(agora.toISOString(), fuso);
+}
+
+export function diasDesde(data: string, hoje: string): number {
+  return diasEntre(data, hoje);
+}
+
+export function formatarDiaLongo(data: string): string {
+  return dataLonga(data).replace("-feira", "");
+}
+
+function iso(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+export function diasDoMes(ano: number, mes: number): { data: string; doMes: boolean }[] {
+  const primeiro = Date.UTC(ano, mes - 1, 1);
+  const ultimo = Date.UTC(ano, mes, 0);
+  const recuo = (new Date(primeiro).getUTCDay() + 6) % 7;
+  const avanco = (7 - ((new Date(ultimo).getUTCDay() + 6) % 7) - 1) % 7;
+  const dias: { data: string; doMes: boolean }[] = [];
+  for (let t = primeiro - recuo * MS_DIA; t <= ultimo + avanco * MS_DIA; t += MS_DIA) {
+    dias.push({ data: iso(t), doMes: t >= primeiro && t <= ultimo });
+  }
+  return dias;
+}

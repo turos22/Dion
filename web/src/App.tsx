@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, RouterProvider, type RouteObject } from "react-router";
 import { useDion } from "./contexto";
 import { Inicio } from "./paginas/Inicio";
+import { Calendario } from "./paginas/Calendario";
 import { Casca } from "./layout/Casca";
 import { Entrar } from "./paginas/Entrar";
 import { DefinirSenha } from "./paginas/DefinirSenha";
@@ -30,7 +31,7 @@ export const rotas: RouteObject[] = [
     Component: Protegida,
     children: [
       { index: true, Component: Inicio },
-      { path: "calendario", element: <Provisoria titulo="Calendário" /> },
+      { path: "calendario", Component: Calendario },
       { path: "setores", element: <Provisoria titulo="Setores" /> },
       { path: "setores/:id", element: <Provisoria titulo="Setor" /> },
       { path: "tarefas/nova", element: <Provisoria titulo="Nova tarefa" /> },

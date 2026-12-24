@@ -27,6 +27,7 @@ export function useAcoesTarefa() {
   const atualizar = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["hoje"] });
     void queryClient.invalidateQueries({ queryKey: ["em-aberto"] });
+    void queryClient.invalidateQueries({ queryKey: ["mes"] });
   }, [queryClient]);
 
   const concluir = useCallback(
