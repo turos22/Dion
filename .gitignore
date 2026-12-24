@@ -4,3 +4,4 @@ node_modules/
 dist/
 web/test-results/
 desktop/bin/
+web/playwright-report/
