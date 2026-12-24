@@ -76,9 +76,12 @@ export class Sessao {
         return "ok";
       }
       if (![400, 401, 403].includes(r.status)) return "indisponivel";
+      if ((await this.armazenamento.lerRenovacao()) !== renovacao) return this.token ? "ok" : "expirada";
+      await this.armazenamento.limpar();
+    } else if (this.token) {
+      return "ok";
     }
     this.token = null;
-    await this.armazenamento.limpar();
     for (const fn of this.ouvintes) {
       try {
         fn();

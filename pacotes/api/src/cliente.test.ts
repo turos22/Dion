@@ -242,4 +242,45 @@ describe("sessão e cliente", () => {
     expect(await sessao.renovar()).toBe("expirada");
     expect(ouvinte).not.toHaveBeenCalled();
   });
+
+  it("login durante renovação inicial sem token: token novo sobrevive e não expira", async () => {
+    const a = armazenamentoFalso(null);
+    let liberar!: () => void;
+    const portao = new Promise<void>((r) => (liberar = r));
+    a.lerRenovacao.mockImplementationOnce(async () => {
+      await portao;
+      return null;
+    });
+    const sessao = new Sessao(a, "http://x/api/v1", vi.fn(async () => sessaoJson("novo", "r-login")) as unknown as typeof fetch);
+    const ouvinte = vi.fn();
+    sessao.aoExpirar(ouvinte);
+    const renovacao = sessao.renovar();
+    await sessao.entrar("a@b.com", "s");
+    liberar();
+    expect(await renovacao).toBe("ok");
+    expect(await a.lerRenovacao()).toBe("r-login");
+    expect(sessao.acesso()).toBe("novo");
+    expect(a.limpar).not.toHaveBeenCalled();
+    expect(ouvinte).not.toHaveBeenCalled();
+  });
+
+  it("401 na renovação após login concorrente: token novo sobrevive", async () => {
+    const a = armazenamentoFalso("r1");
+    let responder!: (r: Response) => void;
+    const fetchFn = vi.fn(async (url: string) =>
+      url.endsWith("/auth/renovar") ? new Promise<Response>((r) => (responder = r)) : sessaoJson("novo", "r-login"),
+    );
+    const sessao = new Sessao(a, "http://x/api/v1", fetchFn as unknown as typeof fetch);
+    const ouvinte = vi.fn();
+    sessao.aoExpirar(ouvinte);
+    const renovacao = sessao.renovar();
+    await vi.waitFor(() => expect(responder).toBeTypeOf("function"));
+    await sessao.entrar("a@b.com", "s");
+    responder(json({ codigo: "nao_autenticado", mensagem: "x" }, 401));
+    expect(await renovacao).toBe("ok");
+    expect(await a.lerRenovacao()).toBe("r-login");
+    expect(sessao.acesso()).toBe("novo");
+    expect(a.limpar).not.toHaveBeenCalled();
+    expect(ouvinte).not.toHaveBeenCalled();
+  });
 });
