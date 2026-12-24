@@ -1,0 +1,10 @@
+{
+  "name": "dion",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gerar-api": "pnpm --filter @dion/api gerar",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build"
+  }
+}
