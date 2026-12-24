@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,7 +47,10 @@ type Servico struct {
 	porEmail   *limite.Limitador
 	porIP      *limite.Limitador
 	log        *slog.Logger
+	envios     sync.WaitGroup
 }
+
+func (s *Servico) Aguardar() { s.envios.Wait() }
 
 func NovoServico(pool *pgxpool.Pool, remetente email.Remetente, urlPublica string, agora func() time.Time) *Servico {
 	return &Servico{
@@ -160,7 +164,8 @@ func (s *Servico) EsqueciSenha(ctx context.Context, endereco, ip string) error {
 	}
 	token, err := s.criarTokenSenha(ctx, s.pool, id, "redefinir", validadeRedefinir)
 	if err != nil {
-		return err
+		s.log.Error("falha ao criar token de redefinição", "usuario_id", id, "erro", err)
+		return nil
 	}
 	m := email.Mensagem{
 		Para:    para,
@@ -168,18 +173,20 @@ func (s *Servico) EsqueciSenha(ctx context.Context, endereco, ip string) error {
 		Corpo: "Olá, " + nome + ".\n\nRecebemos um pedido para redefinir sua senha. Use este link, válido por 1 hora:\n" +
 			s.link("/redefinir-senha", token) + "\n\nSe não foi você, ignore este e-mail.\n",
 	}
-	if err := s.remetente.Enviar(ctx, m); err != nil {
-		return fmt.Errorf("enviar redefinição: %w", err)
-	}
+	s.envios.Add(1)
+	go func() {
+		defer s.envios.Done()
+		ctxEnvio, cancelar := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancelar()
+		if err := s.remetente.Enviar(ctxEnvio, m); err != nil {
+			s.log.Error("falha ao enviar e-mail de redefinição", "usuario_id", id, "erro", err)
+		}
+	}()
 	return nil
 }
 
 func (s *Servico) DefinirSenha(ctx context.Context, token, nova string) error {
 	if err := ValidarSenhaNova(nova); err != nil {
-		return err
-	}
-	hash, err := GerarHash(nova)
-	if err != nil {
 		return err
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -192,6 +199,10 @@ func (s *Servico) DefinirSenha(ctx context.Context, token, nova string) error {
 		}
 		if err != nil {
 			return fmt.Errorf("definir senha: %w", err)
+		}
+		hash, err := GerarHash(nova)
+		if err != nil {
+			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE usuarios SET senha_hash = $2 WHERE id = $1`, usuarioID, hash); err != nil {
 			return fmt.Errorf("definir senha: %w", err)

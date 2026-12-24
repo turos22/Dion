@@ -205,6 +205,7 @@ func TestEsqueciEmailDesconhecido(t *testing.T) {
 	if err := c.s.EsqueciSenha(c.ctx, "ninguem@exemplo.com", "1.1.1.1"); err != nil {
 		t.Fatal(err)
 	}
+	c.s.Aguardar()
 	if len(c.falso.Enviadas) != 0 {
 		t.Fatalf("não deveria enviar, enviou %d", len(c.falso.Enviadas))
 	}
@@ -217,6 +218,7 @@ func TestEsqueciSenhaRedefine(t *testing.T) {
 	if err := c.s.EsqueciSenha(c.ctx, "ana@exemplo.com", "1.1.1.1"); err != nil {
 		t.Fatal(err)
 	}
+	c.s.Aguardar()
 	m := c.falso.Enviadas[len(c.falso.Enviadas)-1]
 	if m.Assunto != "Redefinição de senha do Dion" || !strings.Contains(m.Corpo, urlPublica+"/redefinir-senha?token=") ||
 		!strings.HasSuffix(m.Corpo, "\n\nSe não foi você, ignore este e-mail.\n") {
@@ -259,5 +261,31 @@ func TestTrocarSenhaRevogaOutras(t *testing.T) {
 	}
 	if _, err := c.s.Entrar(c.ctx, "ana@exemplo.com", "senha-nova-22", "3.3.3.3"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+type remetenteFalho struct{}
+
+func (remetenteFalho) Enviar(context.Context, email.Mensagem) error { return errors.New("smtp fora") }
+
+func TestEsqueciFalhaEnvioDevolveNil(t *testing.T) {
+	c := novoCenario(t)
+	c.contaComSenha(t, "ana@exemplo.com", "senha-forte-1")
+	c.s.remetente = remetenteFalho{}
+	if err := c.s.EsqueciSenha(c.ctx, "ana@exemplo.com", "1.1.1.1"); err != nil {
+		t.Fatalf("esperava nil, veio %v", err)
+	}
+	c.s.Aguardar()
+}
+
+func TestAcessoRotacionadoMorre(t *testing.T) {
+	c := novoCenario(t)
+	c.contaComSenha(t, "ana@exemplo.com", "senha-forte-1")
+	s1, _ := c.s.Entrar(c.ctx, "ana@exemplo.com", "senha-forte-1", "1.1.1.1")
+	if _, err := c.s.Renovar(c.ctx, s1.Renovacao); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.s.Autenticar(c.ctx, s1.Acesso); !errors.Is(err, ErrSessaoInvalida) {
+		t.Fatalf("esperava ErrSessaoInvalida, veio %v", err)
 	}
 }

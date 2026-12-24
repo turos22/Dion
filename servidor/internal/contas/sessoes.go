@@ -125,7 +125,7 @@ func (s *Servico) Sair(ctx context.Context, renovacao string) error {
 func (s *Servico) Autenticar(ctx context.Context, acesso string) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := s.pool.QueryRow(ctx, `SELECT usuario_id FROM sessoes
-		WHERE acesso_hash = $1 AND acesso_expira > $2 AND revogada_em IS NULL`,
+		WHERE acesso_hash = $1 AND acesso_expira > $2 AND revogada_em IS NULL AND substituida_em IS NULL`,
 		hashToken(acesso), s.agora().UTC()).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, ErrSessaoInvalida
