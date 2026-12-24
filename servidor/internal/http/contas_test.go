@@ -13,8 +13,11 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/turos22/Dion/servidor/internal/cadastros"
+	"github.com/turos22/Dion/servidor/internal/calendario"
 	"github.com/turos22/Dion/servidor/internal/contas"
 	"github.com/turos22/Dion/servidor/internal/email"
+	"github.com/turos22/Dion/servidor/internal/tarefas"
 	"github.com/turos22/Dion/servidor/internal/testebanco"
 )
 
@@ -32,12 +35,27 @@ func novoCenario(t *testing.T) *cenario {
 	t.Helper()
 	c := &cenario{t: t, pool: testebanco.Novo(t), falso: &email.Falso{}}
 	c.s = contas.NovoServico(c.pool, c.falso, urlPublica, time.Now)
-	c.srv = httptest.NewServer(Montar(Dependencias{Contas: c.s, Pool: c.pool}))
+	cad := cadastros.NovoRepositorio(c.pool)
+	tar := tarefas.NovoServico(c.pool, cad, time.Now)
+	c.srv = httptest.NewServer(Montar(Dependencias{Contas: c.s, Pool: c.pool, Cadastros: cad, Tarefas: tar,
+		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now)}))
 	t.Cleanup(c.srv.Close)
 	return c
 }
 
 func (c *cenario) chamar(metodo, caminho, token string, corpo any) (int, map[string]any) {
+	c.t.Helper()
+	st, b := c.chamarCru(metodo, caminho, token, "", corpo)
+	var m map[string]any
+	if len(b) > 0 {
+		if err := json.Unmarshal(b, &m); err != nil {
+			c.t.Fatalf("resposta não é JSON: %q", b)
+		}
+	}
+	return st, m
+}
+
+func (c *cenario) chamarCru(metodo, caminho, token, chave string, corpo any) (int, []byte) {
 	c.t.Helper()
 	var leitor io.Reader
 	if corpo != nil {
@@ -57,19 +75,16 @@ func (c *cenario) chamar(metodo, caminho, token string, corpo any) (int, map[str
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+	if chave != "" {
+		req.Header.Set("Idempotency-Key", chave)
+	}
 	resp, err := nethttp.DefaultClient.Do(req)
 	if err != nil {
 		c.t.Fatal(err)
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(resp.Body)
-	var m map[string]any
-	if len(b) > 0 {
-		if err := json.Unmarshal(b, &m); err != nil {
-			c.t.Fatalf("resposta não é JSON: %q", b)
-		}
-	}
-	return resp.StatusCode, m
+	return resp.StatusCode, b
 }
 
 func tokenDoEmail(t *testing.T, m email.Mensagem) string {
@@ -89,7 +104,12 @@ func tokenDoEmail(t *testing.T, m email.Mensagem) string {
 
 func (c *cenario) entrarComConta() string {
 	c.t.Helper()
-	if _, err := c.s.CriarConta(context.Background(), "Ana", "ana@exemplo.com"); err != nil {
+	return c.entrarComo("ana@exemplo.com")
+}
+
+func (c *cenario) entrarComo(endereco string) string {
+	c.t.Helper()
+	if _, err := c.s.CriarConta(context.Background(), "Ana", endereco); err != nil {
 		c.t.Fatal(err)
 	}
 	c.s.Aguardar()
@@ -98,7 +118,7 @@ func (c *cenario) entrarComConta() string {
 	if st != 204 {
 		c.t.Fatalf("definir: %d %v", st, m)
 	}
-	st, m = c.chamar("POST", "/auth/entrar", "", map[string]string{"email": "ana@exemplo.com", "senha": "senha-forte-1"})
+	st, m = c.chamar("POST", "/auth/entrar", "", map[string]string{"email": endereco, "senha": "senha-forte-1"})
 	if st != 200 {
 		c.t.Fatalf("entrar: %d %v", st, m)
 	}
@@ -210,15 +230,6 @@ func TestPreferenciasIdaEVolta(t *testing.T) {
 	})
 	if st != 400 || m["codigo"] != "validacao" {
 		t.Fatalf("fuso inválido: %d %v", st, m)
-	}
-}
-
-func TestRotaPendente501(t *testing.T) {
-	c := novoCenario(t)
-	acesso := c.entrarComConta()
-	st, m := c.chamar("GET", "/hoje", acesso, nil)
-	if st != 501 || m["codigo"] != "nao_implementado" {
-		t.Fatalf("veio %d %v", st, m)
 	}
 }
 

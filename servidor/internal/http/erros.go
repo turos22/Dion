@@ -12,9 +12,8 @@ import (
 )
 
 var (
-	errValidacao       = errors.New("dados inválidos")
-	errNaoAutenticado  = errors.New("não autenticado")
-	errNaoImplementado = errors.New("rota ainda não implementada")
+	errValidacao      = errors.New("dados inválidos")
+	errNaoAutenticado = errors.New("não autenticado")
 )
 
 type erroHTTP struct {
@@ -42,8 +41,6 @@ func mapearErro(err error) erroHTTP {
 	var filhos tarefas.ErrFilhosAbertos
 	var fora tarefas.ErrForaDoPeriodo
 	switch {
-	case errors.Is(err, errNaoImplementado):
-		return erroHTTP{status: http.StatusNotImplemented, codigo: "nao_implementado", mensagem: err.Error()}
 	case emQualquer(err, errValidacao, tarefas.ErrValidacao, contas.ErrSenhaFraca, cadastros.ErrPrefixoInvalido,
 		tarefas.ErrRegraInvalida, tarefas.ErrPeriodoInvertido, contas.ErrPreferenciaInvalida):
 		return erroHTTP{status: http.StatusBadRequest, codigo: "validacao", mensagem: err.Error()}
