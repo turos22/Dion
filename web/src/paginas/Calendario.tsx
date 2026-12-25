@@ -2,7 +2,7 @@ import { useState } from "react";
 import { LinhaItem } from "../comum/LinhaItem";
 import { Confirmacao } from "../comum/Confirmacao";
 import { Secao } from "../comum/Secao";
-import { diasDoMes, formatarDiaLongo, hojeNoFuso } from "../datas";
+import { diasDoMes, formatarDiaLongo, hojeNoFuso } from "@dion/nucleo";
 import { useMes } from "../dados/calendario";
 import type { Item } from "../dados/emAberto";
 import { useCorDoSetor, useTodosSetores } from "../dados/setores";

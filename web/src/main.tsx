@@ -4,7 +4,7 @@ import { criarQueryClient } from "./dados/queryClient";
 import { Sessao, criarCliente } from "@dion/api";
 import { abrirArmazemIdb, Cache, Fila, RedeNavegador } from "@dion/offline";
 import { DionProvider } from "./contexto";
-import { criarEnviar } from "./offline/sincronizar";
+import { criarEnviar } from "@dion/nucleo";
 import { armazenamentoWeb } from "./armazenamentoWeb";
 import type { ArmazenamentoSessao } from "@dion/api";
 import { carregarChamar, ehDesktop } from "./desktop";

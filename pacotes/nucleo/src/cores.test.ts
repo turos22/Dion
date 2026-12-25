@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { corDoSetor, PALETA } from "./cores";
+import { corDoSetor, indicePorCriacao, PALETA } from "./cores";
 
 describe("corDoSetor", () => {
   it("sem cor usa a paleta pelo índice, ciclando", () => {
@@ -10,5 +10,14 @@ describe("corDoSetor", () => {
 
   it("com cor usa a do setor", () => {
     expect(corDoSetor({ cor: "#123456" }, 0)).toBe("#123456");
+  });
+});
+
+describe("indicePorCriacao", () => {
+  it("devolve a posição do setor na lista e 0 quando ausente", () => {
+    const indice = indicePorCriacao([{ id: "a" }, { id: "b" }]);
+    expect(indice("b")).toBe(1);
+    expect(indice("x")).toBe(0);
+    expect(indicePorCriacao(undefined)("a")).toBe(0);
   });
 });

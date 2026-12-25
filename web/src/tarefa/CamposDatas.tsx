@@ -1,4 +1,4 @@
-import { diaMes } from "../datas";
+import { diaMes } from "@dion/nucleo";
 import type { Periodo } from "../dados/tarefas";
 import type { Formulario } from "./formulario";
 

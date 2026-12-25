@@ -4,7 +4,7 @@ import type { Item } from "./emAberto";
 import { ErroApi, exigir, type components } from "@dion/api";
 import type { ItemFila } from "@dion/offline";
 import { useDion } from "../contexto";
-import { diaMes } from "../datas";
+import { diaMes, textoDoCodigo } from "@dion/nucleo";
 import { lerComCache, useRefazerAoMudarRede } from "./leitura";
 
 export type Tarefa = components["schemas"]["Tarefa"];
@@ -14,6 +14,8 @@ export type Ajuste = components["schemas"]["Ajuste"];
 export type Periodo = components["schemas"]["Periodo"];
 export type Categoria = components["schemas"]["Categoria"];
 export type Origem = components["schemas"]["Origem"];
+
+export { textoDoCodigo };
 
 export const CHAVES_TAREFAS = ["hoje", "em-aberto", "mes", "setores", "arvore", "arvore-cache", "tarefa"];
 
@@ -215,13 +217,6 @@ export function afetadasDoConflito(e: unknown, fuso: string): string[] | null {
   if (!(e instanceof ErroApi) || e.codigo !== "conflito_periodo") return null;
   const afetadas = ((e.detalhes as { afetadas?: Ajuste[] } | undefined)?.afetadas ?? []);
   return afetadas.map((a) => `${a.codigo} · ${a.nome}: ${periodoCurto(a.atual, fuso, "–")} → ${periodoCurto(a.ajustado, fuso, "–")}`);
-}
-
-export function textoDoCodigo(codigo: string, mensagem = ""): string | null {
-  if (codigo === "ciclo") return "Não dá para mover uma tarefa para dentro dela mesma.";
-  if (codigo === "setor_arquivado") return "Este setor está arquivado.";
-  if (codigo === "validacao" && mensagem) return mensagem;
-  return null;
 }
 
 export function mensagemErroTarefa(e: unknown, fuso: string): string {

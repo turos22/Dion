@@ -1,8 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { ErroApi, exigir, type components } from "@dion/api";
 import { useDion } from "../contexto";
-import { corDoSetor } from "../tema/cores";
-import { diaNoFuso } from "../datas";
+import { corDoSetor, diaNoFuso, indicePorCriacao } from "@dion/nucleo";
 import { lerComCache, useRefazerAoMudarRede } from "./leitura";
 
 export type Setor = components["schemas"]["Setor"];
@@ -97,7 +96,7 @@ export function useAcoesSetor() {
 export function useCorDoSetor() {
   const lista = useTodosSetores().data?.dados;
   return (setorId: string, cor?: string | null): string => {
-    const i = lista?.findIndex((s) => s.id === setorId) ?? -1;
-    return corDoSetor({ cor: cor ?? lista?.[i]?.cor }, Math.max(0, i));
+    const i = indicePorCriacao(lista)(setorId);
+    return corDoSetor({ cor: cor ?? lista?.[i]?.cor }, i);
   };
 }

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@dion/api": "workspace:*",
+    "@dion/nucleo": "workspace:*",
     "@dion/offline": "workspace:*",
     "@tanstack/react-query": "5.108.9",
     "idb": "8.0.4",

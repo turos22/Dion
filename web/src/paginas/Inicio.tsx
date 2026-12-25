@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { LinhaItem as Linha } from "../comum/LinhaItem";
 import { Confirmacao } from "../comum/Confirmacao";
 import { Secao } from "../comum/Secao";
-import { dataLonga, diasEntre, textoVenceu } from "../datas";
+import { dataLonga, diasEntre, textoVenceu } from "@dion/nucleo";
 import { diaDoPrazo, useHoje } from "../dados/hoje";
 import { useEmAberto, type Item } from "../dados/emAberto";
 import { usePreferencias } from "../dados/preferencias";
