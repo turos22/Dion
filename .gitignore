@@ -5,3 +5,7 @@ dist/
 web/test-results/
 desktop/bin/
 web/playwright-report/
+mobile/android/
+mobile/ios/
+*.keystore
+*.jks
