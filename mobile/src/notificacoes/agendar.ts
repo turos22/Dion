@@ -31,8 +31,11 @@ async function permitir(n: ModuloNotificacoes): Promise<boolean> {
 }
 
 export async function agendar(planejadas: Planejada[], n: ModuloNotificacoes = Notifications): Promise<{ permitido: boolean }> {
-  if (planejadas.length > 0 && !(await permitir(n))) return { permitido: false };
   await n.setNotificationChannelAsync(CANAL, { name: "Rotina diária", importance: Notifications.AndroidImportance.DEFAULT });
+  if (planejadas.length > 0 && !(await permitir(n))) {
+    await cancelarNotificacoesDoDion(n);
+    return { permitido: false };
+  }
 
   const desejadas = new Map(planejadas.map((p) => [p.id, p]));
   for (const r of await agendadasDoDion(n)) {
@@ -53,4 +56,10 @@ export async function agendar(planejadas: Planejada[], n: ModuloNotificacoes = N
 
 export async function cancelarNotificacoesDoDion(n: ModuloNotificacoes = Notifications): Promise<void> {
   for (const r of await agendadasDoDion(n)) await n.cancelScheduledNotificationAsync(r.identifier);
+}
+
+export function configurarExibicao(n: Pick<typeof Notifications, "setNotificationHandler"> = Notifications): void {
+  n.setNotificationHandler({
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  });
 }

@@ -4,6 +4,7 @@ let n = 0;
 
 export const AndroidImportance = { DEFAULT: 3 };
 export const SchedulableTriggerInputTypes = { DATE: "date" };
+export function setNotificationHandler() {}
 export async function setNotificationChannelAsync() {
   return null;
 }

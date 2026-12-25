@@ -70,6 +70,23 @@ describe("agendar", () => {
     expect(estadoPermissao()).toBe("negada");
   });
 
+  test("cria o canal antes de pedir a permissão", async () => {
+    const { m } = falso();
+    m.getPermissionsAsync.mockResolvedValueOnce({ granted: false, canAskAgain: true });
+    await agendar(sete("07:00"), m);
+    expect(m.requestPermissionsAsync).toHaveBeenCalled();
+    expect(m.setNotificationChannelAsync.mock.invocationCallOrder[0]).toBeLessThan(m.getPermissionsAsync.mock.invocationCallOrder[0]!);
+    expect(m.setNotificationChannelAsync.mock.invocationCallOrder[0]).toBeLessThan(m.requestPermissionsAsync.mock.invocationCallOrder[0]!);
+  });
+
+  test("PermissaoNegada cancela os agendamentos antigos do Dion", async () => {
+    const { m, agendadas } = falso();
+    await agendar(sete("07:00"), m);
+    m.getPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: false });
+    expect(await agendar(sete("07:00"), m)).toEqual({ permitido: false });
+    expect(agendadas.size).toBe(0);
+  });
+
   test("plano vazio não pede permissão", async () => {
     const { m } = falso();
     await agendar([], m);

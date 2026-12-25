@@ -5,6 +5,9 @@ import { DionProvider, criarDependencias } from "../src/contexto";
 import { armazemPadrao, lerUrlServidor } from "../src/config";
 import { ContextoServidor } from "../src/servidor";
 import type { ArmazemSqlite } from "../src/adaptadores/sqlite";
+import { configurarExibicao } from "../src/notificacoes/agendar";
+
+configurarExibicao();
 
 function ComDependencias({ url, armazem, children }: { url: string; armazem: ArmazemSqlite; children: ReactNode }) {
   const deps = useMemo(() => criarDependencias(url, armazem), [url, armazem]);

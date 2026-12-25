@@ -17,6 +17,11 @@ function base(parcial: Partial<Entrada> = {}): Entrada {
 }
 
 describe("planejar", () => {
+  test("a suíte roda com o aparelho em UTC", () => {
+    expect(process.env.TZ).toBe("UTC");
+    expect(new Date("2026-12-24T12:00:00Z").getTimezoneOffset()).toBe(0);
+  });
+
   test("ResumoNoFuso", () => {
     const p = planejar(base()).filter((x) => x.id.startsWith("resumo:"));
     expect(p).toHaveLength(7);
@@ -58,17 +63,30 @@ describe("planejar", () => {
 });
 
 describe("coletarEntrada", () => {
-  test("lê preferências, meses e tarefas com lembrete do cache", async () => {
+  test("lê preferências, meses e lembretes dos itens do calendário em cache", async () => {
     const cache = new Cache(await abrirArmazemSqlite("n1.db"));
+    const it = (nome: string, id: string, extra: object) => ({ ...item(nome, id), atrasada: false, ocorrencia: null, ...extra });
     await cache.gravar("preferencias", { fuso: SP, resumo_ativo: true, resumo_horario: "07:00", tema: "sistema" });
-    await cache.gravar("mes:2026-12", [{ data: "2026-12-29", itens: [item("A", "t1")] }]);
-    await cache.gravar("mes:2027-01", [{ data: "2027-01-01", itens: [item("B", "t2")] }]);
-    await cache.gravar("tarefa:t1", { id: "t1", nome: "A", codigo: "C-A", inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 30 });
-    await cache.gravar("tarefa:t2", { id: "t2", nome: "B", codigo: "C-B", inicio: null, lembrete_minutos_antes: 10 });
+    await cache.gravar("mes:2026-12", [
+      { data: "2026-12-29", itens: [
+        it("A", "t1", { inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 30 }),
+        it("SemLembrete", "t3", { inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: null }),
+        it("Atrasada", "t4", { inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 5, atrasada: true }),
+        it("Feita", "t5", { inicio: "2026-12-29T11:00:00Z", lembrete_minutos_antes: 5, ocorrencia: "feita" }),
+      ] },
+      { data: "2026-12-30", itens: [
+        it("A", "t1", { inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 30 }),
+        it("Remédio", "t6", { inicio: "2026-12-30T11:00:00Z", lembrete_minutos_antes: 5, ocorrencia: "pendente" }),
+      ] },
+    ]);
+    await cache.gravar("mes:2027-01", [{ data: "2027-01-01", itens: [it("B", "t2", { inicio: null, lembrete_minutos_antes: 10 })] }]);
     const e = await coletarEntrada(cache, new Date("2026-12-28T12:00:00Z"));
     expect(e!.fuso).toBe(SP);
-    expect(Object.keys(e!.diasDoMes).sort()).toEqual(["2026-12-29", "2027-01-01"]);
-    expect(e!.tarefasComLembrete).toEqual([{ id: "t1", nome: "A", codigo: "C-A", inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 30 }]);
+    expect(Object.keys(e!.diasDoMes).sort()).toEqual(["2026-12-29", "2026-12-30", "2027-01-01"]);
+    expect(e!.tarefasComLembrete).toEqual([
+      { id: "t1", nome: "A", codigo: "C-A", inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 30 },
+      { id: "t6:2026-12-30", nome: "Remédio", codigo: "C-Remédio", inicio: "2026-12-30T11:00:00Z", lembrete_minutos_antes: 5 },
+    ]);
   });
 
   test("sem preferências no cache → null", async () => {

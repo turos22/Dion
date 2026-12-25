@@ -804,6 +804,12 @@ export interface components {
             progresso: number;
             /** Format: date-time */
             fim?: string | null;
+            /**
+             * Format: date-time
+             * @description Início com hora; na recorrência, o da ocorrência do dia (null se a regra não tem hora ou é dia inteiro).
+             */
+            inicio?: string | null;
+            lembrete_minutos_antes?: number | null;
         };
         Hoje: {
             data: components["schemas"]["Data"];
