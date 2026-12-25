@@ -10,7 +10,7 @@ test("replaneja ao iniciar e quando hoje, mes ou preferencias chegam; ignora out
   await cache.gravar("preferencias", { fuso: "America/Sao_Paulo", resumo_ativo: true, resumo_horario: "07:00", tema: "sistema" });
   const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   const agendar = jest.fn(async () => ({ permitido: true }));
-  const parar = iniciarNotificacoes({ cache, queryClient }, { agendar, agora: () => new Date("2026-12-24T12:00:00Z") });
+  const { parar } = iniciarNotificacoes({ cache, queryClient }, { agendar, agora: () => new Date("2026-12-24T12:00:00Z") });
   await esperar();
   await esperar();
   expect(agendar).toHaveBeenCalledTimes(1);
@@ -30,5 +30,49 @@ test("replaneja ao iniciar e quando hoje, mes ou preferencias chegam; ignora out
   await esperar();
   await esperar();
   expect(agendar).toHaveBeenCalledTimes(2);
+  queryClient.clear();
+});
+
+async function prepararCache(nome: string) {
+  const cache = new Cache(await abrirArmazemSqlite(nome));
+  await cache.gravar("preferencias", { fuso: "America/Sao_Paulo", resumo_ativo: true, resumo_horario: "07:00", tema: "sistema" });
+  return cache;
+}
+
+test("emCurso espera o replanejamento em voo e parar impede novo agendamento", async () => {
+  const cache = await prepararCache("r2.db");
+  const queryClient = new QueryClient();
+  let liberar!: () => void;
+  const agendar = jest.fn(() => new Promise<{ permitido: boolean }>((r) => (liberar = () => r({ permitido: true }))));
+  const n = iniciarNotificacoes({ cache, queryClient }, { agendar, agora: () => new Date("2026-12-24T12:00:00Z") });
+  await esperar();
+  await esperar();
+  expect(agendar).toHaveBeenCalledTimes(1);
+  n.parar();
+  let terminou = false;
+  void n.emCurso().then(() => (terminou = true));
+  await esperar();
+  expect(terminou).toBe(false);
+  liberar();
+  await n.emCurso();
+  expect(terminou).toBe(true);
+  expect(agendar).toHaveBeenCalledTimes(1);
+  queryClient.clear();
+});
+
+test("não agenda se o cache foi limpo (época mudou) durante a coleta", async () => {
+  const cache = await prepararCache("r3.db");
+  const queryClient = new QueryClient();
+  const agendar = jest.fn(async () => ({ permitido: true }));
+  const original = cache.ler.bind(cache);
+  jest.spyOn(cache, "ler").mockImplementation(async (chave: string) => {
+    const v = await original(chave);
+    await cache.limparTudo();
+    return v;
+  });
+  const n = iniciarNotificacoes({ cache, queryClient }, { agendar, agora: () => new Date("2026-12-24T12:00:00Z") });
+  await n.emCurso();
+  expect(agendar).not.toHaveBeenCalled();
+  n.parar();
   queryClient.clear();
 });

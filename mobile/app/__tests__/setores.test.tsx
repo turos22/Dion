@@ -228,6 +228,23 @@ describe("Setores", () => {
     expect(screen.getByRole("button", { name: "Arquivar Activit" }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
+  it("FormularioAberto: ao perder a conexão, Criar setor fica desabilitado", async () => {
+    servidor();
+    const ouvintes: Array<(online: boolean) => void> = [];
+    jest.spyOn(RedeNativa.prototype, "aoMudar").mockImplementation((fn) => {
+      ouvintes.push(fn);
+      return () => undefined;
+    });
+    await abrir("/setores");
+    await fireEvent.press(await screen.findByRole("button", { name: "Novo setor" }));
+    expect(screen.getByRole("button", { name: "Criar setor" }).props.accessibilityState).toMatchObject({ disabled: false });
+    jest.spyOn(RedeNativa.prototype, "online").mockReturnValue(false);
+    await act(async () => {
+      ouvintes.forEach((fn) => fn(false));
+    });
+    expect(screen.getByRole("button", { name: "Criar setor" }).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
   it("EmAberto: lista as tarefas em aberto", async () => {
     const item = { tarefa_id: "e1", codigo: "ACT-5", nome: "Folha solta", caminho: [], setor_id: "s1", setor_nome: "Activit", setor_cor: null, prioridade: "media", dia_inteiro: true, dia_do_prazo: true, atrasada: false, progresso: 0 };
     servidor({ "GET /em-aberto": () => json(200, [item]) });

@@ -4,6 +4,7 @@ import { Sessao, criarCliente } from "@dion/api";
 import { Cache, Fila, type Armazem, type FonteRede } from "@dion/offline";
 import { criarEnviar, type Sincronizacao } from "@dion/nucleo";
 import { iniciarSincronizacaoDion } from "./sincronizacao";
+import { cancelarNotificacoesDoDion } from "./notificacoes/agendar";
 import { iniciarNotificacoes } from "./notificacoes/replanejar";
 import { armazenamentoSecureStore } from "./adaptadores/sessao";
 import { gerarId } from "./adaptadores/id";
@@ -53,7 +54,10 @@ export function DionProvider({ deps, children }: { deps: Dependencias; children:
     let cancelar: (() => void) | null = null;
     let ativo = true;
     const ouvir = () => {
-      cancelar = deps.sessao.aoExpirar(() => setEstado("anonimo"));
+      cancelar = deps.sessao.aoExpirar(() => {
+        setEstado("anonimo");
+        void cancelarNotificacoesDoDion().catch((e) => console.error("falha ao cancelar notificações", e));
+      });
     };
     if (deps.sessao.acesso()) ouvir();
     else {
@@ -83,9 +87,16 @@ export function DionProvider({ deps, children }: { deps: Dependencias; children:
     };
   }, [estado, deps]);
 
+  const notificacoes = useRef<ReturnType<typeof iniciarNotificacoes> | null>(null);
+
   useEffect(() => {
     if (estado !== "autenticado") return;
-    return iniciarNotificacoes(deps);
+    const atual = iniciarNotificacoes(deps);
+    notificacoes.current = atual;
+    return () => {
+      atual.parar();
+      if (notificacoes.current === atual) notificacoes.current = null;
+    };
   }, [estado, deps]);
 
   const sincronizarAgora = useCallback(async () => {
@@ -93,11 +104,16 @@ export function DionProvider({ deps, children }: { deps: Dependencias; children:
   }, []);
 
   const encerrarSincronizacao = useCallback(async () => {
-    const atual = sincronizacao.current;
-    if (!atual) return;
-    atual.parar();
+    const sinc = sincronizacao.current;
+    const notif = notificacoes.current;
+    sinc?.parar();
+    notif?.parar();
+    if (!sinc && !notif) return;
     let t: ReturnType<typeof setTimeout>;
-    await Promise.race([atual.emCurso(), new Promise((r) => (t = setTimeout(r, ESPERA_ENCERRAR_MS)))]);
+    await Promise.race([
+      Promise.allSettled([sinc?.emCurso(), notif?.emCurso()]),
+      new Promise((r) => (t = setTimeout(r, ESPERA_ENCERRAR_MS))),
+    ]);
     clearTimeout(t!);
   }, []);
 

@@ -19,6 +19,7 @@ const PREFIXO = /^[A-Za-z]{2,5}$/;
 
 function FormularioSetor({ onCriado }: { onCriado: () => void }) {
   const t = useTema();
+  const online = useOnline();
   const { criar } = useAcoesSetor();
   const [nome, setNome] = useState("");
   const [prefixo, setPrefixo] = useState("");
@@ -59,7 +60,7 @@ function FormularioSetor({ onCriado }: { onCriado: () => void }) {
         ))}
       </View>
       {erro && <MensagemErro texto={erro} />}
-      <Botao texto="Criar setor" aoTocar={() => void enviar()} desabilitado={enviando} />
+      <Botao texto="Criar setor" aoTocar={() => void enviar()} desabilitado={enviando || !online} />
     </View>
   );
 }

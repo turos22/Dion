@@ -10,14 +10,15 @@ type Opcoes = { agendar?: typeof agendarPadrao; agora?: () => Date };
 export function iniciarNotificacoes(
   { cache, queryClient }: { cache: Cache; queryClient: QueryClient },
   { agendar = agendarPadrao, agora = () => new Date() }: Opcoes = {},
-): () => void {
+): { parar: () => void; emCurso: () => Promise<void> } {
   let ativo = true;
   let rodando: Promise<void> | null = null;
   let pendente = false;
 
   const rodar = async () => {
+    const epoca = cache.epoca();
     const e = await coletarEntrada(cache, agora());
-    if (ativo && e) await agendar(planejar(e));
+    if (ativo && e && cache.epoca() === epoca) await agendar(planejar(e));
   };
   const replanejar = () => {
     if (!ativo) return;
@@ -40,8 +41,13 @@ export function iniciarNotificacoes(
   const cancelar = queryClient.getQueryCache().subscribe((ev) => {
     if (ev.type === "updated" && ev.action.type === "success" && CHAVES.has(String(ev.query.queryKey[0]))) replanejar();
   });
-  return () => {
-    ativo = false;
-    cancelar();
+  return {
+    parar: () => {
+      ativo = false;
+      cancelar();
+    },
+    emCurso: async () => {
+      await rodando;
+    },
   };
 }

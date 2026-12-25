@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from "expo-rou
 import * as SecureStore from "expo-secure-store";
 import { Cache, Fila } from "@dion/offline";
 import { Alert } from "react-native";
+import { Sessao } from "@dion/api";
 import * as config from "../../src/config";
 import { armazemPadrao, gravarUrlServidor, lerUrlServidor } from "../../src/config";
 import { ESCURO, CLARO, aplicarTema } from "../../src/tema";
@@ -149,6 +150,52 @@ describe("Configuracoes", () => {
     expect(await cache.ler("hoje")).toBeFalsy();
     expect(cancelarNotificacoesDoDion).toHaveBeenCalled();
     await waitFor(() => expect(chamadas.some((c) => c.metodo === "POST" && c.caminho === "/auth/sair")).toBe(true));
+  });
+
+  it("replanejamento em voo durante o logout termina antes do cancelamento (nada agendado depois)", async () => {
+    prefs = { ...prefs, resumo_ativo: true };
+    servidor();
+    const eventos: string[] = [];
+    let liberar!: () => void;
+    const porta = new Promise<void>((r) => (liberar = r));
+    jest.spyOn(require("expo-notifications"), "scheduleNotificationAsync").mockImplementation(async () => {
+      eventos.push("agendando");
+      await porta;
+      eventos.push("agendado");
+      return "id";
+    });
+    (cancelarNotificacoesDoDion as jest.Mock).mockImplementation(async () => {
+      eventos.push("cancelado");
+    });
+    await montar();
+    await waitFor(() => expect(eventos).toContain("agendando"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Sair" }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+    expect(eventos).not.toContain("cancelado");
+    liberar();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(100);
+    });
+    await waitFor(() => expect(screen).toHavePathname("/entrar"));
+    expect(eventos.indexOf("cancelado")).toBeGreaterThan(eventos.lastIndexOf("agendado"));
+  });
+
+  it("sessão expirada cancela as notificações do Dion e volta para entrar", async () => {
+    servidor();
+    const ouvintes: Array<() => void> = [];
+    jest.spyOn(Sessao.prototype, "aoExpirar").mockImplementation((fn) => {
+      ouvintes.push(fn);
+      return () => undefined;
+    });
+    await montar();
+    (cancelarNotificacoesDoDion as jest.Mock).mockClear();
+    await act(async () => {
+      ouvintes.forEach((fn) => fn());
+    });
+    await waitFor(() => expect(screen).toHavePathname("/entrar"));
+    expect(cancelarNotificacoesDoDion).toHaveBeenCalled();
   });
 
   it("falha ao gravar a nova URL: avisa, desloga e libera o botão", async () => {
