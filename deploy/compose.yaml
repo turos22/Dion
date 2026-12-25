@@ -1,0 +1,60 @@
+name: dion
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: dion
+      POSTGRES_USER: dion
+      POSTGRES_PASSWORD: ${DION_PG_SENHA:?defina DION_PG_SENHA}
+    volumes:
+      - dion_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dion -d dion"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [dion_rede]
+
+  dion:
+    image: dion:${DION_VERSAO:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DION_BANCO_URL: postgres://dion:${DION_PG_SENHA}@postgres:5432/dion?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DION_PORTA_LOCAL:-8090}:8080"
+    healthcheck:
+      test: ["CMD", "/dion", "saude"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks: [dion_rede]
+
+  caddy:
+    profiles: ["proxy"]
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DION_DOMINIO: ${DION_DOMINIO:?defina DION_DOMINIO}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_dados:/data
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - dion
+    networks: [dion_rede]
+
+volumes:
+  dion_pg:
+  caddy_dados:
+
+networks:
+  dion_rede:

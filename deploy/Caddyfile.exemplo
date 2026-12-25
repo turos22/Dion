@@ -1,0 +1,6 @@
+# Copie para deploy/Caddyfile (só se a VM não tiver proxy próprio).
+{$DION_DOMINIO} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy dion:8080
+}

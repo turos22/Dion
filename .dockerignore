@@ -13,3 +13,7 @@ web/playwright-report
 servidor/dion
 deploy/
 docs/
+**/.env*
+**/*.env
+**/*.pem
+**/*.key

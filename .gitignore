@@ -9,3 +9,5 @@ mobile/android/
 mobile/ios/
 *.keystore
 *.jks
+!.env.exemplo
+/deploy/Caddyfile
