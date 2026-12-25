@@ -9,6 +9,7 @@ fi
 host=$1
 raiz=$(cd "$(dirname "$0")/.." && pwd)
 versao=${2:-$(git -C "$raiz" rev-parse --short HEAD)}
+[[ $versao =~ ^[A-Za-z0-9._-]+$ ]] || { echo "erro: versão inválida: $versao" >&2; exit 2; }
 docker buildx build --platform linux/arm64 -f "$raiz/deploy/Dockerfile" -t "dion:$versao" --load "$raiz"
 docker save "dion:$versao" | gzip | ssh "$host" 'gunzip | docker load'
 echo "imagem dion:$versao enviada. Para trocar a versão, rode na VM:"

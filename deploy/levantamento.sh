@@ -20,5 +20,5 @@ sec "proxies (systemd)"
 systemctl list-units --type=service 2>/dev/null | grep -iE 'nginx|caddy|traefik|apache' || echo "nenhum encontrado"
 sec "disco /";      df -h /
 sec "firewall"
-if sudo -n true 2>/dev/null; then sudo -n iptables -S 2>&1; else echo "sudo sem senha indisponível: firewall não consultado"; fi
+sudo -n iptables -S 2>&1 || echo "sudo sem senha indisponível: firewall não consultado"
 REMOTO

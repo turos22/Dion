@@ -26,6 +26,9 @@ grep -q 'dion:v123' "$STUB_LOG.docker" || falha "tag ausente"
 case "$saida" in *'DION_VERSAO=v123'*'up -d'*) ;; *) falha "comando de troca não impresso" ;; esac
 echo "ok: enviar.sh envia só 'gunzip | docker load'"
 
+if bash "$raiz/deploy/enviar.sh" vm-falsa 'a;b' >/dev/null 2>&1; then falha "versão inválida aceita"; fi
+echo "ok: versão inválida recusada"
+
 : >"$STUB_LOG"; rm -f "$STUB_LOG.stdin"
 bash "$raiz/deploy/levantamento.sh" vm-falsa >/dev/null
 [ "$(cat "$STUB_LOG")" = "ssh vm-falsa bash -s" ] || falha "levantamento: ssh inesperado"

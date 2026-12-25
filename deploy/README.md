@@ -9,10 +9,15 @@ Arquivos que ficam juntos em `/srv/dion` na VM: `compose.yaml`, `.env` e, se usa
 
 ## Primeira subida
 
+Rode todo este bloco como root (`sudo -i` antes): `/srv/dion` é root 700 e o `docker compose` também roda como root. Antes, copie para a VM (com `scp`, para um diretório temporário) estes arquivos: `compose.yaml`, `.env.exemplo`, `backup.sh`, `restaurar.sh`, `systemd/dion-backup.service`, `systemd/dion-backup.timer` e, se usar o Caddy do compose, `Caddyfile.exemplo`.
+
 ```sh
-sudo install -d -m 700 /srv/dion && cd /srv/dion
-# copie compose.yaml (e Caddyfile.exemplo como Caddyfile, se usar o proxy do compose) para cá
-cp .env.exemplo .env && chmod 600 .env     # dono root
+sudo -i
+install -d -m 700 /srv/dion && cd /srv/dion
+# mova para cá os arquivos copiados
+cp .env.exemplo .env && chmod 600 .env
+chmod 700 backup.sh restaurar.sh
+# com o Caddy do compose: cp Caddyfile.exemplo Caddyfile
 ```
 
 Preencha o `.env`:
@@ -25,7 +30,7 @@ Preencha o `.env`:
 
 ```sh
 docker compose -p dion up -d postgres
-docker compose -p dion up -d dion              # aplica as migrações ao subir
+docker compose -p dion up -d dion              # `dion servir` aplica as migrações ao subir (confirmado em servidor/cmd/dion/main.go)
 # com o Caddy do compose: docker compose -p dion --profile proxy up -d
 docker compose -p dion exec dion /dion conta criar --nome "..." --email "..."   # manda link de senha por e-mail (SMTP)
 ```
