@@ -145,6 +145,6 @@ export function criarDependencias(url: string, armazem: Armazem): Dependencias {
     cache: new Cache(armazem),
     fila: new Fila(armazem, criarEnviar(cliente), gerarId),
     rede: new RedeNativa(),
-    queryClient: new QueryClient({ defaultOptions: { queries: { networkMode: "always" } } }),
+    queryClient: new QueryClient({ defaultOptions: { queries: { networkMode: "always", retry: false } } }),
   };
 }
