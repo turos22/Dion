@@ -1,0 +1,7 @@
+jest.mock("@react-native-community/netinfo", () => require("@react-native-community/netinfo/jest/netinfo-mock.js"));
+
+beforeEach(() => {
+  require("expo-sqlite").__limparBancos();
+  require("expo-secure-store").__limpar();
+  require("./src/config").__esquecerArmazem?.();
+});

@@ -1,3 +1,6 @@
 packages:
   - pacotes/*
   - web
+  - mobile
+allowBuilds:
+  "@parcel/watcher": false
