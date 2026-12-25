@@ -4,6 +4,7 @@ import { Sessao, criarCliente } from "@dion/api";
 import { Cache, Fila, type Armazem, type FonteRede } from "@dion/offline";
 import { criarEnviar, type Sincronizacao } from "@dion/nucleo";
 import { iniciarSincronizacaoDion } from "./sincronizacao";
+import { iniciarNotificacoes } from "./notificacoes/replanejar";
 import { armazenamentoSecureStore } from "./adaptadores/sessao";
 import { gerarId } from "./adaptadores/id";
 import { RedeNativa } from "./adaptadores/rede";
@@ -80,6 +81,11 @@ export function DionProvider({ deps, children }: { deps: Dependencias; children:
       atual.parar();
       if (sincronizacao.current === atual) sincronizacao.current = null;
     };
+  }, [estado, deps]);
+
+  useEffect(() => {
+    if (estado !== "autenticado") return;
+    return iniciarNotificacoes(deps);
   }, [estado, deps]);
 
   const sincronizarAgora = useCallback(async () => {

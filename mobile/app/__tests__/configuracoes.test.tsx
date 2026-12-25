@@ -7,8 +7,12 @@ import { armazemPadrao, gravarUrlServidor, lerUrlServidor } from "../../src/conf
 import { ESCURO, CLARO, aplicarTema } from "../../src/tema";
 import { cancelarNotificacoesDoDion } from "../../src/notificacoes/agendar";
 import { rotas } from "../../testes/rotas";
+import { definirPermissao } from "../../src/notificacoes/permissao";
 
-jest.mock("../../src/notificacoes/agendar", () => ({ cancelarNotificacoesDoDion: jest.fn(async () => undefined) }));
+jest.mock("../../src/notificacoes/agendar", () => ({
+  ...jest.requireActual("../../src/notificacoes/agendar"),
+  cancelarNotificacoesDoDion: jest.fn(async () => undefined),
+}));
 
 const json = (status: number, corpo: unknown) =>
   Promise.resolve(new Response(status === 204 ? null : JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } }));
@@ -53,10 +57,32 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await cleanup();
+  definirPermissao("desconhecida");
   jest.restoreAllMocks();
 });
 
 describe("Configuracoes", () => {
+  it("avisa quando a permissão de notificação foi negada", async () => {
+    servidor();
+    definirPermissao("negada");
+    await montar();
+    expect(screen.getByText("Notificações desativadas no Android")).toBeTruthy();
+  });
+
+  it("agenda os 7 resumos a partir do cache ao abrir com o resumo ativo", async () => {
+    prefs = { ...prefs, resumo_ativo: true };
+    servidor();
+    const agendar = jest.spyOn(require("expo-notifications"), "scheduleNotificationAsync");
+    await montar();
+    await waitFor(() => expect(agendar).toHaveBeenCalledTimes(7));
+  });
+
+  it("não mostra o aviso com a permissão concedida", async () => {
+    servidor();
+    await montar();
+    expect(screen.queryByText("Notificações desativadas no Android")).toBeNull();
+  });
+
   it("mostra perfil e preferências", async () => {
     servidor();
     await montar();

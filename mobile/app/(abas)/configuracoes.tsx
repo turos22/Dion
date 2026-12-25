@@ -13,6 +13,7 @@ import { Botao, MensagemErro } from "../../src/comum/Botao";
 import { useOnline } from "../../src/dados/leitura";
 import { useEu, usePreferencias, useSalvarPreferencias, type Preferencias } from "../../src/dados/preferencias";
 import { cancelarNotificacoesDoDion } from "../../src/notificacoes/agendar";
+import { usePermissaoNegada } from "../../src/notificacoes/permissao";
 import { RAIO, aplicarTema, useTema, type Tema } from "../../src/tema";
 
 const MIN_SENHA = 10;
@@ -131,6 +132,7 @@ function PreferenciasForm({ inicial, online }: { inicial: Preferencias; online: 
   const [salvo, setSalvo] = useState(inicial);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
+  const negada = usePermissaoNegada();
 
   const escolherTema = async (tema: Tema) => {
     const anterior = prefs.tema;
@@ -186,6 +188,7 @@ function PreferenciasForm({ inicial, online }: { inicial: Preferencias; online: 
         <Text style={{ color: t.texto }}>Resumo da manhã</Text>
         <Switch accessibilityLabel="Resumo da manhã" value={prefs.resumo_ativo} onValueChange={(resumo_ativo) => setPrefs({ ...prefs, resumo_ativo })} />
       </View>
+      {negada && <Text style={{ color: t.texto2, fontSize: 13 }}>Notificações desativadas no Android</Text>}
       <Campo rotulo="Horário do resumo" value={prefs.resumo_horario} onChangeText={(resumo_horario) => setPrefs({ ...prefs, resumo_horario })} keyboardType="numbers-and-punctuation" />
       {erro && <MensagemErro texto={erro} />}
       {ok && <Ok texto="Preferências salvas." />}

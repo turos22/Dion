@@ -3,6 +3,7 @@ jest.mock("@react-native-community/netinfo", () => require("@react-native-commun
 beforeEach(() => {
   require("expo-sqlite").__limparBancos();
   require("expo-secure-store").__limpar();
+  require("expo-notifications").__limpar();
   require("./src/config").__esquecerArmazem?.();
 });
 
