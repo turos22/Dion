@@ -41,7 +41,7 @@ services:
     image: caddy:2
     restart: unless-stopped
     environment:
-      DION_DOMINIO: ${DION_DOMINIO:?defina DION_DOMINIO}
+      DION_DOMINIO: ${DION_DOMINIO:-}
     ports:
       - "80:80"
       - "443:443"

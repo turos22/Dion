@@ -92,8 +92,12 @@ ok "só o dump velho foi apagado"
 
 echo "== Passo 3: recusa sem --forcar =="
 dump=$(ls -t "$dest"/dion-*.dump | head -1)
+if saida=$(bash "$raiz/deploy/restaurar.sh" --forcar "$dump" 2>&1); then falha "restaurou com o dion rodando"; fi
+case "$saida" in *"serviço dion está rodando"*) ;; *) falha "mensagem de recusa (dion rodando) inesperada: $saida" ;; esac
+ok "recusado com o dion rodando, mensagem confere"
 c stop dion >/dev/null
-if bash "$raiz/deploy/restaurar.sh" "$dump"; then falha "restaurou sobre banco com dados sem --forcar"; fi
+if saida=$(bash "$raiz/deploy/restaurar.sh" "$dump" 2>&1); then falha "restaurou sobre banco com dados sem --forcar"; fi
+case "$saida" in *"o banco já tem"*"Use --forcar"*) ;; *) falha "mensagem de recusa (banco com dados) inesperada: $saida" ;; esac
 n=$(c exec -T postgres psql -U dion -d dion -tA -c 'SELECT count(*) FROM tarefas')
 [ "$n" = 1 ] || falha "banco foi alterado pela recusa"
 ok "recusado com saída diferente de 0 e banco intacto"

@@ -1,4 +1,4 @@
-# Copie para deploy/Caddyfile (só se a VM não tiver proxy próprio).
+# Copie para /srv/dion/Caddyfile (só se a VM não tiver proxy próprio). Exige DION_DOMINIO preenchido no .env: vazio, o Caddy não sobe.
 {$DION_DOMINIO} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
