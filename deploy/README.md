@@ -50,3 +50,11 @@ cd /srv/dion && sed -i "s/^DION_VERSAO=.*/DION_VERSAO=<versao>/" .env && docker 
 2. `./restaurar.sh <arquivo.dump>`: recusa se o banco já tiver tabelas. A restauração roda em uma transação só.
 3. `./restaurar.sh --forcar <arquivo.dump>` sobrescreve: `--clean` apaga apenas objetos que constam no dump; tabelas que não estão no dump permanecem.
 4. `docker compose -p dion up -d dion`.
+
+## Oracle Linux (VM OCI, 9.x)
+
+- Usuário padrão: `opc` (use `sudo` para o bloco de root acima).
+- SELinux em Enforcing: bind mounts precisam do rótulo `:Z`. O `compose.yaml` já usa `./Caddyfile:/etc/caddy/Caddyfile:ro,Z`; sem ele, o Caddy não lê o arquivo e falha ao subir. Não adicione outro bind mount sem `Z`.
+- firewalld ativo: libere a porta com `sudo firewall-cmd --permanent --add-service=http --add-service=https && sudo firewall-cmd --reload`.
+- OCI VCN Security List: a regra de ingress precisa liberar TCP 80 e 443 (o firewalld sozinho não basta).
+- Disco: se o boot volume não usou todo o espaço, cresça com `sudo /usr/libexec/oci-growfs -y`.
