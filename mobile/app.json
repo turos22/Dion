@@ -13,6 +13,6 @@
       "adaptiveIcon": { "foregroundImage": "./assets/icone-adaptativo.png", "backgroundColor": "#1F4FE0" },
       "blockedPermissions": ["android.permission.SCHEDULE_EXACT_ALARM", "android.permission.USE_EXACT_ALARM"]
     },
-    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store", "expo-notifications", "./plugins/assinatura"]
+    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store", "expo-notifications", "./plugins/assinatura", "./plugins/rede"]
   }
 }
