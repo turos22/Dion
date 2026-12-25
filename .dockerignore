@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+mobile/
+desktop/
+.superpowers/
+.git
+*.env
+.env*
+*.keystore
+*.jks
+web/test-results
+web/playwright-report
+servidor/dion
+deploy/
+docs/
