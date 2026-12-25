@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { criarQueryClient } from "../dados/queryClient";
 import { Sessao, criarCliente, type ArmazenamentoSessao } from "@dion/api";
-import { abrirBanco, Cache, Fila, Rede } from "@dion/offline";
+import { abrirArmazemIdb, Cache, Fila, RedeNavegador } from "@dion/offline";
 import { DionProvider } from "../contexto";
 import { rotas } from "../App";
 
@@ -36,16 +36,16 @@ export function simularLargura(largura: number) {
   }) as typeof window.matchMedia;
 }
 
-export async function montar(caminho: string, fetchFn: typeof fetch, armazenamento = armazenamentoFalso(), bancoExistente?: Awaited<ReturnType<typeof abrirBanco>>, enviar: ConstructorParameters<typeof Fila>[1] = async () => "repetir") {
+export async function montar(caminho: string, fetchFn: typeof fetch, armazenamento = armazenamentoFalso(), bancoExistente?: Awaited<ReturnType<typeof abrirArmazemIdb>>, enviar: ConstructorParameters<typeof Fila>[1] = async () => "repetir") {
   const sessao = new Sessao(armazenamento, "/api/v1", fetchFn);
   const cliente = criarCliente(sessao, "http://teste/api/v1", fetchFn);
-  const banco = bancoExistente ?? (await abrirBanco(`teste-${crypto.randomUUID()}`));
+  const banco = bancoExistente ?? (await abrirArmazemIdb(`teste-${crypto.randomUUID()}`));
   const deps = {
     sessao,
     cliente,
     cache: new Cache(banco),
-    fila: new Fila(banco, enviar),
-    rede: new Rede(),
+    fila: new Fila(banco, enviar, () => crypto.randomUUID()),
+    rede: new RedeNavegador(),
     queryClient: criarQueryClient({ retry: false }),
   };
   const router = createMemoryRouter(rotas, { initialEntries: [caminho] });

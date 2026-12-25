@@ -1,5 +1,5 @@
 import { ErroApi } from "@dion/api";
-import type { BancoOffline } from "./cache";
+import type { Armazem } from "./armazem";
 
 export type ErroItem = { codigo: string; mensagem: string };
 
@@ -35,36 +35,38 @@ export class Fila {
   private emCurso: Promise<ResumoEsvaziar> | null = null;
 
   constructor(
-    private b: BancoOffline,
+    private a: Armazem,
     private enviar: (item: ItemFila) => Promise<ResultadoEnvio>,
+    private gerarId: () => string,
   ) {}
 
-  async adicionar(tipo: ItemFila["tipo"], corpo: unknown, alvo?: ItemFila["alvo"], chave: string = crypto.randomUUID()): Promise<ItemFila> {
-    const novo = { tipo, chave, corpo, alvo, criadoEm: Date.now() };
-    const id = await this.b.add("fila", novo);
+  async adicionar(tipo: ItemFila["tipo"], corpo: unknown, alvo?: ItemFila["alvo"], chave: string = this.gerarId()): Promise<ItemFila> {
+    const id = await this.a.proximoId("fila");
+    const item: ItemFila = { id, tipo, chave, corpo, alvo, criadoEm: Date.now() };
+    await this.a.gravar("fila", id, item);
     this.avisar();
-    return { ...novo, id };
+    return item;
   }
 
   async listar(): Promise<ItemFila[]> {
-    return (await this.b.getAll("fila")) as ItemFila[];
+    return (await this.a.listar<ItemFila>("fila")).map((x) => x.valor).sort((x, y) => x.id - y.id);
   }
 
   async descartar(id: number): Promise<void> {
-    await this.b.delete("fila", id);
+    await this.a.apagar("fila", id);
     this.avisar();
   }
 
   async limparTudo(): Promise<void> {
-    await this.b.clear("fila");
+    await this.a.limpar("fila");
     this.avisar();
   }
 
   async reenviar(id: number): Promise<void> {
-    const item = await this.b.get("fila", id);
+    const item = await this.a.ler<ItemFila>("fila", id);
     if (!item) return;
-    delete item.erro;
-    await this.b.put("fila", item);
+    const { erro: _erro, ...limpo } = item;
+    await this.a.gravar("fila", id, limpo);
     this.avisar();
   }
 
@@ -99,14 +101,14 @@ export class Fila {
           res = "repetir";
         }
         if (res === "ok") {
-          await this.b.delete("fila", proximo.id);
+          await this.a.apagar("fila", proximo.id);
           r.enviados++;
         } else if (res === "repetir") {
           r.adiados++;
         } else {
-          const atual = await this.b.get("fila", proximo.id);
+          const atual = await this.a.ler<ItemFila>("fila", proximo.id);
           if (atual) {
-            await this.b.put("fila", { ...atual, erro: res.erro });
+            await this.a.gravar("fila", proximo.id, { ...atual, erro: res.erro });
             r.comErro++;
           }
         }

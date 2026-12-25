@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { criarQueryClient } from "./dados/queryClient";
 import { Sessao, criarCliente } from "@dion/api";
-import { abrirBanco, Cache, Fila, Rede } from "@dion/offline";
+import { abrirArmazemIdb, Cache, Fila, RedeNavegador } from "@dion/offline";
 import { DionProvider } from "./contexto";
 import { criarEnviar } from "./offline/sincronizar";
 import { armazenamentoWeb } from "./armazenamentoWeb";
@@ -35,15 +35,15 @@ async function iniciar() {
   const baseUrl = `${origemApi}/api/v1`;
   const sessao = new Sessao(armazenamento, baseUrl);
   const cliente = criarCliente(sessao, baseUrl);
-  const banco = await abrirBanco();
+  const banco = await abrirArmazemIdb();
   const cache = new Cache(banco);
   await aplicarTemaDoCache(cache);
   const deps = {
     sessao,
     cliente,
     cache,
-    fila: new Fila(banco, criarEnviar(cliente)),
-    rede: new Rede(),
+    fila: new Fila(banco, criarEnviar(cliente), () => crypto.randomUUID()),
+    rede: new RedeNavegador(),
     queryClient: criarQueryClient(),
   };
   raiz.render(

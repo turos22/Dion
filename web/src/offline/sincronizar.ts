@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { Cache, Fila, ItemFila, Rede, ResultadoEnvio } from "@dion/offline";
+import type { Cache, Fila, ItemFila, FonteRede, ResultadoEnvio } from "@dion/offline";
 import { mapearErro, mapearResposta } from "@dion/offline";
 import { ErroApi, exigir } from "@dion/api";
 import type { Cliente } from "../contexto";
@@ -29,7 +29,7 @@ export function criarEnviar(cliente: Cliente) {
 
 type Dependencias = {
   fila: Pick<Fila, "esvaziar" | "listar">;
-  rede: Pick<Rede, "online" | "aoMudar">;
+  rede: FonteRede;
   queryClient: Pick<QueryClient, "invalidateQueries">;
   intervaloMs?: number;
 };

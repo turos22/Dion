@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Rede } from "./rede";
+import { RedeNavegador } from "./rede";
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("Rede", () => {
+describe("RedeNavegador", () => {
   it("RedeEventosEDesinscrever", () => {
     const ouvintes = new Map<string, () => void>();
     vi.stubGlobal("navigator", { onLine: true });
@@ -11,7 +11,7 @@ describe("Rede", () => {
       addEventListener: (n: string, f: () => void) => ouvintes.set(n, f),
       removeEventListener: (n: string) => ouvintes.delete(n),
     });
-    const r = new Rede();
+    const r = new RedeNavegador();
     expect(r.online()).toBe(true);
     const fn = vi.fn();
     const sair = r.aoMudar(fn);

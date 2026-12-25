@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { Sessao, criarCliente } from "@dion/api";
-import type { Cache, Fila, Rede } from "@dion/offline";
+import type { Cache, Fila, FonteRede } from "@dion/offline";
 import { garantirDono, iniciarSincronizacao, type Sincronizacao } from "./offline/sincronizar";
 
 export type Cliente = ReturnType<typeof criarCliente>;
@@ -11,7 +11,7 @@ export type Dependencias = {
   cliente: Cliente;
   cache: Cache;
   fila: Fila;
-  rede: Rede;
+  rede: FonteRede;
   queryClient: QueryClient;
 };
 

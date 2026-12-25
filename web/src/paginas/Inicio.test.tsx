@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { criarQueryClient } from "../dados/queryClient";
 import { Sessao, criarCliente } from "@dion/api";
-import { abrirBanco, Cache, Fila, Rede } from "@dion/offline";
+import { abrirArmazemIdb, Cache, Fila, RedeNavegador } from "@dion/offline";
 import { DionProvider } from "../contexto";
 import { rotas } from "../App";
 import { armazenamentoFalso, resposta, simularLargura } from "../testes/montar";
@@ -49,15 +49,15 @@ function servidor(rotas: Record<string, Rota> = {}) {
   return { fetchFn: fetchFn as unknown as typeof fetch, chamadas };
 }
 
-async function montarInicio(fetchFn: typeof fetch, banco?: Awaited<ReturnType<typeof abrirBanco>>) {
+async function montarInicio(fetchFn: typeof fetch, banco?: Awaited<ReturnType<typeof abrirArmazemIdb>>) {
   simularLargura(1200);
   const armazenamento = armazenamentoFalso("r0");
   const sessao = new Sessao(armazenamento, "/api/v1", fetchFn);
   const cliente = criarCliente(sessao, "http://teste/api/v1", fetchFn);
-  const b = banco ?? (await abrirBanco(`teste-${crypto.randomUUID()}`));
+  const b = banco ?? (await abrirArmazemIdb(`teste-${crypto.randomUUID()}`));
   const deps = {
-    sessao, cliente, cache: new Cache(b), fila: new Fila(b, async () => "ok" as const),
-    rede: new Rede(), queryClient: criarQueryClient({ retry: false }),
+    sessao, cliente, cache: new Cache(b), fila: new Fila(b, async () => "ok" as const, () => crypto.randomUUID()),
+    rede: new RedeNavegador(), queryClient: criarQueryClient({ retry: false }),
   };
   const router = createMemoryRouter(rotas, { initialEntries: ["/"] });
   render(

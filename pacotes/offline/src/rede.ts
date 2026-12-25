@@ -1,4 +1,9 @@
-export class Rede {
+export interface FonteRede {
+  online(): boolean;
+  aoMudar(fn: (online: boolean) => void): () => void;
+}
+
+export class RedeNavegador implements FonteRede {
   online(): boolean {
     return navigator.onLine;
   }

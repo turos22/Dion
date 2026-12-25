@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { Sessao, criarCliente } from "@dion/api";
-import { abrirBanco, Fila, type ItemFila } from "@dion/offline";
+import { abrirArmazemIdb, Fila, type ItemFila } from "@dion/offline";
 import { armazenamentoFalso, resposta } from "../testes/montar";
 import { criarEnviar, iniciarSincronizacao } from "./sincronizar";
 
@@ -34,8 +34,8 @@ class RedeFalsa {
 }
 
 async function montarSync(enviar: (i: ItemFila) => Promise<"ok" | "repetir" | { erro: { codigo: string; mensagem: string } }>) {
-  const banco = await abrirBanco(`sync-${crypto.randomUUID()}`);
-  const fila = new Fila(banco, enviar);
+  const banco = await abrirArmazemIdb(`sync-${crypto.randomUUID()}`);
+  const fila = new Fila(banco, enviar, () => crypto.randomUUID());
   const rede = new RedeFalsa();
   const queryClient = new QueryClient();
   const invalidar = vi.spyOn(queryClient, "invalidateQueries");
@@ -78,7 +78,7 @@ describe("criarEnviar", () => {
 
   it("Integração: Fila + criarEnviar, 2 itens -> 2 POSTs, cada um com sua chave", async () => {
     const { chamadas, enviar } = cenario([() => resposta(201, { id: "t" })]);
-    const fila = new Fila(await abrirBanco(`int-${crypto.randomUUID()}`), enviar);
+    const fila = new Fila(await abrirArmazemIdb(`int-${crypto.randomUUID()}`), enviar, () => crypto.randomUUID());
     const a = await fila.adicionar("criar_tarefa", { nome: "A" });
     const b = await fila.adicionar("criar_tarefa", { nome: "B" });
     expect(await fila.esvaziar()).toEqual({ enviados: 2, comErro: 0, adiados: 0 });

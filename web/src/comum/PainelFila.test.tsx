@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DionProvider } from "../contexto";
 import { Sessao, criarCliente } from "@dion/api";
-import { abrirBanco, Cache, Fila, Rede, type ItemFila, type ResultadoEnvio } from "@dion/offline";
+import { abrirArmazemIdb, Cache, Fila, RedeNavegador, type ItemFila, type ResultadoEnvio } from "@dion/offline";
 import { criarQueryClient } from "../dados/queryClient";
 import { armazenamentoFalso } from "../testes/montar";
 import { PainelFila } from "./PainelFila";
 
 async function montarPainel(enviar: (i: ItemFila) => Promise<ResultadoEnvio> = async () => "repetir") {
-  const banco = await abrirBanco(`painel-${crypto.randomUUID()}`);
-  const fila = new Fila(banco, enviar);
+  const banco = await abrirArmazemIdb(`painel-${crypto.randomUUID()}`);
+  const fila = new Fila(banco, enviar, () => crypto.randomUUID());
   const fetchFn = (async () => new Response(JSON.stringify({ id: "u1", acesso: "a", renovacao: "r" }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
   const sessao = new Sessao(armazenamentoFalso("r1"), "/api/v1", fetchFn);
-  const deps = { sessao, cliente: criarCliente(sessao, "http://teste/api/v1", fetchFn), cache: new Cache(banco), fila, rede: new Rede(), queryClient: criarQueryClient() };
+  const deps = { sessao, cliente: criarCliente(sessao, "http://teste/api/v1", fetchFn), cache: new Cache(banco), fila, rede: new RedeNavegador(), queryClient: criarQueryClient() };
   render(
     <DionProvider deps={deps}>
       <PainelFila />
