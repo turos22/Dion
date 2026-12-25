@@ -95,7 +95,7 @@ export default function Setor() {
           <Text accessibilityRole="header" style={{ color: t.textoTopo, fontSize: 20, fontWeight: "700" }}>
             {setor?.nome ?? "Setor"}
           </Text>
-          <Pressable accessibilityRole="link" accessibilityLabel="Voltar para Setores" onPress={() => router.replace("/setores" as never)} hitSlop={8}>
+          <Pressable accessibilityRole="link" accessibilityLabel="Voltar para Setores" onPress={() => router.replace("/setores")} hitSlop={8}>
             <Text style={{ color: t.textoTopo2, fontSize: 12 }}>{`Setores${setor ? ` › ${setor.prefixo}` : ""}`}</Text>
           </Pressable>
         </View>
@@ -136,7 +136,7 @@ export default function Setor() {
                   <View style={{ width: 20 }} />
                 )}
                 <View style={{ flex: 1 }}>
-                  <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${tf.id}` as never)}>
+                  <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${tf.id}`)}>
                     <Text style={{ color: t.texto, fontSize: 14 }}>{tf.nome}</Text>
                   </Pressable>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap" }}>

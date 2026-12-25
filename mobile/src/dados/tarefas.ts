@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { ErroApi, exigir } from "@dion/api";
+import { useQuery } from "@tanstack/react-query";
+import { ErroApi, exigir, type components } from "@dion/api";
 import type { ItemFila } from "@dion/offline";
+import { diaMes, textoDoCodigo } from "@dion/nucleo";
 import { useDion } from "../contexto";
+import { gerarId } from "../adaptadores/id";
 import { CHAVES_TAREFAS } from "./chaves";
 import type { Item } from "./emAberto";
+import { lerComCache, useRefazerAoMudarRede } from "./leitura";
+
+export type Tarefa = components["schemas"]["Tarefa"];
+export type EntradaTarefa = components["schemas"]["EntradaTarefa"];
+export type EdicaoTarefa = components["schemas"]["EdicaoTarefa"];
+export type Ajuste = components["schemas"]["Ajuste"];
+export type Periodo = components["schemas"]["Periodo"];
+export type Categoria = components["schemas"]["Categoria"];
+export type Origem = components["schemas"]["Origem"];
 
 export { CHAVES_TAREFAS };
 
@@ -113,4 +125,97 @@ export function useConclusao() {
   };
 
   return { marcar, pedido, confirmar, cancelar: () => setPedido(null), falha };
+}
+
+export function useTarefa(id: string | undefined) {
+  const deps = useDion();
+  useRefazerAoMudarRede("tarefa");
+  return useQuery({
+    queryKey: ["tarefa", id],
+    enabled: !!id,
+    queryFn: () =>
+      lerComCache<Tarefa>(deps, `tarefa:${id}`, async () => exigir(await deps.cliente.GET("/tarefas/{id}", { params: { path: { id: id! } } }))),
+  });
+}
+
+export function useCategorias() {
+  const deps = useDion();
+  return useQuery({
+    queryKey: ["categorias"],
+    queryFn: () => lerComCache<Categoria[]>(deps, "categorias", async () => exigir(await deps.cliente.GET("/categorias"))),
+  });
+}
+
+export function useOrigens() {
+  const deps = useDion();
+  return useQuery({
+    queryKey: ["origens"],
+    queryFn: () => lerComCache<Origem[]>(deps, "origens", async () => exigir(await deps.cliente.GET("/origens"))),
+  });
+}
+
+export function useUltimoSetor() {
+  const { cache } = useDion();
+  return useQuery({ queryKey: ["ultimo-setor"], queryFn: async () => (await cache.ler<string>("ultimo-setor"))?.valor ?? null });
+}
+
+export function useEdicaoTarefa() {
+  const { cliente, cache, fila, rede, queryClient } = useDion();
+  const atualizar = () => Promise.all(CHAVES_TAREFAS.map((k) => queryClient.invalidateQueries({ queryKey: [k] }))).catch(() => undefined);
+  const caminho = (id: string) => ({ params: { path: { id } } });
+  return {
+    criar: async (corpo: EntradaTarefa): Promise<Tarefa | null> => {
+      await cache.gravar("ultimo-setor", corpo.setor_id).catch(() => undefined);
+      void queryClient.invalidateQueries({ queryKey: ["ultimo-setor"] });
+      const chave = gerarId();
+      if (rede.online()) {
+        try {
+          const t = exigir(await cliente.POST("/tarefas", { params: { header: { "Idempotency-Key": chave } }, body: corpo }));
+          await atualizar();
+          return t;
+        } catch (e) {
+          if (!(e instanceof TypeError) || corpo.pai_id) throw e;
+        }
+      }
+      await fila.adicionar("criar_tarefa", corpo, undefined, chave);
+      return null;
+    },
+    editar: async (id: string, corpo: EdicaoTarefa, confirmar = false) => {
+      const t = exigir(await cliente.PATCH("/tarefas/{id}", { params: { path: { id }, query: confirmar ? { confirmar: true } : {} }, body: corpo }));
+      await atualizar();
+      return t;
+    },
+    cancelar: async (id: string) => {
+      exigir(await cliente.POST("/tarefas/{id}/cancelar", caminho(id)));
+      await atualizar();
+    },
+    reabrir: async (id: string) => {
+      exigir(await cliente.POST("/tarefas/{id}/reabrir", caminho(id)));
+      await atualizar();
+    },
+  };
+}
+
+function periodoCurto(p: Periodo | undefined, fuso: string, sep: string): string {
+  const f = (iso?: string | null) => (iso ? diaMes(iso, fuso) : "…");
+  return `${f(p?.inicio)}${sep}${f(p?.fim)}`;
+}
+
+export function afetadasDoConflito(e: unknown, fuso: string): string[] | null {
+  if (!(e instanceof ErroApi) || e.codigo !== "conflito_periodo") return null;
+  const afetadas = (e.detalhes as { afetadas?: Ajuste[] } | undefined)?.afetadas ?? [];
+  return afetadas.map((a) => `${a.codigo} · ${a.nome}: ${periodoCurto(a.atual, fuso, "–")} → ${periodoCurto(a.ajustado, fuso, "–")}`);
+}
+
+export function mensagemErroTarefa(e: unknown, fuso: string): string {
+  if (e instanceof ErroApi) {
+    if (e.codigo === "fora_do_periodo") {
+      const limite = (e.detalhes as { limite?: Periodo } | undefined)?.limite;
+      return `Fora do período do pai (${periodoCurto(limite, fuso, " – ")})`;
+    }
+    const texto = textoDoCodigo(e.codigo, e.message);
+    if (texto) return texto;
+  }
+  if (e instanceof TypeError) return "Sem conexão com o servidor. Tente de novo.";
+  return "Não foi possível salvar a tarefa. Tente de novo.";
 }

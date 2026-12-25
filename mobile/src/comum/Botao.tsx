@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 import { RAIO, useTema } from "../tema";
 
-export function Botao({ texto, aoTocar, desabilitado }: { texto: string; aoTocar: () => void; desabilitado?: boolean }) {
+export function Botao({ texto, aoTocar, desabilitado, secundario }: { texto: string; aoTocar: () => void; desabilitado?: boolean; secundario?: boolean }) {
   const t = useTema();
   return (
     <Pressable
@@ -9,9 +9,9 @@ export function Botao({ texto, aoTocar, desabilitado }: { texto: string; aoTocar
       accessibilityState={{ disabled: !!desabilitado }}
       disabled={desabilitado}
       onPress={aoTocar}
-      style={[estilos.botao, { backgroundColor: t.primaria, opacity: desabilitado ? 0.6 : 1 }]}
+      style={[estilos.botao, { backgroundColor: secundario ? t.superficieSuave : t.primaria, opacity: desabilitado ? 0.6 : 1 }]}
     >
-      <Text style={estilos.texto}>{texto}</Text>
+      <Text style={[estilos.texto, secundario && { color: t.texto }]}>{texto}</Text>
     </Pressable>
   );
 }

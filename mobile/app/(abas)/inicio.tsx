@@ -165,7 +165,7 @@ export default function Inicio() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Nova tarefa"
-        onPress={() => router.push("/tarefa/nova" as never)}
+        onPress={() => router.push("/tarefa/nova")}
         style={{ position: "absolute", right: 20, bottom: 20, width: 56, height: 56, borderRadius: 28, backgroundColor: t.primaria, alignItems: "center", justifyContent: "center", elevation: 4 }}
       >
         <Text style={{ color: "#FFFFFF", fontSize: 28, lineHeight: 30 }}>+</Text>

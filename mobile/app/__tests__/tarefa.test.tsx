@@ -1,0 +1,176 @@
+import { cleanup, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
+import { abrir, cacheGravado, json, semRede, servidor, tarefa, type Chamada } from "../../testes/tarefas";
+
+afterEach(async () => {
+  await cleanup();
+  jest.restoreAllMocks();
+});
+
+const patches = (cs: Chamada[]) => cs.filter((c) => c.metodo === "PATCH");
+
+describe("Tarefa", () => {
+  it("Detalhe: mostra código, caminho, período, metas, reflexão e categorias", async () => {
+    servidor({
+      "GET /tarefas/t1": () =>
+        json(200, tarefa({
+          pai_id: "p1", motivo: "Porque sim", categoria_ids: ["c1"], origem_id: "o1", progresso: 50, tem_filhos: true, datas_fixas: false,
+          periodo_efetivo: { inicio: "2026-12-01T12:00:00Z", fim: "2026-12-31T12:00:00Z" },
+          metas: [{ id: "m1", texto: "Ler", feita: true }, { id: "m2", texto: "Resumir", feita: false }],
+        })),
+      "GET /tarefas/p1": () => json(200, tarefa({ id: "p1", codigo: "ACT-0", nome: "Pai" })),
+      "GET /categorias": () => json(200, [{ id: "c1", nome: "Estudo" }]),
+      "GET /origens": () => json(200, [{ id: "o1", nome: "Reunião" }]),
+    });
+    await abrir("/tarefa/t1");
+    expect(await screen.findByText("ACT-1")).toBeTruthy();
+    expect(await screen.findByText("Activit › ACT-0 Pai")).toBeTruthy();
+    expect(screen.getByText("Período efetivo: 01/12 – 31/12")).toBeTruthy();
+    expect(screen.getByText("Metas 1/2")).toBeTruthy();
+    expect(screen.getByDisplayValue("Porque sim")).toBeTruthy();
+    expect(await screen.findByText("Categorias: Estudo")).toBeTruthy();
+    expect(await screen.findByText("Origem: Reunião")).toBeTruthy();
+  });
+
+  it("PatchSoAlterados: envia só nome e descrição vazia", async () => {
+    const chamadas = servidor({ "PATCH /tarefas/t1": () => json(200, tarefa({ nome: "Novo", descricao: "" })) });
+    await abrir("/tarefa/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Nome"), "Novo");
+    await fireEvent.changeText(screen.getByLabelText("Descrição"), "");
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ nome: "Novo", descricao: "" });
+  });
+
+  it("LembreteLimpo: apagar o lembrete usa limpar", async () => {
+    const chamadas = servidor({
+      "GET /tarefas/t1": () => json(200, tarefa({ lembrete_minutos_antes: 30 })),
+      "PATCH /tarefas/t1": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Lembrete (minutos antes)"), "");
+    await fireEvent.press(await screen.findByRole("radio", { name: "Alta" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ prioridade: "alta", limpar: ["lembrete_minutos_antes"] });
+  });
+
+  it("EncolherPaiConfirma: conflito_periodo lista as afetadas e confirmar repete com confirmar=true", async () => {
+    const chamadas = servidor({
+      "GET /tarefas/t1": () => json(200, tarefa({ tem_filhos: true, datas_fixas: true, inicio_dia: "2026-12-01", fim_dia: "2026-12-31" })),
+      "PATCH /tarefas/t1": (c) =>
+        c.url.includes("confirmar=true")
+          ? json(200, tarefa({ fim_dia: "2026-12-15" }))
+          : json(409, {
+              codigo: "conflito_periodo", mensagem: "x",
+              detalhes: { afetadas: [{ tarefa_id: "t2", codigo: "ACT-2", nome: "Filho", atual: { inicio: "2026-12-20T03:00:00Z", fim: "2026-12-25T03:00:00Z" }, ajustado: { inicio: "2026-12-15T03:00:00Z", fim: "2026-12-15T03:00:00Z" } }] },
+            }),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Data de fim"), "2026-12-15");
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText("Ajustar o período das subtarefas?")).toBeTruthy();
+    expect(screen.getByText("ACT-2 · Filho: 20/12–25/12 → 15/12–15/12")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(2));
+    const [p1, p2] = patches(chamadas);
+    expect(p1!.url).not.toContain("confirmar");
+    expect(p2!.url).toContain("confirmar=true");
+    expect(JSON.parse(p2!.corpo)).toEqual({ fim_dia: "2026-12-15" });
+  });
+
+  it("RecorrenciaSomenteLeitura: recorrência, janelas e datas fixas só em texto com Edite no computador", async () => {
+    const chamadas = servidor({
+      "GET /tarefas/t1": () =>
+        json(200, tarefa({
+          recorrencia: { frequencia: "semanal", intervalo: 1, dias_semana: [1, 3], inicio: "2026-12-01", hora: "07:00" },
+          janelas: [{ dias_semana: [1], inicio: "08:00", fim: "10:00" }],
+          tem_filhos: true, datas_fixas: true, inicio_dia: "2026-12-01", fim_dia: "2026-12-31",
+        })),
+      "PATCH /tarefas/t1": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    expect(await screen.findByText("A cada semana · Segunda, Quarta · às 07:00 · desde 01/12/2026")).toBeTruthy();
+    expect(screen.getByText("Segunda · 08:00–10:00")).toBeTruthy();
+    expect(screen.getByText("Datas fixas: período definido por você")).toBeTruthy();
+    expect(screen.getAllByText("Edite no computador").length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByRole("button", { name: "Mover" })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Nome"), "Outra");
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ nome: "Outra" });
+  });
+
+  it("HoraNoFuso: 19:00 em São Paulo vira 22:00Z", async () => {
+    const chamadas = servidor({
+      "GET /tarefas/t1": () => json(200, tarefa({ dia_inteiro: false, inicio: "2026-12-30T12:00:00Z", fim: "2026-12-30T23:00:00Z" })),
+      "PATCH /tarefas/t1": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    expect(await screen.findByDisplayValue("09:00")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Hora de início"), "19:00");
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ inicio: "2026-12-30T22:00:00.000Z" });
+  });
+
+  it("HoraInvalida: hora fora de HH:MM mostra erro e não envia", async () => {
+    const chamadas = servidor({ "GET /tarefas/t1": () => json(200, tarefa({ dia_inteiro: false, inicio: "2026-12-30T12:00:00Z" })) });
+    await abrir("/tarefa/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Hora de início"), "25:00");
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText("Hora inválida. Use HH:MM.")).toBeTruthy();
+    expect(patches(chamadas)).toHaveLength(0);
+  });
+
+  it("ConcluirFilhosAbertos: pede confirmação e repete com confirmar=true", async () => {
+    const chamadas = servidor({
+      "POST /tarefas/t1/concluir": (c) =>
+        c.url.includes("confirmar=true") ? json(200, tarefa({ estado: "concluida" })) : json(409, { codigo: "filhos_abertos", mensagem: "x", detalhes: { quantidade: 2 } }),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Concluir" }));
+    expect(await screen.findByText("Concluir ACT-1 mesmo assim?")).toBeTruthy();
+    expect(screen.getByText("2 subtarefas abertas")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(chamadas.some((c) => c.url.includes("/concluir?confirmar=true"))).toBe(true));
+  });
+
+  it("CancelarEReabrir: cancelar e reabrir chamam os endpoints", async () => {
+    const chamadas = servidor({
+      "POST /tarefas/t1/cancelar": () => json(200, tarefa({ estado: "cancelada" })),
+      "GET /tarefas/t1": () => json(200, tarefa({ estado: chamadas.some((c) => c.url.endsWith("/cancelar")) ? "cancelada" : "aberta" })),
+      "POST /tarefas/t1/reabrir": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Cancelar tarefa" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Reabrir" }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "POST" && c.url.endsWith("/reabrir"))).toBe(true));
+  });
+
+  it("MarcarMeta: tocar a meta envia as metas com ela feita", async () => {
+    const chamadas = servidor({
+      "GET /tarefas/t1": () => json(200, tarefa({ metas: [{ id: "m1", texto: "Ler", feita: false, ordem: 0 }] })),
+      "PATCH /tarefas/t1": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Ler" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ metas: [{ id: "m1", texto: "Ler", feita: true }] });
+  });
+
+  it("OfflineSomenteLeitura: sem conexão mostra o aviso e desativa edição e ações", async () => {
+    servidor();
+    await abrir("/tarefa/t1");
+    await screen.findByLabelText("Nome");
+    await cacheGravado("tarefa:t1");
+    await cleanup();
+    semRede();
+    await abrir("/tarefa/t1");
+    expect(await screen.findByText(/Sem conexão/)).toBeTruthy();
+    expect(screen.getByLabelText("Nome").props.editable).toBe(false);
+    for (const nome of ["Salvar", "Concluir", "Cancelar tarefa"]) {
+      expect(screen.getByRole("button", { name: nome }).props.accessibilityState).toMatchObject({ disabled: true });
+    }
+    expect(within(screen.getByTestId("tarefa")).getByText("Indisponível offline. Edite quando a conexão voltar.")).toBeTruthy();
+  });
+});

@@ -149,7 +149,7 @@ export default function Setores() {
     return (
       <View key={s.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divisoria }}>
         <Text style={{ color: "#FFFFFF", backgroundColor: corDoSetor(s.id, s.cor), borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, fontFamily: "monospace", fontSize: 11, overflow: "hidden" }}>{s.prefixo}</Text>
-        <Pressable accessibilityRole="link" onPress={() => router.push(`/setor/${s.id}` as never)} style={{ flex: 1 }}>
+        <Pressable accessibilityRole="link" onPress={() => router.push(`/setor/${s.id}`)} style={{ flex: 1 }}>
           <Text style={{ color: t.texto, fontSize: 15, fontWeight: "600" }}>{s.nome}</Text>
           {c !== "" && <Text style={{ color: t.texto2, fontSize: 11, marginTop: 2 }}>{c}</Text>}
         </Pressable>
