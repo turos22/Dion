@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	nethttp "net/http"
 	"os"
 	"os/signal"
@@ -29,6 +31,7 @@ import (
 const uso = `uso:
   dion servir
   dion migrar
+  dion saude
   dion conta criar --nome "<nome>" --email <email>
 `
 
@@ -46,11 +49,42 @@ func executar(args []string, getenv func(string) string, saida io.Writer) int {
 		return comando(saida, getenv, servir)
 	case args[0] == "migrar" && len(args) == 1:
 		return comando(saida, getenv, migrar)
+	case args[0] == "saude" && len(args) == 1:
+		return saude(getenv, saida)
 	case args[0] == "conta" && len(args) >= 2 && args[1] == "criar":
 		return contaCriar(args[2:], getenv, saida)
 	}
 	fmt.Fprint(saida, uso)
 	return 2
+}
+
+// saude consulta o próprio servidor; serve de healthcheck do contêiner.
+func saude(getenv func(string) string, saida io.Writer) int {
+	endereco := getenv("DION_ENDERECO")
+	if endereco == "" {
+		endereco = ":8080"
+	}
+	_, porta, err := net.SplitHostPort(endereco)
+	if err != nil || porta == "" {
+		fmt.Fprintln(saida, "erro: DION_ENDERECO inválido")
+		return 1
+	}
+	cli := nethttp.Client{Timeout: 3 * time.Second}
+	resp, err := cli.Get("http://" + net.JoinHostPort("127.0.0.1", porta) + "/api/v1/saude")
+	if err != nil {
+		fmt.Fprintln(saida, "erro: servidor inacessível")
+		return 1
+	}
+	defer resp.Body.Close()
+	var corpo struct {
+		Status string `json:"status"`
+	}
+	if resp.StatusCode != nethttp.StatusOK ||
+		json.NewDecoder(io.LimitReader(resp.Body, 1<<10)).Decode(&corpo) != nil || corpo.Status != "ok" {
+		fmt.Fprintln(saida, "erro: servidor não saudável")
+		return 1
+	}
+	return 0
 }
 
 func comando(saida io.Writer, getenv func(string) string, f func(context.Context, config.Config, io.Writer) error) int {
