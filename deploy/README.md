@@ -26,7 +26,7 @@ Preencha o `.env`:
 - `DION_URL_PUBLICA=https://<subdominio>`, `DION_ATRAS_DE_PROXY=1`, `DION_ORIGENS_PERMITIDAS` (mantém as do desktop).
 - SMTP (`DION_SMTP_*`): a senha o Arthur digita direto na VM. O SMTP é necessário para criar a conta.
 - `DION_VERSAO`: a versão enviada por `enviar.sh`.
-- Proxy: com proxy já existente na VM, aponte-o para `127.0.0.1:${DION_PORTA_LOCAL}`. Com o Caddy do compose, preencha `DION_DOMINIO` (obrigatório; vazio, o Caddy não sobe), copie o `Caddyfile` e suba com `--profile proxy`.
+- Proxy: com proxy já existente na VM, aponte-o para `127.0.0.1:${DION_PORTA_LOCAL}` (porta publicada só em 127.0.0.1). Se esse proxy roda em contêiner, `127.0.0.1` dentro dele não é o host: use o IP/gateway do host ou ligue-o à rede adequada. Com o Caddy do compose, preencha `DION_DOMINIO` (obrigatório; vazio, o Caddy não sobe), copie o `Caddyfile` e suba com `--profile proxy`.
 
 ```sh
 docker compose -p dion up -d postgres
