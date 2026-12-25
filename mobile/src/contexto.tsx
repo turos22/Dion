@@ -7,6 +7,7 @@ import { armazenamentoSecureStore } from "./adaptadores/sessao";
 import { gerarId } from "./adaptadores/id";
 import { RedeNativa } from "./adaptadores/rede";
 import { CHAVES_TAREFAS } from "./dados/chaves";
+import { criarQueryClient } from "./queryClient";
 
 export type Cliente = ReturnType<typeof criarCliente>;
 
@@ -135,7 +136,7 @@ export function useDion(): ValorDion {
   return v;
 }
 
-export function criarDependencias(url: string, armazem: Armazem): Dependencias {
+export function criarDependencias(url: string, armazem: Armazem, opcoes: { retry?: boolean | number } = {}): Dependencias {
   const baseUrl = `${url}/api/v1`;
   const sessao = new Sessao(armazenamentoSecureStore, baseUrl);
   const cliente = criarCliente(sessao, baseUrl);
@@ -145,6 +146,6 @@ export function criarDependencias(url: string, armazem: Armazem): Dependencias {
     cache: new Cache(armazem),
     fila: new Fila(armazem, criarEnviar(cliente), gerarId),
     rede: new RedeNativa(),
-    queryClient: new QueryClient({ defaultOptions: { queries: { networkMode: "always", retry: false } } }),
+    queryClient: criarQueryClient(opcoes.retry === undefined ? undefined : opcoes),
   };
 }

@@ -5,3 +5,5 @@ beforeEach(() => {
   require("expo-secure-store").__limpar();
   require("./src/config").__esquecerArmazem?.();
 });
+
+require("./src/queryClient").definirOpcoesQueryClient({ retry: false });
