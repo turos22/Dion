@@ -38,8 +38,11 @@ type Dependencias = {
 export type Sincronizacao = { parar: () => void; agora: () => Promise<void>; emCurso: () => Promise<unknown> };
 
 export async function garantirDono(cliente: Cliente, cache: Cache, fila: Pick<Fila, "limparTudo">): Promise<void> {
+  const epoca = cache.epoca();
   const eu = exigir(await cliente.GET("/eu"));
   if (!eu.id) throw new Error("usuário sem id");
+  // Cache limpo no meio (logout): não regravar o dono.
+  if (cache.epoca() !== epoca) return;
   const atual = (await cache.ler<string>("dono"))?.valor;
   if (atual && atual !== eu.id) await Promise.all([fila.limparTudo(), cache.limparTudo()]);
   await cache.gravar("dono", eu.id);

@@ -115,4 +115,23 @@ describe("sincronização", () => {
     await esperar(() => enviar.mock.calls.length === 1);
     sinc.parar();
   });
+
+  it("logout durante garantirDono: não regrava o dono depois de limpar o cache", async () => {
+    let soltar: () => void = () => undefined;
+    globalThis.fetch = jest.fn(
+      () => new Promise<Response>((r) => (soltar = () => r(new Response(JSON.stringify({ id: "B", email: "b@c.com" }), { status: 200, headers: { "content-type": "application/json" } })))),
+    ) as unknown as typeof fetch;
+    const armazem = await abrirArmazemSqlite(`t-${Math.random()}`);
+    const cache = new Cache(armazem);
+    const enviar = jest.fn(async (): Promise<ResultadoEnvio> => "ok");
+    const fila = new Fila(armazem, enviar, () => "k");
+    const sessao = new Sessao({ lerRenovacao: async () => null, gravarRenovacao: async () => undefined, limpar: async () => undefined }, "https://d/api/v1");
+    const sinc = iniciarSincronizacaoDion({ cliente: criarCliente(sessao, "https://d/api/v1"), cache, fila, rede: new RedeFalsa(true), queryClient: new QueryClient(), aoAtivar: () => () => undefined });
+    await esperar(() => (globalThis.fetch as jest.Mock).mock.calls.length === 1);
+    sinc.parar();
+    await cache.limparTudo();
+    soltar();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(await cache.ler("dono")).toBeFalsy();
+  });
 });

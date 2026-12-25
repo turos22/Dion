@@ -23,6 +23,7 @@ export function PainelFila() {
   const t = useTema();
   const [itens, setItens] = useState<ItemFila[]>([]);
   const [aberto, setAberto] = useState(false);
+  const [falha, setFalha] = useState<string | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -49,6 +50,11 @@ export function PainelFila() {
       >
         <Text style={{ color: comErro > 0 ? t.atrasada : t.texto2, fontWeight: "600", fontSize: 12 }}>{rotulo}</Text>
       </Pressable>
+      {falha && (
+        <Text accessibilityRole="alert" style={{ color: t.atrasada, fontSize: 12 }}>
+          {falha}
+        </Text>
+      )}
       {aberto &&
         itens.map((i) => (
           <View key={i.id} style={{ borderRadius: RAIO, borderWidth: 1, borderColor: t.divisoria, padding: 10, gap: 4 }}>
@@ -56,7 +62,13 @@ export function PainelFila() {
             {i.erro && <Text style={{ color: t.atrasada, fontSize: 12 }}>{textoDoErro(i)}</Text>}
             <View style={{ flexDirection: "row", gap: 16 }}>
               {i.erro && (
-                <Pressable accessibilityRole="button" onPress={() => void fila.reenviar(i.id).then(sincronizarAgora)}>
+                <Pressable accessibilityRole="button" onPress={() => {
+                    setFalha(null);
+                    fila
+                      .reenviar(i.id)
+                      .then(sincronizarAgora)
+                      .catch(() => setFalha("Não foi possível reenviar. Tente de novo."));
+                  }}>
                   <Text style={{ color: t.primaria, fontWeight: "600" }}>Tentar de novo</Text>
                 </Pressable>
               )}

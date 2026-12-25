@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ErroApi } from "@dion/api";
 import { useDion } from "../../src/contexto";
@@ -62,10 +62,13 @@ function useSair() {
     const limpezas = await Promise.allSettled([cache.limparTudo(), fila.limparTudo(), cancelarNotificacoesDoDion()]);
     if (limpezas.some((l) => l.status === "rejected")) console.error("falha ao apagar os dados locais no logout");
     aplicarTema("sistema");
-    await depois?.();
-    marcarAnonimo();
-    router.replace("/entrar");
-    queryClient.clear();
+    try {
+      await depois?.();
+    } finally {
+      marcarAnonimo();
+      router.replace("/entrar");
+      queryClient.clear();
+    }
   };
 }
 
@@ -208,10 +211,16 @@ function Servidor() {
     }
     if (valida === url) return;
     setTrocando(true);
-    await sair(async () => {
-      await gravarUrlServidor(valida);
-      definir(valida);
-    });
+    try {
+      await sair(async () => {
+        await gravarUrlServidor(valida);
+        definir(valida);
+      });
+    } catch (e) {
+      Alert.alert("Não foi possível trocar o servidor.", e instanceof Error ? e.message : String(e));
+    } finally {
+      setTrocando(false);
+    }
   };
 
   return (

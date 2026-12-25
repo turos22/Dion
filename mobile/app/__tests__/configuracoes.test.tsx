@@ -1,6 +1,8 @@
-import { cleanup, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import * as SecureStore from "expo-secure-store";
 import { Cache, Fila } from "@dion/offline";
+import { Alert } from "react-native";
+import * as config from "../../src/config";
 import { armazemPadrao, gravarUrlServidor, lerUrlServidor } from "../../src/config";
 import { ESCURO, CLARO, aplicarTema } from "../../src/tema";
 import { cancelarNotificacoesDoDion } from "../../src/notificacoes/agendar";
@@ -96,23 +98,44 @@ describe("Configuracoes", () => {
     expect(chamadas.find((c) => c.metodo === "PUT")?.corpo).toMatchObject({ fuso: "Europe/Lisbon" });
   });
 
-  it("SairComPendentes: avisa, limpa cache e fila, chama /auth/sair e cancela notificações", async () => {
+  it("SairComPendentes: espera o envio em curso até 5 s, limpa cache e fila, chama /auth/sair e cancela notificações", async () => {
     const chamadas = servidor({ "POST /tarefas": () => new Promise(() => undefined) });
     const armazem = await armazemPadrao();
     const cache = new Cache(armazem);
     await cache.gravar("hoje", { x: 1 });
     await new Fila(armazem, async () => "repetir", () => "k1").adicionar("criar_tarefa", { nome: "pendente" });
     await montar();
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "POST" && c.caminho === "/tarefas")).toBe(true));
     await fireEvent.press(await screen.findByRole("button", { name: "Sair" }));
     expect(await screen.findByText("1 item ainda não enviado será perdido. Sair mesmo assim?")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
-    await waitFor(() => expect(screen).toHavePathname("/entrar"), { timeout: 7000 });
+    // renderRouter liga timers falsos: o limite de 5 s corre só quando avançamos.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(4000);
+    });
+    expect(screen).toHavePathname("/configuracoes");
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1500);
+    });
+    await waitFor(() => expect(screen).toHavePathname("/entrar"));
     expect(await SecureStore.getItemAsync("dion.renovacao")).toBeNull();
     await waitFor(async () => expect(await new Fila(armazem, async () => "ok", () => "k").listar()).toEqual([]));
     expect(await cache.ler("hoje")).toBeFalsy();
     expect(cancelarNotificacoesDoDion).toHaveBeenCalled();
     await waitFor(() => expect(chamadas.some((c) => c.metodo === "POST" && c.caminho === "/auth/sair")).toBe(true));
-  }, 10000);
+  });
+
+  it("falha ao gravar a nova URL: avisa, desloga e libera o botão", async () => {
+    servidor();
+    const alerta = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    await montar();
+    jest.spyOn(config, "gravarUrlServidor").mockRejectedValue(new Error("disco cheio"));
+    await fireEvent.changeText(screen.getByDisplayValue("https://dion.exemplo.com"), "https://outro.exemplo.com");
+    await fireEvent.press(screen.getByRole("button", { name: "Trocar servidor" }));
+    await waitFor(() => expect(screen).toHavePathname("/entrar"));
+    expect(alerta).toHaveBeenCalledWith("Não foi possível trocar o servidor.", "disco cheio");
+    expect(await lerUrlServidor()).toBe("https://dion.exemplo.com");
+  });
 
   it("trocar a URL do servidor desloga e grava a nova URL", async () => {
     const chamadas = servidor();
