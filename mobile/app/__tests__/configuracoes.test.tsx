@@ -1,0 +1,128 @@
+import { cleanup, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import * as SecureStore from "expo-secure-store";
+import { Cache, Fila } from "@dion/offline";
+import { armazemPadrao, gravarUrlServidor, lerUrlServidor } from "../../src/config";
+import { ESCURO, CLARO, aplicarTema } from "../../src/tema";
+import { cancelarNotificacoesDoDion } from "../../src/notificacoes/agendar";
+import { rotas } from "../../testes/rotas";
+
+jest.mock("../../src/notificacoes/agendar", () => ({ cancelarNotificacoesDoDion: jest.fn(async () => undefined) }));
+
+const json = (status: number, corpo: unknown) =>
+  Promise.resolve(new Response(status === 204 ? null : JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } }));
+
+let prefs = { fuso: "America/Sao_Paulo", resumo_ativo: false, resumo_horario: "07:00", tema: "sistema" };
+
+function servidor(extra: Record<string, (corpo: unknown) => Promise<Response>> = {}) {
+  const chamadas: { metodo: string; caminho: string; corpo: unknown }[] = [];
+  globalThis.fetch = jest.fn(async (entrada: Request | string, init?: RequestInit) => {
+    const req = typeof entrada === "string" ? null : entrada;
+    const url = req ? req.url : (entrada as string);
+    const metodo = (req ? req.method : init?.method ?? "GET").toUpperCase();
+    const caminho = url.replace(/^https?:\/\/[^/]+\/api\/v1/, "").split("?")[0]!;
+    const texto = req ? await req.clone().text() : (init?.body as string | undefined);
+    const corpo = texto ? JSON.parse(texto) : null;
+    chamadas.push({ metodo, caminho, corpo });
+    const e = extra[`${metodo} ${caminho}`];
+    if (e) return e(corpo);
+    if (caminho === "/auth/renovar") return json(200, { acesso: "a", renovacao: "r1" });
+    if (caminho === "/eu") return json(200, { id: "u1", nome: "Arthur", email: "a@b.com", tem_senha: true, google_vinculado: false });
+    if (metodo === "GET" && caminho === "/preferencias") return json(200, prefs);
+    if (metodo === "PUT" && caminho === "/preferencias") return json(200, (prefs = corpo as typeof prefs));
+    if (caminho === "/auth/sair") return json(204, null);
+    return json(404, { codigo: "nao_encontrado", mensagem: "x" });
+  }) as unknown as typeof fetch;
+  return chamadas;
+}
+
+async function montar() {
+  await gravarUrlServidor("https://dion.exemplo.com");
+  await SecureStore.setItemAsync("dion.renovacao", "r0");
+  const todas = { ...rotas(), "(abas)/configuracoes": require("../(abas)/configuracoes") };
+  const r = await renderRouter(todas, { initialUrl: "/configuracoes" });
+  await screen.findByText("Arthur");
+  await screen.findByDisplayValue("America/Sao_Paulo");
+  return r;
+}
+
+beforeEach(() => {
+  prefs = { fuso: "America/Sao_Paulo", resumo_ativo: false, resumo_horario: "07:00", tema: "sistema" };
+  aplicarTema("sistema");
+});
+afterEach(async () => {
+  await cleanup();
+  jest.restoreAllMocks();
+});
+
+describe("Configuracoes", () => {
+  it("mostra perfil e preferências", async () => {
+    servidor();
+    await montar();
+    expect(await screen.findByText("Arthur")).toBeTruthy();
+    expect(screen.getByText("a@b.com")).toBeTruthy();
+    expect(await screen.findByDisplayValue("America/Sao_Paulo")).toBeTruthy();
+    expect(screen.getByDisplayValue("https://dion.exemplo.com")).toBeTruthy();
+  });
+
+  it("TemaAplicado: escolher Escuro aplica os tokens escuros e salva", async () => {
+    const chamadas = servidor();
+    await montar();
+    const tela = await screen.findByTestId("tela-configuracoes");
+    expect(tela).toHaveStyle({ backgroundColor: CLARO.fundo2 });
+    await fireEvent.press(await screen.findByRole("radio", { name: "Escuro" }));
+    await waitFor(() => expect(screen.getByTestId("tela-configuracoes")).toHaveStyle({ backgroundColor: ESCURO.fundo2 }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "PUT" && (c.corpo as { tema: string }).tema === "escuro")).toBe(true));
+  });
+
+  it("trocar senha exige ao menos 10 caracteres", async () => {
+    const chamadas = servidor({ "POST /auth/senha/trocar": () => json(204, null) });
+    await montar();
+    await fireEvent.changeText(await screen.findByLabelText("Senha atual"), "antiga123456");
+    await fireEvent.changeText(screen.getByLabelText("Nova senha"), "curta");
+    await fireEvent.press(screen.getByRole("button", { name: "Trocar senha" }));
+    expect(await screen.findByText("A nova senha deve ter ao menos 10 caracteres.")).toBeTruthy();
+    expect(chamadas.some((c) => c.caminho === "/auth/senha/trocar")).toBe(false);
+    await fireEvent.changeText(screen.getByLabelText("Nova senha"), "nova-senha-longa");
+    await fireEvent.press(screen.getByRole("button", { name: "Trocar senha" }));
+    expect(await screen.findByText("Senha trocada. As outras sessões foram encerradas.")).toBeTruthy();
+  });
+
+  it("salvar o fuso grava as preferências", async () => {
+    const chamadas = servidor();
+    await montar();
+    await fireEvent.changeText(await screen.findByDisplayValue("America/Sao_Paulo"), "Europe/Lisbon");
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar preferências" }));
+    expect(await screen.findByText("Preferências salvas.")).toBeTruthy();
+    expect(chamadas.find((c) => c.metodo === "PUT")?.corpo).toMatchObject({ fuso: "Europe/Lisbon" });
+  });
+
+  it("SairComPendentes: avisa, limpa cache e fila, chama /auth/sair e cancela notificações", async () => {
+    const chamadas = servidor({ "POST /tarefas": () => new Promise(() => undefined) });
+    const armazem = await armazemPadrao();
+    const cache = new Cache(armazem);
+    await cache.gravar("hoje", { x: 1 });
+    await new Fila(armazem, async () => "repetir", () => "k1").adicionar("criar_tarefa", { nome: "pendente" });
+    await montar();
+    await fireEvent.press(await screen.findByRole("button", { name: "Sair" }));
+    expect(await screen.findByText("1 item ainda não enviado será perdido. Sair mesmo assim?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(screen).toHavePathname("/entrar"), { timeout: 7000 });
+    expect(await SecureStore.getItemAsync("dion.renovacao")).toBeNull();
+    await waitFor(async () => expect(await new Fila(armazem, async () => "ok", () => "k").listar()).toEqual([]));
+    expect(await cache.ler("hoje")).toBeFalsy();
+    expect(cancelarNotificacoesDoDion).toHaveBeenCalled();
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "POST" && c.caminho === "/auth/sair")).toBe(true));
+  }, 10000);
+
+  it("trocar a URL do servidor desloga e grava a nova URL", async () => {
+    const chamadas = servidor();
+    await montar();
+    await fireEvent.changeText(await screen.findByDisplayValue("https://dion.exemplo.com"), "https://outro.exemplo.com");
+    await fireEvent.press(screen.getByRole("button", { name: "Trocar servidor" }));
+    await waitFor(() => expect(screen).toHavePathname("/entrar"));
+    expect(await lerUrlServidor()).toBe("https://outro.exemplo.com");
+    expect(await SecureStore.getItemAsync("dion.renovacao")).toBeNull();
+    expect(cancelarNotificacoesDoDion).toHaveBeenCalled();
+    await waitFor(() => expect(chamadas.some((c) => c.caminho === "/auth/sair")).toBe(true));
+  });
+});

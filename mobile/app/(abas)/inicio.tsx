@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { dataLonga, diasEntre, textoVenceu } from "@dion/nucleo";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
+import { PainelFila } from "../../src/comum/PainelFila";
 import { Confirmacao } from "../../src/comum/Confirmacao";
 import { LinhaItem } from "../../src/comum/LinhaItem";
 import { Secao } from "../../src/comum/Secao";
@@ -106,6 +107,7 @@ export default function Inicio() {
         </View>
         <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
           <AvisoOffline />
+          <PainelFila />
           {falha && (
             <Text accessibilityRole="alert" style={{ color: t.atrasada, marginBottom: 6 }}>
               {falha}

@@ -2,11 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Sessao, criarCliente } from "@dion/api";
 import { Cache, Fila, type Armazem, type FonteRede } from "@dion/offline";
-import { criarEnviar, garantirDono, iniciarSincronizacao, type Sincronizacao } from "@dion/nucleo";
+import { criarEnviar, type Sincronizacao } from "@dion/nucleo";
+import { iniciarSincronizacaoDion } from "./sincronizacao";
 import { armazenamentoSecureStore } from "./adaptadores/sessao";
 import { gerarId } from "./adaptadores/id";
 import { RedeNativa } from "./adaptadores/rede";
-import { CHAVES_TAREFAS } from "./dados/chaves";
 import { criarQueryClient } from "./queryClient";
 
 export type Cliente = ReturnType<typeof criarCliente>;
@@ -74,36 +74,13 @@ export function DionProvider({ deps, children }: { deps: Dependencias; children:
 
   useEffect(() => {
     if (estado !== "autenticado") return;
-    let ativo = true;
-    let cancelarRede: (() => void) | null = null;
-    const verificar = async () => {
-      try {
-        await garantirDono(deps.cliente, deps.cache, deps.fila);
-      } catch {
-        if (!ativo) return;
-        cancelarRede = deps.rede.aoMudar((online) => {
-          if (!online) return;
-          cancelarRede?.();
-          void verificar();
-        });
-        return;
-      }
-      if (!ativo) return;
-      sincronizacao.current = iniciarSincronizacao({
-        fila: deps.fila,
-        rede: deps.rede,
-        aoEnviar: ({ aposReconexao }) =>
-          Promise.all([...CHAVES_TAREFAS, ...(aposReconexao ? ["preferencias"] : [])].map((k) => deps.queryClient.invalidateQueries({ queryKey: [k] }))),
-      });
-    };
-    void verificar();
+    const atual = iniciarSincronizacaoDion(deps);
+    sincronizacao.current = atual;
     return () => {
-      ativo = false;
-      cancelarRede?.();
-      sincronizacao.current?.parar();
-      sincronizacao.current = null;
+      atual.parar();
+      if (sincronizacao.current === atual) sincronizacao.current = null;
     };
-  }, [estado, deps.cliente, deps.cache, deps.fila, deps.rede, deps.queryClient]);
+  }, [estado, deps]);
 
   const sincronizarAgora = useCallback(async () => {
     await sincronizacao.current?.agora();

@@ -1,4 +1,5 @@
-import { useColorScheme } from "react-native";
+import { useSyncExternalStore } from "react";
+import { Appearance, useColorScheme } from "react-native";
 import { PALETA } from "@dion/nucleo";
 
 // Mesmos tokens Bússola de web/src/tema/tokens.css; único lugar no mobile.
@@ -39,6 +40,34 @@ export const ESCURO: Tokens = {
 export const RAIO = 10;
 export { PALETA };
 
+export type Tema = "sistema" | "claro" | "escuro";
+
+let temaAtual: Tema = "sistema";
+const ouvintes = new Set<() => void>();
+const NATIVO = { sistema: "unspecified", claro: "light", escuro: "dark" } as const;
+
+export function aplicarTema(tema: Tema) {
+  if (tema === temaAtual) return;
+  temaAtual = tema;
+  try {
+    Appearance.setColorScheme(NATIVO[tema]);
+  } catch {
+    // Sem módulo nativo (testes): o override abaixo já basta.
+  }
+  ouvintes.forEach((f) => f());
+}
+
+export function useTemaEscolhido(): Tema {
+  return useSyncExternalStore(
+    (f) => (ouvintes.add(f), () => void ouvintes.delete(f)),
+    () => temaAtual,
+  );
+}
+
 export function useTema(): Tokens {
-  return useColorScheme() === "dark" ? ESCURO : CLARO;
+  const escolhido = useTemaEscolhido();
+  const sistema = useColorScheme();
+  if (escolhido === "claro") return CLARO;
+  if (escolhido === "escuro") return ESCURO;
+  return sistema === "dark" ? ESCURO : CLARO;
 }
