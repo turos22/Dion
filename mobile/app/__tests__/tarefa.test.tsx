@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
+import { router } from "expo-router";
 import { abrir, cacheGravado, json, semRede, servidor, tarefa, type Chamada } from "../../testes/tarefas";
 
 afterEach(async () => {
@@ -229,6 +230,28 @@ describe("Tarefa", () => {
     await fireEvent.press(screen.getByRole("link"));
     await fireEvent.press(await screen.findByRole("button", { name: "Descartar" }));
     await waitFor(() => expect(screen).toHavePathname("/setor/s1"));
+  });
+
+  it("VoltarAndroidComAlteracoes: voltar do aparelho pergunta uma vez e Descartar sai de primeira", async () => {
+    const { BackHandler } = require("react-native");
+    const ouvintes: (() => boolean)[] = [];
+    const original = BackHandler.addEventListener;
+    jest.spyOn(BackHandler, "addEventListener").mockImplementation((...args: unknown[]) => {
+      const f = args[1] as () => boolean;
+      ouvintes.push(f);
+      const sub = original.apply(BackHandler, args);
+      return { remove: () => { ouvintes.splice(ouvintes.indexOf(f), 1); sub.remove(); } };
+    });
+    const voltarDoAparelho = () => act(() => { for (const f of [...ouvintes].reverse()) if (f()) return; });
+    servidor();
+    await abrir("/setor/s1");
+    await act(() => router.push("/tarefa/t1"));
+    await fireEvent.changeText(await screen.findByLabelText("Nome"), "Mudou");
+    await voltarDoAparelho();
+    expect(await screen.findAllByText("Descartar alterações?")).toHaveLength(1);
+    await fireEvent.press(await screen.findByRole("button", { name: "Descartar" }));
+    await waitFor(() => expect(screen).toHavePathname("/setor/s1"));
+    expect(screen.queryByText("Descartar alterações?")).toBeNull();
   });
 
   it("SairSemAlteracoes: sem edição sai direto", async () => {

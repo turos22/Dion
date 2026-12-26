@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, BackHandler, Pressable, Text, View } from "react-native";
+import { useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Button } from "react-native-paper";
 import { Tela } from "../../src/comum/Tela";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -67,19 +67,21 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
   const [atual, setAtual] = useState<Formulario | null>(original);
   const [saindo, setSaindo] = useState<{ continuar: () => void } | null>(null);
   const [descartado, setDescartado] = useState(false);
+  // Ref: a ação que continua logo após "Descartar" roda antes do re-render e não pode ser barrada de novo.
+  const descartadoRef = useRef(false);
+  const descartar = () => {
+    descartadoRef.current = true;
+    setDescartado(true);
+  };
   const sujo = !descartado && (atual === null || Object.keys(diferenca(original, atual, fuso)).length > 0);
   const navigation = useNavigation();
-  usePreventRemove(sujo, ({ data }) => setSaindo({ continuar: () => navigation.dispatch(data.action) }));
-  // A raiz usa Slot (sem pilha), então o beforeRemove não dispara: protege também o link e o voltar do Android.
+  // Guarda única de saída: com a raiz em Stack, o beforeRemove cobre o voltar do Android e o router.back().
+  usePreventRemove(sujo, ({ data }) => {
+    if (descartadoRef.current) navigation.dispatch(data.action);
+    else setSaindo({ continuar: () => navigation.dispatch(data.action) });
+  });
+  // Navegar para outra tela (push) não remove esta, então o link passa pela mesma pergunta.
   const sair = (ir: () => void) => (sujo ? setSaindo({ continuar: ir }) : ir());
-  useEffect(() => {
-    if (!sujo) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      setSaindo({ continuar: () => (router.canGoBack() ? router.back() : router.replace("/inicio")) });
-      return true;
-    });
-    return () => sub.remove();
-  }, [sujo, router]);
   const guardar = (acao: () => void) => () => (sujo ? setPedido({ tipo: "pendente", acao }) : acao());
 
   const executar = async (acao: () => Promise<unknown>) => {
@@ -123,13 +125,13 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
     if (p?.tipo === "conflito") void salvar(p.corpo, true);
     if (p?.tipo === "concluir") void executar(() => concluir(tarefa.id, true));
     if (p?.tipo === "pendente") {
-      setDescartado(true);
+      descartar();
       p.acao();
     }
     if (p?.tipo === "excluir")
       void executar(async () => {
         await excluir(tarefa.id);
-        setDescartado(true);
+        descartar();
         if (router.canGoBack()) router.back();
         else router.replace("/inicio");
       });
@@ -259,7 +261,7 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
           onConfirmar={() => {
             const s = saindo;
             setSaindo(null);
-            setDescartado(true);
+            descartar();
             s.continuar();
           }}
           onCancelar={() => setSaindo(null)}

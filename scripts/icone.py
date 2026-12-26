@@ -71,9 +71,10 @@ def cor(px, py):
     """None = fundo; 1 = traço branco."""
     if math.hypot(px - CORPO[0], py - CORPO[1]) <= 16:  # pino central da bússola
         return None
-    if bussola(px, py) <= 0:
+    b = bussola(px, py)
+    if b <= 0:
         return 1
-    if bussola(px, py) <= 26:  # folga azul em volta da bússola, para ela "passar por cima"
+    if b <= 26:  # folga azul em volta da bússola, para ela "passar por cima"
         return None
     return 1 if caderno(px, py) <= 0 else None
 
