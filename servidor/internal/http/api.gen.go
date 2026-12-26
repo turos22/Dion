@@ -53,6 +53,27 @@ func (e CampoLimpavel) Valid() bool {
 	}
 }
 
+// Defines values for DestinoLembrete.
+const (
+	Ambos  DestinoLembrete = "ambos"
+	App    DestinoLembrete = "app"
+	Google DestinoLembrete = "google"
+)
+
+// Valid indicates whether the value is a known member of the DestinoLembrete enum.
+func (e DestinoLembrete) Valid() bool {
+	switch e {
+	case Ambos:
+		return true
+	case App:
+		return true
+	case Google:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EstadoOcorrencia.
 const (
 	Feita    EstadoOcorrencia = "feita"
@@ -183,6 +204,9 @@ type Categoria struct {
 // Data Example: 2026-12-24
 type Data = string
 
+// DestinoLembrete defines model for DestinoLembrete.
+type DestinoLembrete string
+
 // DiaDoMes defines model for DiaDoMes.
 type DiaDoMes struct {
 	// Data Example: 2026-12-24
@@ -228,6 +252,7 @@ type EdicaoTarefa struct {
 	// InicioDia Example: 2026-12-24
 	InicioDia            *Data               `json:"inicio_dia,omitempty"`
 	Janelas              *[]Janela           `json:"janelas,omitempty"`
+	LembreteDestino      *DestinoLembrete    `json:"lembrete_destino,omitempty"`
 	LembreteMinutosAntes *int                `json:"lembrete_minutos_antes,omitempty"`
 	Limpar               *[]CampoLimpavel    `json:"limpar,omitempty"`
 	Metas                *[]EntradaMeta      `json:"metas,omitempty"`
@@ -322,6 +347,7 @@ type EntradaTarefa struct {
 	// InicioDia Example: 2026-12-24
 	InicioDia            *Data               `json:"inicio_dia,omitempty"`
 	Janelas              *[]Janela           `json:"janelas,omitempty"`
+	LembreteDestino      *DestinoLembrete    `json:"lembrete_destino,omitempty"`
 	LembreteMinutosAntes *int                `json:"lembrete_minutos_antes,omitempty"`
 	Metas                *[]EntradaMeta      `json:"metas,omitempty"`
 	Motivo               *string             `json:"motivo,omitempty"`
@@ -390,6 +416,7 @@ type Item struct {
 
 	// Inicio Início com hora; na recorrência, o da ocorrência do dia (null se a regra não tem hora ou é dia inteiro).
 	Inicio               *time.Time         `json:"inicio"`
+	LembreteDestino      DestinoLembrete    `json:"lembrete_destino"`
 	LembreteMinutosAntes *int               `json:"lembrete_minutos_antes"`
 	Nome                 string             `json:"nome"`
 	Ocorrencia           *EstadoOcorrencia  `json:"ocorrencia"`
@@ -513,6 +540,7 @@ type Tarefa struct {
 	Inicio               *time.Time          `json:"inicio"`
 	InicioDia            *Data               `json:"inicio_dia"`
 	Janelas              []Janela            `json:"janelas"`
+	LembreteDestino      DestinoLembrete     `json:"lembrete_destino"`
 	LembreteMinutosAntes *int                `json:"lembrete_minutos_antes"`
 	Metas                []Meta              `json:"metas"`
 	Motivo               string              `json:"motivo"`

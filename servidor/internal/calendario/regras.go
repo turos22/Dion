@@ -20,22 +20,23 @@ type Candidata struct {
 }
 
 type Item struct {
-	TarefaID      uuid.UUID
-	Codigo, Nome  string
-	Caminho       []string
-	SetorID       uuid.UUID
-	SetorNome     string
-	SetorCor      *string
-	Prioridade    tarefas.Prioridade
-	DiaInteiro    bool
-	Hora, HoraFim *datas.HoraDoDia
-	DiaDoPrazo    bool
-	Atrasada      bool
-	Ocorrencia    *tarefas.EstadoOcorrencia
-	Progresso     int
-	Fim           *time.Time
-	Inicio        *time.Time
-	Lembrete      *int
+	TarefaID        uuid.UUID
+	Codigo, Nome    string
+	Caminho         []string
+	SetorID         uuid.UUID
+	SetorNome       string
+	SetorCor        *string
+	Prioridade      tarefas.Prioridade
+	DiaInteiro      bool
+	Hora, HoraFim   *datas.HoraDoDia
+	DiaDoPrazo      bool
+	Atrasada        bool
+	Ocorrencia      *tarefas.EstadoOcorrencia
+	Progresso       int
+	Fim             *time.Time
+	Inicio          *time.Time
+	Lembrete        *int
+	LembreteDestino tarefas.DestinoLembrete
 }
 
 func horaLocal(t time.Time, loc *time.Location) *datas.HoraDoDia {
@@ -52,6 +53,7 @@ func itemBase(c Candidata) Item {
 		SetorID: t.SetorID, SetorNome: c.Setor.Nome, SetorCor: c.Setor.Cor,
 		Prioridade: t.Prioridade, DiaInteiro: t.DiaInteiro, Progresso: t.Progresso,
 		Fim: t.PeriodoEfetivo.Fim, Lembrete: t.LembreteMinutosAntes,
+		LembreteDestino: t.LembreteDestino,
 	}
 }
 

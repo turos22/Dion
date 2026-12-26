@@ -274,3 +274,34 @@ func TestSetorDescricaoHTTP(t *testing.T) {
 		t.Fatalf("sem descrição: %d %v", st, m)
 	}
 }
+
+func TestLembreteDestinoHTTP(t *testing.T) {
+	c := novoCenario(t)
+	a := c.entrarComConta()
+	setor := c.criarSetor(a, "ACT")
+	padrao := c.criarTarefa(a, map[string]any{"setor_id": setor, "nome": "A"})
+	if padrao["lembrete_destino"] != "app" {
+		t.Fatalf("padrão: %v", padrao["lembrete_destino"])
+	}
+	tar := c.criarTarefa(a, map[string]any{"setor_id": setor, "nome": "B", "lembrete_destino": "google",
+		"dia_inteiro": true, "inicio_dia": "2026-12-10", "fim_dia": "2026-12-10"})
+	if tar["lembrete_destino"] != "google" {
+		t.Fatalf("criação: %v", tar["lembrete_destino"])
+	}
+	st, m := c.chamar("PATCH", "/tarefas/"+tar["id"].(string), a, map[string]any{"lembrete_destino": "ambos"})
+	if st != 200 || m["lembrete_destino"] != "ambos" {
+		t.Fatalf("edição: %d %v", st, m)
+	}
+	st, _ = c.chamar("POST", "/tarefas", a, map[string]any{"setor_id": setor, "nome": "C", "lembrete_destino": "sms"})
+	if st != 400 {
+		t.Fatalf("inválido: %d", st)
+	}
+	st, _ = c.chamar("PATCH", "/tarefas/"+tar["id"].(string), a, map[string]any{"lembrete_destino": "sms"})
+	if st != 400 {
+		t.Fatalf("edição inválida: %d", st)
+	}
+	dia := c.lista("GET", "/calendario/dia/2026-12-10", a)
+	if len(dia) != 1 || dia[0]["lembrete_destino"] != "ambos" {
+		t.Fatalf("calendário: %v", dia)
+	}
+}

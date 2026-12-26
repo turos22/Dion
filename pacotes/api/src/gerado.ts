@@ -623,6 +623,8 @@ export interface components {
         /** @enum {string} */
         Prioridade: "baixa" | "media" | "alta" | "urgente";
         /** @enum {string} */
+        DestinoLembrete: "app" | "google" | "ambos";
+        /** @enum {string} */
         EstadoTarefa: "aberta" | "concluida" | "cancelada";
         /** @enum {string} */
         EstadoOcorrencia: "feita" | "pulada" | "pendente";
@@ -705,6 +707,7 @@ export interface components {
             metas: components["schemas"]["Meta"][];
             progresso_manual?: number | null;
             lembrete_minutos_antes?: number | null;
+            lembrete_destino: components["schemas"]["DestinoLembrete"];
             estado: components["schemas"]["EstadoTarefa"];
             periodo_efetivo: components["schemas"]["Periodo"];
             progresso: number;
@@ -744,6 +747,7 @@ export interface components {
             metas?: components["schemas"]["EntradaMeta"][];
             progresso_manual?: number;
             lembrete_minutos_antes?: number;
+            lembrete_destino?: components["schemas"]["DestinoLembrete"];
         };
         /** @enum {string} */
         CampoLimpavel: "origem_id" | "inicio" | "fim" | "inicio_dia" | "fim_dia" | "recorrencia" | "progresso_manual" | "lembrete_minutos_antes";
@@ -771,6 +775,7 @@ export interface components {
             metas?: components["schemas"]["EntradaMeta"][];
             progresso_manual?: number;
             lembrete_minutos_antes?: number;
+            lembrete_destino?: components["schemas"]["DestinoLembrete"];
             limpar?: components["schemas"]["CampoLimpavel"][];
         };
         /** @description Informe pai_id para mover para dentro de outra tarefa, ou só setor_id para virar raiz no setor. */
@@ -813,6 +818,7 @@ export interface components {
              */
             inicio?: string | null;
             lembrete_minutos_antes?: number | null;
+            lembrete_destino: components["schemas"]["DestinoLembrete"];
         };
         Hoje: {
             data: components["schemas"]["Data"];

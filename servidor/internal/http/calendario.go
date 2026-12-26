@@ -18,6 +18,7 @@ func itemAPI(it calendario.Item) Item {
 		SetorNome: it.SetorNome, SetorCor: it.SetorCor, Prioridade: Prioridade(it.Prioridade), DiaInteiro: it.DiaInteiro,
 		Hora: horaAPI(it.Hora), HoraFim: horaAPI(it.HoraFim), DiaDoPrazo: it.DiaDoPrazo, Atrasada: it.Atrasada,
 		Progresso: it.Progresso, Fim: it.Fim, Inicio: it.Inicio, LembreteMinutosAntes: it.Lembrete,
+		LembreteDestino: DestinoLembrete(it.LembreteDestino),
 	}
 	if it.Ocorrencia != nil {
 		o := EstadoOcorrencia(*it.Ocorrencia)

@@ -26,6 +26,7 @@ function itemDe(tf: Tarefa, setorNome: string, setorCor: string | null | undefin
   return {
     tarefa_id: tf.id, codigo: tf.codigo, nome: tf.nome, caminho: [], setor_id: tf.setor_id, setor_nome: setorNome, setor_cor: setorCor,
     prioridade: tf.prioridade, dia_inteiro: tf.dia_inteiro, dia_do_prazo: false, atrasada: false, ocorrencia: null, progresso: tf.progresso,
+    lembrete_destino: tf.lembrete_destino,
   };
 }
 
