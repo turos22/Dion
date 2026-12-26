@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import { Slot } from "expo-router";
+import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { DionProvider, criarDependencias } from "../src/contexto";
 import { armazemPadrao, lerUrlServidor } from "../src/config";
@@ -74,7 +74,7 @@ export default function RaizLayout() {
       <ContextoServidor.Provider value={servidor}>
         <StatusBar style="auto" />
         <ComDependencias url={inicio.url} armazem={inicio.armazem}>
-          <Slot />
+          <Stack screenOptions={{ headerShown: false }} />
         </ComDependencias>
       </ContextoServidor.Provider>
     </PaperProvider>
