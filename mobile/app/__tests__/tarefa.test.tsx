@@ -107,6 +107,15 @@ describe("Tarefa", () => {
     expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ nome: "Outra" });
   });
 
+  it("DataInteira: data e hora em linhas separadas para dd/mm/aaaa caber em 360dp", async () => {
+    servidor({ "GET /tarefas/t1": () => json(200, tarefa({ dia_inteiro: false, inicio: "2026-12-30T12:00:00Z" })) });
+    await abrir("/tarefa/t1");
+    const linha = await screen.findByTestId("linha-data-início");
+    expect(within(linha).getByLabelText("Data de início")).toBeTruthy();
+    expect(within(linha).queryByLabelText("Hora de início")).toBeNull();
+    expect(within(screen.getByTestId("linha-hora-início")).getByLabelText("Hora de início")).toBeTruthy();
+  });
+
   it("HoraNoFuso: 19:00 em São Paulo vira 22:00Z", async () => {
     const chamadas = servidor({
       "GET /tarefas/t1": () => json(200, tarefa({ dia_inteiro: false, inicio: "2026-12-30T12:00:00Z", fim: "2026-12-30T23:00:00Z" })),
