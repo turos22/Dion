@@ -15,6 +15,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/cadastros"
 	"github.com/turos22/Dion/servidor/internal/calendario"
 	"github.com/turos22/Dion/servidor/internal/config"
+	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
 	"golang.org/x/oauth2"
 )
@@ -42,7 +43,7 @@ func novoCenarioIntegracao(t *testing.T, configurada bool) *cenario {
 	cad := cadastros.NovoRepositorio(c.pool)
 	tar := tarefas.NovoServico(c.pool, cad, time.Now)
 	c.srv = httptest.NewServer(Montar(Dependencias{Contas: c.s, Pool: c.pool, Cadastros: cad, Tarefas: tar,
-		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now), Integracao: integ}))
+		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now), Rotinas: rotinas.NovoRepositorio(c.pool), Integracao: integ}))
 	t.Cleanup(c.srv.Close)
 	return c
 }

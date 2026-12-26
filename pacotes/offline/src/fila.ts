@@ -5,10 +5,10 @@ export type ErroItem = { codigo: string; mensagem: string };
 
 export type ItemFila = {
   id: number;
-  tipo: "criar_tarefa" | "marcar_ocorrencia";
+  tipo: "criar_tarefa" | "marcar_ocorrencia" | "marcar_rotina" | "desmarcar_rotina";
   chave: string;
   corpo: unknown;
-  alvo?: { tarefaId: string; data: string };
+  alvo?: { tarefaId?: string; rotinaId?: string; data: string };
   criadoEm: number;
   erro?: ErroItem;
 };

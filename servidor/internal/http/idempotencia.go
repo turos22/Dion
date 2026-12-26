@@ -25,11 +25,15 @@ const (
 	intervaloEspera = 50 * time.Millisecond
 )
 
-var rotaOcorrencia = regexp.MustCompile(`^` + prefixoAPI + `/tarefas/[^/]+/ocorrencias/[^/]+$`)
+var (
+	rotaOcorrencia  = regexp.MustCompile(`^` + prefixoAPI + `/tarefas/[^/]+/ocorrencias/[^/]+$`)
+	rotaMarcaRotina = regexp.MustCompile(`^` + prefixoAPI + `/rotinas/[^/]+/marcas/[^/]+$`)
+)
 
 func comIdempotencia(r *http.Request) bool {
 	return (r.Method == http.MethodPost && r.URL.Path == prefixoAPI+"/tarefas") ||
-		(r.Method == http.MethodPut && rotaOcorrencia.MatchString(r.URL.Path))
+		(r.Method == http.MethodPut && rotaOcorrencia.MatchString(r.URL.Path)) ||
+		((r.Method == http.MethodPut || r.Method == http.MethodDelete) && rotaMarcaRotina.MatchString(r.URL.Path))
 }
 
 type gravador struct {

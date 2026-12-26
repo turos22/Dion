@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/turos22/Dion/servidor/internal/cadastros"
 	"github.com/turos22/Dion/servidor/internal/calendario"
+	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
 )
 
@@ -21,8 +22,8 @@ func TestCutucaoAposEscritaDeTarefa(t *testing.T) {
 	cad := cadastros.NovoRepositorio(c.pool)
 	tar := tarefas.NovoServico(c.pool, cad, time.Now)
 	c.srv = httptest.NewServer(Montar(Dependencias{Contas: c.s, Pool: c.pool, Cadastros: cad, Tarefas: tar,
-		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now),
-		Cutucar:    func(u uuid.UUID) { mu.Lock(); cutucados = append(cutucados, u); mu.Unlock() }}))
+		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now), Rotinas: rotinas.NovoRepositorio(c.pool),
+		Cutucar: func(u uuid.UUID) { mu.Lock(); cutucados = append(cutucados, u); mu.Unlock() }}))
 	t.Cleanup(c.srv.Close)
 	a := c.entrarComConta()
 	setor := c.criarSetor(a, "ACT")

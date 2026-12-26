@@ -3,7 +3,7 @@ import type { Cache } from "@dion/offline";
 import { agendar as agendarPadrao } from "./agendar";
 import { coletarEntrada, planejar } from "./planejar";
 
-const CHAVES = new Set(["hoje", "mes", "preferencias"]);
+const CHAVES = new Set(["hoje", "mes", "preferencias", "rotinas"]);
 
 type Opcoes = { agendar?: typeof agendarPadrao; agora?: () => Date };
 

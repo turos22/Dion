@@ -542,6 +542,79 @@ paths:
         "409": { $ref: "#/components/responses/IdempotenciaEmAndamento" }
         "422": { $ref: "#/components/responses/IdempotenciaDivergente" }
         default: { $ref: "#/components/responses/Erro" }
+  /rotinas:
+    get:
+      operationId: ListarRotinas
+      responses:
+        "200":
+          description: Rotinas do usuário, com a situação de hoje no fuso dele.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Rotina" }
+        default: { $ref: "#/components/responses/Erro" }
+    post:
+      operationId: CriarRotina
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaRotina" }
+      responses:
+        "201":
+          description: Rotina criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rotina" }
+        default: { $ref: "#/components/responses/Erro" }
+  /rotinas/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      operationId: EditarRotina
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EdicaoRotina" }
+      responses:
+        "200":
+          description: Rotina editada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rotina" }
+        default: { $ref: "#/components/responses/Erro" }
+    delete:
+      operationId: ExcluirRotina
+      responses:
+        "204": { description: Rotina e marcas apagadas. }
+        default: { $ref: "#/components/responses/Erro" }
+  /rotinas/{id}/marcas/{data}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - name: data
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Data" }
+    put:
+      operationId: MarcarRotina
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204": { description: Dia marcado (idempotente). }
+        "409": { $ref: "#/components/responses/IdempotenciaEmAndamento" }
+        "422": { $ref: "#/components/responses/IdempotenciaDivergente" }
+        default: { $ref: "#/components/responses/Erro" }
+    delete:
+      operationId: DesmarcarRotina
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204": { description: Dia desmarcado (idempotente). }
+        "409": { $ref: "#/components/responses/IdempotenciaEmAndamento" }
+        "422": { $ref: "#/components/responses/IdempotenciaDivergente" }
+        default: { $ref: "#/components/responses/Erro" }
   /hoje:
     get:
       operationId: ObterHoje
@@ -787,6 +860,58 @@ components:
         prefixo: { type: string }
         cor: { type: string, nullable: true }
         descricao: { type: string, nullable: true, maxLength: 280 }
+    Rotina:
+      type: object
+      required: [id, nome, icone, frase, dias_semana, horarios, ativa, ordem, sequencia, feita_hoje, prevista_hoje]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        icone: { type: string }
+        cor: { type: string, nullable: true }
+        frase: { type: string }
+        dias_semana:
+          type: array
+          description: 0 = domingo … 6 = sábado.
+          items: { type: integer }
+        horarios:
+          type: array
+          items: { $ref: "#/components/schemas/Hora" }
+        ativa: { type: boolean }
+        ordem: { type: integer }
+        sequencia: { type: integer, description: Dias previstos seguidos com marca até hoje; hoje sem marca não quebra. }
+        feita_hoje: { type: boolean }
+        prevista_hoje: { type: boolean }
+    EntradaRotina:
+      type: object
+      required: [nome, icone, dias_semana]
+      properties:
+        nome: { type: string, maxLength: 80 }
+        icone: { type: string }
+        cor: { type: string, nullable: true }
+        frase: { type: string, maxLength: 140 }
+        dias_semana:
+          type: array
+          items: { type: integer }
+        horarios:
+          type: array
+          maxItems: 6
+          items: { $ref: "#/components/schemas/Hora" }
+    EdicaoRotina:
+      type: object
+      description: Campos ausentes ficam como estão; cor null remove.
+      properties:
+        nome: { type: string, maxLength: 80 }
+        icone: { type: string }
+        cor: { type: string, nullable: true }
+        frase: { type: string, maxLength: 140 }
+        dias_semana:
+          type: array
+          items: { type: integer }
+        horarios:
+          type: array
+          maxItems: 6
+          items: { $ref: "#/components/schemas/Hora" }
+        ativa: { type: boolean }
     Categoria:
       type: object
       required: [id, nome]

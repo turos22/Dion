@@ -74,6 +74,16 @@ describe("criarEnviar", () => {
     expect(chamadas[0]).toMatchObject({ metodo: "PUT", url: "/api/v1/tarefas/t9/ocorrencias/2026-12-24", chave: "chave-b" });
   });
 
+  it("marcar_rotina e desmarcar_rotina fazem PUT e DELETE na marca com a chave", async () => {
+    const { chamadas, enviar } = cenario([() => resposta(204)]);
+    expect(await enviar(item({ tipo: "marcar_rotina", chave: "c1", corpo: { nome: "Água" }, alvo: { rotinaId: "r1", data: "2026-12-26" } }))).toBe("ok");
+    expect(await enviar(item({ tipo: "desmarcar_rotina", chave: "c2", corpo: { nome: "Água" }, alvo: { rotinaId: "r1", data: "2026-12-26" } }))).toBe("ok");
+    expect(chamadas.map((c) => [c.metodo, c.url, c.chave, c.corpo])).toEqual([
+      ["PUT", "/api/v1/rotinas/r1/marcas/2026-12-26", "c1", ""],
+      ["DELETE", "/api/v1/rotinas/r1/marcas/2026-12-26", "c2", ""],
+    ]);
+  });
+
   it("422 vira erro do item; 409 idempotencia_em_andamento e 503 viram repetir", async () => {
     const a = cenario([() => resposta(422, { codigo: "setor_arquivado", mensagem: "arq" })]);
     expect(await a.enviar(item({}))).toEqual({ erro: { codigo: "setor_arquivado", mensagem: "arq" } });

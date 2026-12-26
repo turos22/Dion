@@ -1,0 +1,52 @@
+import { Pressable, Text, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { RAIO, sombraCartao, useTema } from "../tema";
+import type { Rotina } from "../dados/rotinas";
+import { iconeDe } from "./catalogo";
+
+export function CirculoMarcar({ rotina, onAlternar }: { rotina: Rotina; onAlternar: () => void }) {
+  const t = useTema();
+  const cor = rotina.cor ?? t.primaria;
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={`Marcar ${rotina.nome}`}
+      accessibilityState={{ checked: rotina.feita_hoje }}
+      onPress={onAlternar}
+      hitSlop={8}
+      style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: cor, backgroundColor: rotina.feita_hoje ? cor : "transparent", alignItems: "center", justifyContent: "center" }}
+    >
+      {rotina.feita_hoje && <MaterialCommunityIcons name="check" size={20} color="#FFFFFF" />}
+    </Pressable>
+  );
+}
+
+export function IconeRotina({ rotina, tamanho = 44 }: { rotina: Pick<Rotina, "icone" | "cor">; tamanho?: number }) {
+  const t = useTema();
+  return (
+    <View style={{ width: tamanho, height: tamanho, borderRadius: tamanho / 2, backgroundColor: rotina.cor ?? t.primaria, alignItems: "center", justifyContent: "center" }}>
+      <MaterialCommunityIcons name={iconeDe(rotina.icone)} size={tamanho * 0.55} color="#FFFFFF" />
+    </View>
+  );
+}
+
+export function CartaoRotina({ rotina, onAbrir, onAlternar, podeMarcar }: { rotina: Rotina; onAbrir: () => void; onAlternar: () => void; podeMarcar: boolean }) {
+  const t = useTema();
+  return (
+    <View
+      testID={`rotina-${rotina.id}`}
+      style={[{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, backgroundColor: t.fundo, borderRadius: RAIO, opacity: rotina.ativa ? 1 : 0.55 }, sombraCartao(t)]}
+    >
+      <IconeRotina rotina={rotina} />
+      <Pressable accessibilityRole="link" accessibilityLabel={`Editar ${rotina.nome}`} onPress={onAbrir} style={{ flex: 1, minHeight: 44, justifyContent: "center", gap: 2 }}>
+        <Text style={{ color: t.texto, fontSize: 15, fontWeight: "700" }}>{rotina.nome}</Text>
+        {rotina.horarios.length > 0 && <Text style={{ color: t.texto2, fontSize: 12 }}>{rotina.horarios.join(" · ")}</Text>}
+      </Pressable>
+      <View accessible accessibilityLabel={`Sequência de ${rotina.sequencia} ${rotina.sequencia === 1 ? "dia" : "dias"}`} style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+        <MaterialCommunityIcons name="fire" size={18} color={rotina.sequencia > 0 ? "#EA580C" : t.texto2} />
+        <Text style={{ color: t.texto2, fontSize: 13, fontWeight: "600" }}>{rotina.sequencia}</Text>
+      </View>
+      {podeMarcar && <CirculoMarcar rotina={rotina} onAlternar={onAlternar} />}
+    </View>
+  );
+}

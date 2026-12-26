@@ -17,6 +17,7 @@ export default function AbasLayout() {
       <Tabs tabBar={(props) => <BarraAbas {...props} />} screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="inicio" options={{ title: "Início" }} />
         <Tabs.Screen name="calendario" options={{ title: "Calendário" }} />
+        <Tabs.Screen name="rotinas" options={{ title: "Rotinas" }} />
         <Tabs.Screen name="setores" options={{ title: "Áreas" }} />
         <Tabs.Screen name="configuracoes" options={{ title: "Ajustes" }} />
       </Tabs>

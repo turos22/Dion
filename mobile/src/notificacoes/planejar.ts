@@ -4,6 +4,7 @@ import type { Item } from "../dados/emAberto";
 import type { DiaDoMes } from "../dados/calendario";
 import type { Hoje } from "../dados/hoje";
 import type { Preferencias } from "../dados/preferencias";
+import type { Rotina } from "../dados/rotinas";
 
 export type TarefaComLembrete = { id: string; nome: string; codigo: string; inicio: string; lembrete_minutos_antes: number };
 
@@ -13,11 +14,13 @@ export type Entrada = {
   preferencias: { resumo_ativo: boolean; resumo_horario: string };
   diasDoMes: Record<string, Item[]>;
   tarefasComLembrete: TarefaComLembrete[];
+  rotinas?: Rotina[];
 };
 
 export type Planejada = { id: string; quando: Date; titulo: string; corpo: string };
 
 const DIAS = 7;
+const MAX_ROTINAS = 300;
 const MS_DIA = 86_400_000;
 
 function somarDias(data: string, n: number): string {
@@ -31,7 +34,30 @@ function corpoDoResumo(itens: Item[]): string {
   return `${itens.length} ${itens.length === 1 ? "tarefa" : "tarefas"}: ${nomes}${itens.length > 3 ? "…" : ""}`;
 }
 
-export function planejar({ agora, fuso, preferencias, diasDoMes, tarefasComLembrete }: Entrada): Planejada[] {
+function diaDaSemana(dia: string): number {
+  const [a, m, d] = dia.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+}
+
+function planejarRotinas(rotinas: Rotina[], agora: Date, fuso: string): Planejada[] {
+  const hoje = hojeNoFuso(fuso, agora);
+  const saida: Planejada[] = [];
+  for (let i = 0; i < DIAS; i++) {
+    const dia = somarDias(hoje, i);
+    const semana = diaDaSemana(dia);
+    for (const r of rotinas) {
+      if (!r.ativa || !r.dias_semana.includes(semana) || (i === 0 && r.feita_hoje)) continue;
+      for (const h of r.horarios) {
+        const quando = new Date(instanteNoFuso(`${dia}T${h}`, fuso));
+        if (quando <= agora) continue;
+        saida.push({ id: `rotina:${r.id}:${dia}:${h}`, quando, titulo: r.nome, corpo: r.frase || "Hora da rotina." });
+      }
+    }
+  }
+  return saida.sort((x, y) => x.quando.getTime() - y.quando.getTime() || x.id.localeCompare(y.id)).slice(0, MAX_ROTINAS);
+}
+
+export function planejar({ agora, fuso, preferencias, diasDoMes, tarefasComLembrete, rotinas = [] }: Entrada): Planejada[] {
   const saida: Planejada[] = [];
   if (preferencias.resumo_ativo) {
     const hoje = hojeNoFuso(fuso, agora);
@@ -49,7 +75,7 @@ export function planejar({ agora, fuso, preferencias, diasDoMes, tarefasComLembr
     if (quando <= agora || inicio > limite) continue;
     saida.push({ id: `lembrete:${t.id}`, quando, titulo: "Lembrete", corpo: t.nome });
   }
-  return saida;
+  return [...saida, ...planejarRotinas(rotinas, agora, fuso)];
 }
 
 const mesDe = (dia: string) => dia.slice(0, 7);
@@ -77,5 +103,6 @@ export async function coletarEntrada(cache: Cache, agora: Date): Promise<Entrada
     }
   }
   const tarefasComLembrete = [...lembretes.values()];
-  return { agora, fuso: prefs.fuso, preferencias: prefs, diasDoMes, tarefasComLembrete };
+  const rotinas = (await cache.ler<Rotina[]>("rotinas"))?.valor ?? [];
+  return { agora, fuso: prefs.fuso, preferencias: prefs, diasDoMes, tarefasComLembrete, rotinas };
 }

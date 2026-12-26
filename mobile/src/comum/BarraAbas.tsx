@@ -11,6 +11,7 @@ type NomeIcone = ComponentProps<typeof MaterialCommunityIcons>["name"];
 export const ICONES_ABAS: Record<string, NomeIcone> = {
   inicio: "home-variant-outline",
   calendario: "calendar-month-outline",
+  rotinas: "sprout",
   setores: "view-grid-outline",
   configuracoes: "cog-outline",
 };
