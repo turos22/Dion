@@ -229,6 +229,17 @@ type EdicaoOrigem struct {
 	Nome *string `json:"nome,omitempty"`
 }
 
+// EdicaoRotina Campos ausentes ficam como estão; cor null remove.
+type EdicaoRotina struct {
+	Ativa      *bool   `json:"ativa,omitempty"`
+	Cor        *string `json:"cor"`
+	DiasSemana *[]int  `json:"dias_semana,omitempty"`
+	Frase      *string `json:"frase,omitempty"`
+	Horarios   *[]Hora `json:"horarios,omitempty"`
+	Icone      *string `json:"icone,omitempty"`
+	Nome       *string `json:"nome,omitempty"`
+}
+
 // EdicaoSetor Campos ausentes ficam como estão; cor ou descricao null removem o valor.
 type EdicaoSetor struct {
 	Cor       *string `json:"cor"`
@@ -328,6 +339,16 @@ type EntradaOrigem struct {
 // EntradaRenovacao defines model for EntradaRenovacao.
 type EntradaRenovacao struct {
 	Renovacao string `json:"renovacao"`
+}
+
+// EntradaRotina defines model for EntradaRotina.
+type EntradaRotina struct {
+	Cor        *string `json:"cor"`
+	DiasSemana []int   `json:"dias_semana"`
+	Frase      *string `json:"frase,omitempty"`
+	Horarios   *[]Hora `json:"horarios,omitempty"`
+	Icone      string  `json:"icone"`
+	Nome       string  `json:"nome"`
 }
 
 // EntradaSetor defines model for EntradaSetor.
@@ -505,6 +526,26 @@ type Regra struct {
 // RegraFrequencia defines model for Regra.Frequencia.
 type RegraFrequencia string
 
+// Rotina defines model for Rotina.
+type Rotina struct {
+	Ativa bool    `json:"ativa"`
+	Cor   *string `json:"cor"`
+
+	// DiasSemana 0 = domingo … 6 = sábado.
+	DiasSemana   []int              `json:"dias_semana"`
+	FeitaHoje    bool               `json:"feita_hoje"`
+	Frase        string             `json:"frase"`
+	Horarios     []Hora             `json:"horarios"`
+	Icone        string             `json:"icone"`
+	Id           openapi_types.UUID `json:"id"`
+	Nome         string             `json:"nome"`
+	Ordem        int                `json:"ordem"`
+	PrevistaHoje bool               `json:"prevista_hoje"`
+
+	// Sequencia Dias previstos seguidos com marca até hoje; hoje sem marca não quebra.
+	Sequencia int `json:"sequencia"`
+}
+
 // Saude defines model for Saude.
 type Saude struct {
 	Status string `json:"status"`
@@ -603,6 +644,18 @@ type RetornoGoogleParams struct {
 	Error *string `form:"error,omitempty" json:"error,omitempty"`
 }
 
+// DesmarcarRotinaParams defines parameters for DesmarcarRotina.
+type DesmarcarRotinaParams struct {
+	// IdempotencyKey Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline. A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx; reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio. A chave é escopada por usuário e vale para todos os endpoints idempotentes: o cliente deve usar um UUID novo por operação (reusar a chave em outra operação devolve a resposta da primeira ou 422).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// MarcarRotinaParams defines parameters for MarcarRotina.
+type MarcarRotinaParams struct {
+	// IdempotencyKey Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline. A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx; reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio. A chave é escopada por usuário e vale para todos os endpoints idempotentes: o cliente deve usar um UUID novo por operação (reusar a chave em outra operação devolve a resposta da primeira ou 422).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListarSetoresParams defines parameters for ListarSetores.
 type ListarSetoresParams struct {
 	Arquivados *bool `form:"arquivados,omitempty" json:"arquivados,omitempty"`
@@ -673,6 +726,12 @@ type EditarOrigemJSONRequestBody = EdicaoOrigem
 
 // SalvarPreferenciasJSONRequestBody defines body for SalvarPreferencias for application/json ContentType.
 type SalvarPreferenciasJSONRequestBody = Preferencias
+
+// CriarRotinaJSONRequestBody defines body for CriarRotina for application/json ContentType.
+type CriarRotinaJSONRequestBody = EntradaRotina
+
+// EditarRotinaJSONRequestBody defines body for EditarRotina for application/json ContentType.
+type EditarRotinaJSONRequestBody = EdicaoRotina
 
 // CriarSetorJSONRequestBody defines body for CriarSetor for application/json ContentType.
 type CriarSetorJSONRequestBody = EntradaSetor
@@ -772,6 +831,24 @@ type ServerInterface interface {
 
 	// (PUT /preferencias)
 	SalvarPreferencias(w http.ResponseWriter, r *http.Request)
+
+	// (GET /rotinas)
+	ListarRotinas(w http.ResponseWriter, r *http.Request)
+
+	// (POST /rotinas)
+	CriarRotina(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /rotinas/{id})
+	ExcluirRotina(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (PATCH /rotinas/{id})
+	EditarRotina(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (DELETE /rotinas/{id}/marcas/{data})
+	DesmarcarRotina(w http.ResponseWriter, r *http.Request, id Id, data Data, params DesmarcarRotinaParams)
+
+	// (PUT /rotinas/{id}/marcas/{data})
+	MarcarRotina(w http.ResponseWriter, r *http.Request, id Id, data Data, params MarcarRotinaParams)
 
 	// (GET /saude)
 	Saude(w http.ResponseWriter, r *http.Request)
@@ -1321,6 +1398,204 @@ func (siw *ServerInterfaceWrapper) SalvarPreferencias(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SalvarPreferencias(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListarRotinas operation middleware
+func (siw *ServerInterfaceWrapper) ListarRotinas(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListarRotinas(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CriarRotina operation middleware
+func (siw *ServerInterfaceWrapper) CriarRotina(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CriarRotina(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExcluirRotina operation middleware
+func (siw *ServerInterfaceWrapper) ExcluirRotina(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExcluirRotina(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EditarRotina operation middleware
+func (siw *ServerInterfaceWrapper) EditarRotina(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EditarRotina(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DesmarcarRotina operation middleware
+func (siw *ServerInterfaceWrapper) DesmarcarRotina(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "data" -------------
+	var data Data
+
+	err = runtime.BindStyledParameterWithOptions("simple", "data", r.PathValue("data"), &data, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "data", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DesmarcarRotinaParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DesmarcarRotina(w, r, id, data, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarcarRotina operation middleware
+func (siw *ServerInterfaceWrapper) MarcarRotina(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "data" -------------
+	var data Data
+
+	err = runtime.BindStyledParameterWithOptions("simple", "data", r.PathValue("data"), &data, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "data", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params MarcarRotinaParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarcarRotina(w, r, id, data, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2072,6 +2347,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tarefas/{id}/cancelar", wrapper.CancelarTarefa)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tarefas/{id}/reabrir", wrapper.ReabrirTarefa)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/tarefas/{id}/ocorrencias/{data}", wrapper.MarcarOcorrencia)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/rotinas", wrapper.ListarRotinas)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/rotinas", wrapper.CriarRotina)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/rotinas/{id}", wrapper.ExcluirRotina)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/rotinas/{id}", wrapper.EditarRotina)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/rotinas/{id}/marcas/{data}", wrapper.DesmarcarRotina)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/rotinas/{id}/marcas/{data}", wrapper.MarcarRotina)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hoje", wrapper.ObterHoje)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/calendario/dia/{data}", wrapper.CalendarioDia)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/calendario/mes/{ano}/{mes}", wrapper.CalendarioMes)
@@ -3079,6 +3360,290 @@ func (response SalvarPreferenciasdefaultJSONResponse) VisitSalvarPreferenciasRes
 	return err
 }
 
+type ListarRotinasRequestObject struct {
+}
+
+type ListarRotinasResponseObject interface {
+	VisitListarRotinasResponse(w http.ResponseWriter) error
+}
+
+type ListarRotinas200JSONResponse []Rotina
+
+func (response ListarRotinas200JSONResponse) VisitListarRotinasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListarRotinasdefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response ListarRotinasdefaultJSONResponse) VisitListarRotinasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CriarRotinaRequestObject struct {
+	Body *CriarRotinaJSONRequestBody
+}
+
+type CriarRotinaResponseObject interface {
+	VisitCriarRotinaResponse(w http.ResponseWriter) error
+}
+
+type CriarRotina201JSONResponse Rotina
+
+func (response CriarRotina201JSONResponse) VisitCriarRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CriarRotinadefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response CriarRotinadefaultJSONResponse) VisitCriarRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExcluirRotinaRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type ExcluirRotinaResponseObject interface {
+	VisitExcluirRotinaResponse(w http.ResponseWriter) error
+}
+
+type ExcluirRotina204Response struct {
+}
+
+func (response ExcluirRotina204Response) VisitExcluirRotinaResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ExcluirRotinadefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response ExcluirRotinadefaultJSONResponse) VisitExcluirRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditarRotinaRequestObject struct {
+	Id   Id `json:"id"`
+	Body *EditarRotinaJSONRequestBody
+}
+
+type EditarRotinaResponseObject interface {
+	VisitEditarRotinaResponse(w http.ResponseWriter) error
+}
+
+type EditarRotina200JSONResponse Rotina
+
+func (response EditarRotina200JSONResponse) VisitEditarRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EditarRotinadefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response EditarRotinadefaultJSONResponse) VisitEditarRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DesmarcarRotinaRequestObject struct {
+	Id     Id   `json:"id"`
+	Data   Data `json:"data"`
+	Params DesmarcarRotinaParams
+}
+
+type DesmarcarRotinaResponseObject interface {
+	VisitDesmarcarRotinaResponse(w http.ResponseWriter) error
+}
+
+type DesmarcarRotina204Response struct {
+}
+
+func (response DesmarcarRotina204Response) VisitDesmarcarRotinaResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DesmarcarRotina409JSONResponse struct {
+	IdempotenciaEmAndamentoJSONResponse
+}
+
+func (response DesmarcarRotina409JSONResponse) VisitDesmarcarRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.IdempotenciaEmAndamentoJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DesmarcarRotina422JSONResponse struct {
+	IdempotenciaDivergenteJSONResponse
+}
+
+func (response DesmarcarRotina422JSONResponse) VisitDesmarcarRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.IdempotenciaDivergenteJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DesmarcarRotinadefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response DesmarcarRotinadefaultJSONResponse) VisitDesmarcarRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarcarRotinaRequestObject struct {
+	Id     Id   `json:"id"`
+	Data   Data `json:"data"`
+	Params MarcarRotinaParams
+}
+
+type MarcarRotinaResponseObject interface {
+	VisitMarcarRotinaResponse(w http.ResponseWriter) error
+}
+
+type MarcarRotina204Response struct {
+}
+
+func (response MarcarRotina204Response) VisitMarcarRotinaResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type MarcarRotina409JSONResponse struct {
+	IdempotenciaEmAndamentoJSONResponse
+}
+
+func (response MarcarRotina409JSONResponse) VisitMarcarRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.IdempotenciaEmAndamentoJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarcarRotina422JSONResponse struct {
+	IdempotenciaDivergenteJSONResponse
+}
+
+func (response MarcarRotina422JSONResponse) VisitMarcarRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.IdempotenciaDivergenteJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarcarRotinadefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response MarcarRotinadefaultJSONResponse) VisitMarcarRotinaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SaudeRequestObject struct {
 }
 
@@ -3979,6 +4544,24 @@ type StrictServerInterface interface {
 	// (PUT /preferencias)
 	SalvarPreferencias(ctx context.Context, request SalvarPreferenciasRequestObject) (SalvarPreferenciasResponseObject, error)
 
+	// (GET /rotinas)
+	ListarRotinas(ctx context.Context, request ListarRotinasRequestObject) (ListarRotinasResponseObject, error)
+
+	// (POST /rotinas)
+	CriarRotina(ctx context.Context, request CriarRotinaRequestObject) (CriarRotinaResponseObject, error)
+
+	// (DELETE /rotinas/{id})
+	ExcluirRotina(ctx context.Context, request ExcluirRotinaRequestObject) (ExcluirRotinaResponseObject, error)
+
+	// (PATCH /rotinas/{id})
+	EditarRotina(ctx context.Context, request EditarRotinaRequestObject) (EditarRotinaResponseObject, error)
+
+	// (DELETE /rotinas/{id}/marcas/{data})
+	DesmarcarRotina(ctx context.Context, request DesmarcarRotinaRequestObject) (DesmarcarRotinaResponseObject, error)
+
+	// (PUT /rotinas/{id}/marcas/{data})
+	MarcarRotina(ctx context.Context, request MarcarRotinaRequestObject) (MarcarRotinaResponseObject, error)
+
 	// (GET /saude)
 	Saude(ctx context.Context, request SaudeRequestObject) (SaudeResponseObject, error)
 
@@ -4802,6 +5385,176 @@ func (sh *strictHandler) SalvarPreferencias(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SalvarPreferenciasResponseObject); ok {
 		if err := validResponse.VisitSalvarPreferenciasResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListarRotinas operation middleware
+func (sh *strictHandler) ListarRotinas(w http.ResponseWriter, r *http.Request) {
+	var request ListarRotinasRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListarRotinas(ctx, request.(ListarRotinasRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListarRotinas")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListarRotinasResponseObject); ok {
+		if err := validResponse.VisitListarRotinasResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CriarRotina operation middleware
+func (sh *strictHandler) CriarRotina(w http.ResponseWriter, r *http.Request) {
+	var request CriarRotinaRequestObject
+
+	var body CriarRotinaJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CriarRotina(ctx, request.(CriarRotinaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CriarRotina")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CriarRotinaResponseObject); ok {
+		if err := validResponse.VisitCriarRotinaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExcluirRotina operation middleware
+func (sh *strictHandler) ExcluirRotina(w http.ResponseWriter, r *http.Request, id Id) {
+	var request ExcluirRotinaRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExcluirRotina(ctx, request.(ExcluirRotinaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExcluirRotina")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExcluirRotinaResponseObject); ok {
+		if err := validResponse.VisitExcluirRotinaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EditarRotina operation middleware
+func (sh *strictHandler) EditarRotina(w http.ResponseWriter, r *http.Request, id Id) {
+	var request EditarRotinaRequestObject
+
+	request.Id = id
+
+	var body EditarRotinaJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EditarRotina(ctx, request.(EditarRotinaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EditarRotina")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EditarRotinaResponseObject); ok {
+		if err := validResponse.VisitEditarRotinaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DesmarcarRotina operation middleware
+func (sh *strictHandler) DesmarcarRotina(w http.ResponseWriter, r *http.Request, id Id, data Data, params DesmarcarRotinaParams) {
+	var request DesmarcarRotinaRequestObject
+
+	request.Id = id
+	request.Data = data
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DesmarcarRotina(ctx, request.(DesmarcarRotinaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DesmarcarRotina")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DesmarcarRotinaResponseObject); ok {
+		if err := validResponse.VisitDesmarcarRotinaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarcarRotina operation middleware
+func (sh *strictHandler) MarcarRotina(w http.ResponseWriter, r *http.Request, id Id, data Data, params MarcarRotinaParams) {
+	var request MarcarRotinaRequestObject
+
+	request.Id = id
+	request.Data = data
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MarcarRotina(ctx, request.(MarcarRotinaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarcarRotina")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarcarRotinaResponseObject); ok {
+		if err := validResponse.VisitMarcarRotinaResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

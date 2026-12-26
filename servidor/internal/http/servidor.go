@@ -14,6 +14,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/cadastros"
 	"github.com/turos22/Dion/servidor/internal/calendario"
 	"github.com/turos22/Dion/servidor/internal/contas"
+	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
 )
 
@@ -25,6 +26,7 @@ type Dependencias struct {
 	Cadastros  *cadastros.Repositorio
 	Tarefas    *tarefas.Servico
 	Calendario *calendario.Consulta
+	Rotinas    *rotinas.Repositorio
 	Pool       *pgxpool.Pool
 	Integracao *agenda.Integracao
 	Cutucar    func(uuid.UUID)

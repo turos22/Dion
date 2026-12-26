@@ -26,6 +26,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/contas"
 	"github.com/turos22/Dion/servidor/internal/email"
 	dionhttp "github.com/turos22/Dion/servidor/internal/http"
+	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
 )
 
@@ -184,6 +185,7 @@ func servir(ctx context.Context, cfg config.Config, _ io.Writer) error {
 	dep.Cadastros = cadastros.NovoRepositorio(pool)
 	dep.Tarefas = tarefas.NovoServico(pool, dep.Cadastros, time.Now)
 	dep.Calendario = calendario.NovaConsulta(pool, dep.Tarefas, time.Now)
+	dep.Rotinas = rotinas.NovoRepositorio(pool)
 	var clienteAgenda agenda.ClienteAgenda
 	if cfg.GoogleAgenda != nil {
 		clienteAgenda = agenda.NovoClienteGoogle(agenda.ConfigOAuth(cfg.GoogleAgenda, cfg.URLPublica), agenda.BaseGoogle)

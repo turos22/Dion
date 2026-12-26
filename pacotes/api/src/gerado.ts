@@ -512,6 +512,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rotinas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListarRotinas"];
+        put?: never;
+        post: operations["CriarRotina"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rotinas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ExcluirRotina"];
+        options?: never;
+        head?: never;
+        patch: operations["EditarRotina"];
+        trace?: never;
+    };
+    "/rotinas/{id}/marcas/{data}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                data: components["schemas"]["Data"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MarcarRotina"];
+        post?: never;
+        delete: operations["DesmarcarRotina"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hoje": {
         parameters: {
             query?: never;
@@ -677,6 +730,41 @@ export interface components {
             prefixo?: string;
             cor?: string | null;
             descricao?: string | null;
+        };
+        Rotina: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+            icone: string;
+            cor?: string | null;
+            frase: string;
+            /** @description 0 = domingo … 6 = sábado. */
+            dias_semana: number[];
+            horarios: components["schemas"]["Hora"][];
+            ativa: boolean;
+            ordem: number;
+            /** @description Dias previstos seguidos com marca até hoje; hoje sem marca não quebra. */
+            sequencia: number;
+            feita_hoje: boolean;
+            prevista_hoje: boolean;
+        };
+        EntradaRotina: {
+            nome: string;
+            icone: string;
+            cor?: string | null;
+            frase?: string;
+            dias_semana: number[];
+            horarios?: components["schemas"]["Hora"][];
+        };
+        /** @description Campos ausentes ficam como estão; cor null remove. */
+        EdicaoRotina: {
+            nome?: string;
+            icone?: string;
+            cor?: string | null;
+            frase?: string;
+            dias_semana?: number[];
+            horarios?: components["schemas"]["Hora"][];
+            ativa?: boolean;
         };
         Categoria: {
             /** Format: uuid */
@@ -1945,6 +2033,154 @@ export interface operations {
         };
         responses: {
             /** @description Ocorrência marcada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["IdempotenciaEmAndamento"];
+            422: components["responses"]["IdempotenciaDivergente"];
+            default: components["responses"]["Erro"];
+        };
+    };
+    ListarRotinas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rotinas do usuário, com a situação de hoje no fuso dele. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rotina"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    CriarRotina: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntradaRotina"];
+            };
+        };
+        responses: {
+            /** @description Rotina criada. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rotina"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    ExcluirRotina: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rotina e marcas apagadas. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    EditarRotina: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdicaoRotina"];
+            };
+        };
+        responses: {
+            /** @description Rotina editada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rotina"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    MarcarRotina: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline. A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx; reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio. A chave é escopada por usuário e vale para todos os endpoints idempotentes: o cliente deve usar um UUID novo por operação (reusar a chave em outra operação devolve a resposta da primeira ou 422). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+                data: components["schemas"]["Data"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dia marcado (idempotente). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["IdempotenciaEmAndamento"];
+            422: components["responses"]["IdempotenciaDivergente"];
+            default: components["responses"]["Erro"];
+        };
+    };
+    DesmarcarRotina: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave de idempotência (até 100 caracteres, não vazia) para reenvio seguro da fila offline. A primeira requisição com a chave executa e sua resposta é guardada se for 2xx ou 4xx; reenvios com a mesma chave e o mesmo corpo repetem essa resposta (inclusive um 4xx) sem executar de novo. Mesma chave com outro corpo → 422 idempotencia_divergente (não reenviar). Se a primeira ainda estiver em andamento → 409 idempotencia_em_andamento (reenviar mais tarde). Respostas 5xx não são guardadas; reservas abandonadas há mais de 1 minuto são assumidas pelo próximo reenvio. A chave é escopada por usuário e vale para todos os endpoints idempotentes: o cliente deve usar um UUID novo por operação (reusar a chave em outra operação devolve a resposta da primeira ou 422). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+                data: components["schemas"]["Data"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dia desmarcado (idempotente). */
             204: {
                 headers: {
                     [name: string]: unknown;

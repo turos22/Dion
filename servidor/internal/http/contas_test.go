@@ -17,6 +17,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/calendario"
 	"github.com/turos22/Dion/servidor/internal/contas"
 	"github.com/turos22/Dion/servidor/internal/email"
+	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
 	"github.com/turos22/Dion/servidor/internal/testebanco"
 )
@@ -38,7 +39,7 @@ func novoCenario(t *testing.T) *cenario {
 	cad := cadastros.NovoRepositorio(c.pool)
 	tar := tarefas.NovoServico(c.pool, cad, time.Now)
 	c.srv = httptest.NewServer(Montar(Dependencias{Contas: c.s, Pool: c.pool, Cadastros: cad, Tarefas: tar,
-		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now)}))
+		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now), Rotinas: rotinas.NovoRepositorio(c.pool)}))
 	t.Cleanup(c.srv.Close)
 	return c
 }
