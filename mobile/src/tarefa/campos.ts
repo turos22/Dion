@@ -90,7 +90,10 @@ export function entradaDe(f: Formulario, setorId: string, fuso: string): Entrada
   if (f.prioridade !== "media") e.prioridade = f.prioridade;
   for (const k of ["motivo", "como", "porque"] as const) if (f[k].trim()) e[k] = f[k];
   if (f.metas.length > 0) e.metas = f.metas;
-  if (f.lembrete.trim()) e.lembrete_minutos_antes = Number(f.lembrete.trim());
+  if (f.lembrete.trim()) {
+    e.lembrete_minutos_antes = Number(f.lembrete.trim());
+    if (f.lembrete_destino !== "app") e.lembrete_destino = f.lembrete_destino;
+  }
   if (f.dia_inteiro) {
     const inicio = f.inicio || f.fim;
     const fim = f.fim || f.inicio;

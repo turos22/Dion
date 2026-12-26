@@ -41,4 +41,11 @@ describe("formulario", () => {
     });
     expect(entradaDe({ ...formularioVazio(), nome: " Y " }, "s1", "UTC")).toEqual({ nome: "Y", setor_id: "s1" });
   });
+
+  it("entradaDe: destino do lembrete só vai com lembrete e quando não é o padrão", () => {
+    const base = { ...formularioVazio(), nome: "X" };
+    expect(entradaDe({ ...base, lembrete: "10", lembrete_destino: "google" }, "s1", "America/Sao_Paulo")).toMatchObject({ lembrete_minutos_antes: 10, lembrete_destino: "google" });
+    expect(entradaDe({ ...base, lembrete: "", lembrete_destino: "google" }, "s1", "America/Sao_Paulo")).not.toHaveProperty("lembrete_destino");
+    expect(entradaDe({ ...base, lembrete: "10" }, "s1", "America/Sao_Paulo")).not.toHaveProperty("lembrete_destino");
+  });
 });
