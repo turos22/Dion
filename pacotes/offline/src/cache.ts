@@ -1,26 +1,9 @@
-import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { ItemFila } from "./fila";
-
-interface EsquemaDion extends DBSchema {
-  cache: { key: string; value: { valor: unknown; gravadoEm: number } };
-  fila: { key: number; value: Omit<ItemFila, "id"> & { id?: number } };
-}
-
-export type BancoOffline = IDBPDatabase<EsquemaDion>;
-
-export function abrirBanco(nome = "dion"): Promise<BancoOffline> {
-  return openDB<EsquemaDion>(nome, 1, {
-    upgrade(db) {
-      db.createObjectStore("cache");
-      db.createObjectStore("fila", { keyPath: "id", autoIncrement: true });
-    },
-  });
-}
+import type { Armazem } from "./armazem";
 
 export class Cache {
   private geracao = 0;
 
-  constructor(private b: BancoOffline) {}
+  constructor(private a: Armazem) {}
 
   epoca(): number {
     return this.geracao;
@@ -28,16 +11,16 @@ export class Cache {
 
   async gravar(chave: string, valor: unknown, epoca?: number): Promise<void> {
     if (epoca !== undefined && epoca !== this.geracao) return;
-    await this.b.put("cache", { valor, gravadoEm: Date.now() }, chave);
+    await this.a.gravar("cache", chave, { valor, gravadoEm: Date.now() });
   }
 
   async ler<T>(chave: string): Promise<{ valor: T; gravadoEm: number } | null> {
-    const r = await this.b.get("cache", chave);
+    const r = await this.a.ler<{ valor: unknown; gravadoEm: number }>("cache", chave);
     return r ? { valor: r.valor as T, gravadoEm: r.gravadoEm } : null;
   }
 
   async limparTudo(): Promise<void> {
     this.geracao++;
-    await this.b.clear("cache");
+    await this.a.limpar("cache");
   }
 }

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { exigir, type components } from "@dion/api";
 import { useDion } from "../contexto";
-import { diaNoFuso } from "../datas";
+import { diaNoFuso } from "@dion/nucleo";
 import { lerComCache, useRefazerAoMudarRede } from "./leitura";
 
 export type Hoje = components["schemas"]["Hoje"];

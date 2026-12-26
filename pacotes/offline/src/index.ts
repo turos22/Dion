@@ -1,3 +1,5 @@
-export { abrirBanco, Cache, type BancoOffline } from "./cache";
+export type { Armazem, Loja } from "./armazem";
+export { abrirArmazemIdb } from "./idb";
+export { Cache } from "./cache";
 export { Fila, mapearResposta, mapearErro, type ItemFila, type ResultadoEnvio, type ResumoEsvaziar } from "./fila";
-export { Rede } from "./rede";
+export { RedeNavegador, type FonteRede } from "./rede";

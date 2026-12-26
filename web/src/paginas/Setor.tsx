@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { AvisoOffline } from "../comum/AvisoOffline";
 import { BarraProgresso } from "../comum/BarraProgresso";
 import { Codigo } from "../comum/Codigo";
-import { diaMes } from "../datas";
+import { diaMes } from "@dion/nucleo";
 import { useOnline } from "../dados/leitura";
 import { usePreferencias } from "../dados/preferencias";
 import { useAcoesSetor, useArvore, useCorDoSetor, useTodosSetores, type NoArvore } from "../dados/setores";

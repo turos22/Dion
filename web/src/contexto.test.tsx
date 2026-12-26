@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { criarQueryClient } from "./dados/queryClient";
 import { Sessao, criarCliente, type ArmazenamentoSessao } from "@dion/api";
-import { abrirBanco, Cache, Fila, Rede } from "@dion/offline";
+import { abrirArmazemIdb, Cache, Fila, RedeNavegador } from "@dion/offline";
 import { DionProvider, useDion } from "./contexto";
 
 function Sonda() {
@@ -25,15 +25,15 @@ describe("DionProvider", () => {
     };
     const fetchFn = vi.fn() as unknown as typeof fetch;
     const sessao = new Sessao(armazenamento, "/api/v1", fetchFn);
-    const banco = await abrirBanco(`t-${crypto.randomUUID()}`);
+    const banco = await abrirArmazemIdb(`t-${crypto.randomUUID()}`);
     render(
       <DionProvider
         deps={{
           sessao,
           cliente: criarCliente(sessao, "/api/v1", fetchFn),
           cache: new Cache(banco),
-          fila: new Fila(banco, async () => "ok"),
-          rede: new Rede(),
+          fila: new Fila(banco, async () => "ok", () => crypto.randomUUID()),
+          rede: new RedeNavegador(),
           queryClient: criarQueryClient({ retry: false }),
         }}
       >
@@ -55,15 +55,15 @@ describe("DionProvider", () => {
     }) as unknown as typeof fetch;
     const armazenamento: ArmazenamentoSessao = { lerRenovacao: async () => "r0", gravarRenovacao: async () => {}, limpar: async () => {} };
     const sessao = new Sessao(armazenamento, "/api/v1", fetchFn);
-    const banco = await abrirBanco(`t-${crypto.randomUUID()}`);
+    const banco = await abrirArmazemIdb(`t-${crypto.randomUUID()}`);
     const cache = new Cache(banco);
     const enviar = vi.fn(async () => "ok" as const);
-    const fila = new Fila(banco, enviar);
+    const fila = new Fila(banco, enviar, () => crypto.randomUUID());
     await cache.gravar("dono", "A");
     await cache.gravar("hoje", { x: 1 });
     await fila.adicionar("criar_tarefa", { nome: "da A" });
     render(
-      <DionProvider deps={{ sessao, cliente: criarCliente(sessao, "http://teste/api/v1", fetchFn), cache, fila, rede: new Rede(), queryClient: criarQueryClient({ retry: false }) }}>
+      <DionProvider deps={{ sessao, cliente: criarCliente(sessao, "http://teste/api/v1", fetchFn), cache, fila, rede: new RedeNavegador(), queryClient: criarQueryClient({ retry: false }) }}>
         <Sonda />
       </DionProvider>,
     );
@@ -81,14 +81,14 @@ describe("DionProvider", () => {
     }) as unknown as typeof fetch;
     const armazenamento: ArmazenamentoSessao = { lerRenovacao: async () => "r0", gravarRenovacao: async () => {}, limpar: async () => {} };
     const sessao = new Sessao(armazenamento, "/api/v1", fetchFn);
-    const banco = await abrirBanco(`t-${crypto.randomUUID()}`);
+    const banco = await abrirArmazemIdb(`t-${crypto.randomUUID()}`);
     const cache = new Cache(banco);
     const enviar = vi.fn(async () => "ok" as const);
-    const fila = new Fila(banco, enviar);
+    const fila = new Fila(banco, enviar, () => crypto.randomUUID());
     await cache.gravar("dono", "A");
     await fila.adicionar("criar_tarefa", { nome: "da A" });
     render(
-      <DionProvider deps={{ sessao, cliente: criarCliente(sessao, "http://teste/api/v1", fetchFn), cache, fila, rede: new Rede(), queryClient: criarQueryClient({ retry: false }) }}>
+      <DionProvider deps={{ sessao, cliente: criarCliente(sessao, "http://teste/api/v1", fetchFn), cache, fila, rede: new RedeNavegador(), queryClient: criarQueryClient({ retry: false }) }}>
         <Sonda />
       </DionProvider>,
     );

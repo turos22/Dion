@@ -377,22 +377,26 @@ type Hora = string
 
 // Item defines model for Item.
 type Item struct {
-	Atrasada   bool               `json:"atrasada"`
-	Caminho    []string           `json:"caminho"`
-	Codigo     string             `json:"codigo"`
-	DiaDoPrazo bool               `json:"dia_do_prazo"`
-	DiaInteiro bool               `json:"dia_inteiro"`
-	Fim        *time.Time         `json:"fim"`
-	Hora       *Hora              `json:"hora"`
-	HoraFim    *Hora              `json:"hora_fim"`
-	Nome       string             `json:"nome"`
-	Ocorrencia *EstadoOcorrencia  `json:"ocorrencia"`
-	Prioridade Prioridade         `json:"prioridade"`
-	Progresso  int                `json:"progresso"`
-	SetorCor   *string            `json:"setor_cor"`
-	SetorId    openapi_types.UUID `json:"setor_id"`
-	SetorNome  string             `json:"setor_nome"`
-	TarefaId   openapi_types.UUID `json:"tarefa_id"`
+	Atrasada   bool       `json:"atrasada"`
+	Caminho    []string   `json:"caminho"`
+	Codigo     string     `json:"codigo"`
+	DiaDoPrazo bool       `json:"dia_do_prazo"`
+	DiaInteiro bool       `json:"dia_inteiro"`
+	Fim        *time.Time `json:"fim"`
+	Hora       *Hora      `json:"hora"`
+	HoraFim    *Hora      `json:"hora_fim"`
+
+	// Inicio Início com hora; na recorrência, o da ocorrência do dia (null se a regra não tem hora ou é dia inteiro).
+	Inicio               *time.Time         `json:"inicio"`
+	LembreteMinutosAntes *int               `json:"lembrete_minutos_antes"`
+	Nome                 string             `json:"nome"`
+	Ocorrencia           *EstadoOcorrencia  `json:"ocorrencia"`
+	Prioridade           Prioridade         `json:"prioridade"`
+	Progresso            int                `json:"progresso"`
+	SetorCor             *string            `json:"setor_cor"`
+	SetorId              openapi_types.UUID `json:"setor_id"`
+	SetorNome            string             `json:"setor_nome"`
+	TarefaId             openapi_types.UUID `json:"tarefa_id"`
 }
 
 // Janela defines model for Janela.

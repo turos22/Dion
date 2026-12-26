@@ -1,9 +1,8 @@
-import type { QueryClient } from "@tanstack/react-query";
-import type { Cache, Fila, ItemFila, Rede, ResultadoEnvio } from "@dion/offline";
+import type { Cache, Fila, ItemFila, FonteRede, ResultadoEnvio } from "@dion/offline";
 import { mapearErro, mapearResposta } from "@dion/offline";
-import { ErroApi, exigir } from "@dion/api";
-import type { Cliente } from "../contexto";
-import { CHAVES_TAREFAS } from "../dados/tarefas";
+import { ErroApi, exigir, type criarCliente } from "@dion/api";
+
+export type Cliente = ReturnType<typeof criarCliente>;
 
 export const INTERVALO_SINCRONIZACAO_MS = 60_000;
 
@@ -27,29 +26,31 @@ export function criarEnviar(cliente: Cliente) {
   };
 }
 
+export type AoEnviar = (info: { aposReconexao: boolean }) => Promise<unknown> | unknown;
+
 type Dependencias = {
   fila: Pick<Fila, "esvaziar" | "listar">;
-  rede: Pick<Rede, "online" | "aoMudar">;
-  queryClient: Pick<QueryClient, "invalidateQueries">;
+  rede: FonteRede;
+  aoEnviar: AoEnviar;
   intervaloMs?: number;
 };
 
 export type Sincronizacao = { parar: () => void; agora: () => Promise<void>; emCurso: () => Promise<unknown> };
 
 export async function garantirDono(cliente: Cliente, cache: Cache, fila: Pick<Fila, "limparTudo">): Promise<void> {
+  const epoca = cache.epoca();
   const eu = exigir(await cliente.GET("/eu"));
   if (!eu.id) throw new Error("usuário sem id");
+  // Cache limpo no meio (logout): não regravar o dono.
+  if (cache.epoca() !== epoca) return;
   const atual = (await cache.ler<string>("dono"))?.valor;
   if (atual && atual !== eu.id) await Promise.all([fila.limparTudo(), cache.limparTudo()]);
   await cache.gravar("dono", eu.id);
 }
 
-export function iniciarSincronizacao({ fila, rede, queryClient, intervaloMs = INTERVALO_SINCRONIZACAO_MS }: Dependencias): Sincronizacao {
+export function iniciarSincronizacao({ fila, rede, aoEnviar, intervaloMs = INTERVALO_SINCRONIZACAO_MS }: Dependencias): Sincronizacao {
   let ativo = true;
   let relogio: ReturnType<typeof setInterval> | null = null;
-
-  const invalidar = (extras: string[] = []) => Promise.all([...CHAVES_TAREFAS, ...extras].map((k) => queryClient.invalidateQueries({ queryKey: [k] }))).catch(() => undefined);
-
   let voo: Promise<unknown> = Promise.resolve();
 
   const sincronizar = async (aposReconexao: boolean) => {
@@ -58,8 +59,7 @@ export function iniciarSincronizacao({ fila, rede, queryClient, intervaloMs = IN
     voo = p.catch(() => undefined);
     const resumo = await p.catch(() => null);
     if (!ativo) return;
-    if (aposReconexao) await invalidar(["preferencias"]);
-    else if (resumo && resumo.enviados > 0) await invalidar();
+    if (aposReconexao || (resumo && resumo.enviados > 0)) await Promise.resolve(aoEnviar({ aposReconexao })).catch(() => undefined);
   };
 
   const armar = () => {

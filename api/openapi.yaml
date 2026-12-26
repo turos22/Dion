@@ -949,6 +949,12 @@ components:
         ocorrencia: { allOf: [{ $ref: "#/components/schemas/EstadoOcorrencia" }], nullable: true }
         progresso: { type: integer, minimum: 0, maximum: 100 }
         fim: { type: string, format: date-time, nullable: true }
+        inicio:
+          type: string
+          format: date-time
+          nullable: true
+          description: Início com hora; na recorrência, o da ocorrência do dia (null se a regra não tem hora ou é dia inteiro).
+        lembrete_minutos_antes: { type: integer, minimum: 0, nullable: true }
     Hoje:
       type: object
       required: [data, atrasadas, do_dia]

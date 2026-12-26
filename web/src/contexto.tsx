@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { Sessao, criarCliente } from "@dion/api";
-import type { Cache, Fila, Rede } from "@dion/offline";
-import { garantirDono, iniciarSincronizacao, type Sincronizacao } from "./offline/sincronizar";
+import type { Cache, Fila, FonteRede } from "@dion/offline";
+import { garantirDono, iniciarSincronizacao, type Sincronizacao } from "@dion/nucleo";
+import { CHAVES_TAREFAS } from "./dados/tarefas";
 
 export type Cliente = ReturnType<typeof criarCliente>;
 
@@ -11,7 +12,7 @@ export type Dependencias = {
   cliente: Cliente;
   cache: Cache;
   fila: Fila;
-  rede: Rede;
+  rede: FonteRede;
   queryClient: QueryClient;
 };
 
@@ -84,7 +85,12 @@ export function DionProvider({ deps, children }: { deps: Dependencias; children:
         return;
       }
       if (!ativo) return;
-      sincronizacao.current = iniciarSincronizacao({ fila: deps.fila, rede: deps.rede, queryClient: deps.queryClient });
+      sincronizacao.current = iniciarSincronizacao({
+        fila: deps.fila,
+        rede: deps.rede,
+        aoEnviar: ({ aposReconexao }) =>
+          Promise.all([...CHAVES_TAREFAS, ...(aposReconexao ? ["preferencias"] : [])].map((k) => deps.queryClient.invalidateQueries({ queryKey: [k] }))),
+      });
     };
     void verificar();
     return () => {

@@ -4,7 +4,7 @@ import { AvisoOffline } from "../comum/AvisoOffline";
 import { BarraProgresso } from "../comum/BarraProgresso";
 import { Codigo } from "../comum/Codigo";
 import { Confirmacao } from "../comum/Confirmacao";
-import { hojeNoFuso } from "../datas";
+import { hojeNoFuso } from "@dion/nucleo";
 import { useOnline } from "../dados/leitura";
 import { usePreferencias } from "../dados/preferencias";
 import { useCorDoSetor, useSetores } from "../dados/setores";

@@ -1,0 +1,9 @@
+[Unit]
+Description=Backup diário do Postgres do Dion
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/dion
+ExecStart=/usr/bin/bash /srv/dion/backup.sh /srv/dion/backups

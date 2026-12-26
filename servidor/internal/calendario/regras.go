@@ -34,6 +34,8 @@ type Item struct {
 	Ocorrencia    *tarefas.EstadoOcorrencia
 	Progresso     int
 	Fim           *time.Time
+	Inicio        *time.Time
+	Lembrete      *int
 }
 
 func horaLocal(t time.Time, loc *time.Location) *datas.HoraDoDia {
@@ -49,7 +51,7 @@ func itemBase(c Candidata) Item {
 		TarefaID: t.ID, Codigo: t.Codigo, Nome: t.Nome, Caminho: c.Caminho,
 		SetorID: t.SetorID, SetorNome: c.Setor.Nome, SetorCor: c.Setor.Cor,
 		Prioridade: t.Prioridade, DiaInteiro: t.DiaInteiro, Progresso: t.Progresso,
-		Fim: t.PeriodoEfetivo.Fim,
+		Fim: t.PeriodoEfetivo.Fim, Lembrete: t.LembreteMinutosAntes,
 	}
 }
 
@@ -67,9 +69,16 @@ func AparecemNoDia(c Candidata, d datas.Data, loc *time.Location) (Item, bool) {
 		it.Ocorrencia = &estado
 		it.Hora, it.HoraFim = r.Hora, r.HoraFim
 		it.DiaInteiro = r.Hora == nil
+		if r.Hora != nil {
+			i := time.Date(d.Ano, d.Mes, d.Dia, r.Hora.Hora, r.Hora.Minuto, 0, 0, loc)
+			it.Inicio = &i
+		}
 		return it, true
 	}
 	p := t.PeriodoEfetivo
+	if !t.DiaInteiro {
+		it.Inicio = p.Inicio
+	}
 	switch {
 	case p.Inicio != nil && p.Fim != nil:
 		di, df := datas.DeInstante(*p.Inicio, loc), datas.DeInstante(*p.Fim, loc)

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { abrirBanco, Fila } from "@dion/offline";
+import { abrirArmazemIdb, Fila } from "@dion/offline";
 import { armazenamentoFalso, montar, resposta, simularLargura } from "../testes/montar";
 
 type Rota = (req: Request) => Response | Promise<Response>;
@@ -79,8 +79,8 @@ describe("Configuracoes", () => {
 
   it("SairComEnvioEmVoo: espera o esvaziar em andamento antes de limpar", async () => {
     const { fetchFn } = servidor();
-    const banco = await abrirBanco(`teste-${crypto.randomUUID()}`);
-    await new Fila(banco, async () => "ok").adicionar("criar_tarefa", { nome: "x" });
+    const banco = await abrirArmazemIdb(`teste-${crypto.randomUUID()}`);
+    await new Fila(banco, async () => "ok", () => crypto.randomUUID()).adicionar("criar_tarefa", { nome: "x" });
     let liberar!: () => void;
     const enviar = vi.fn(() => new Promise<"ok">((r) => (liberar = () => r("ok"))));
     const { router, deps } = await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"), banco, enviar);
@@ -96,9 +96,9 @@ describe("Configuracoes", () => {
 
   it("SairComFila: com itens pendentes pede confirmação e depois esvazia a fila", async () => {
     const { fetchFn } = servidor();
-    const banco = await abrirBanco(`teste-${crypto.randomUUID()}`);
+    const banco = await abrirArmazemIdb(`teste-${crypto.randomUUID()}`);
     const { router } = await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"), banco);
-    const fila = new Fila(banco, async () => "ok");
+    const fila = new Fila(banco, async () => "ok", () => crypto.randomUUID());
     await fila.adicionar("criar_tarefa", { nome: "x" });
     await fila.adicionar("criar_tarefa", { nome: "y" });
     await waitFor(async () => expect((await fila.listar()).length).toBe(2));
@@ -125,7 +125,7 @@ describe("Configuracoes", () => {
 
   it("TemaNoInicio: tema guardado no cache é aplicado ao iniciar", async () => {
     const { aplicarTemaDoCache } = await import("../tema/aplicar");
-    const banco = await abrirBanco(`teste-${crypto.randomUUID()}`);
+    const banco = await abrirArmazemIdb(`teste-${crypto.randomUUID()}`);
     const { Cache } = await import("@dion/offline");
     const cache = new Cache(banco);
     await cache.gravar("preferencias", { ...PREFS, tema: "escuro" });

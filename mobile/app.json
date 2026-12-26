@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Dion",
+    "slug": "dion",
+    "scheme": "dion",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icone.png",
+    "splash": { "image": "./assets/splash.png", "resizeMode": "contain", "backgroundColor": "#1F4FE0" },
+    "android": {
+      "package": "dev.dion.app",
+      "adaptiveIcon": { "foregroundImage": "./assets/icone-adaptativo.png", "backgroundColor": "#1F4FE0" },
+      "blockedPermissions": ["android.permission.SCHEDULE_EXACT_ALARM", "android.permission.USE_EXACT_ALARM"]
+    },
+    "plugins": ["expo-router", "expo-sqlite", "expo-secure-store", "expo-notifications", "./plugins/assinatura", "./plugins/rede"]
+  }
+}

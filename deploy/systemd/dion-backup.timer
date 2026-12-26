@@ -1,0 +1,12 @@
+# Instalação: copiar os dois arquivos para /etc/systemd/system/ e rodar
+#   systemctl daemon-reload && systemctl enable --now dion-backup.timer
+# Sem systemd, equivalente em cron (root): 30 3 * * * /srv/dion/backup.sh /srv/dion/backups
+[Unit]
+Description=Backup do Dion às 03:30
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

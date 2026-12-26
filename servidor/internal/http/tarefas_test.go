@@ -1,8 +1,8 @@
 package http
 
 import (
-	"strings"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -195,5 +195,52 @@ func TestHojeAtrasadaTemFim(t *testing.T) {
 	fim, ok := atr[0].(map[string]any)["fim"].(string)
 	if !ok || !strings.HasPrefix(fim, "2020-01-0") {
 		t.Fatalf("fim: %v", atr[0])
+	}
+}
+
+func TestMesTrazInicioELembrete(t *testing.T) {
+	c := novoCenario(t)
+	a := c.entrarComConta()
+	setor := c.criarSetor(a, "ACT")
+	c.criarTarefa(a, map[string]any{"setor_id": setor, "nome": "Dentista", "dia_inteiro": false,
+		"inicio": "2026-12-10T13:00:00Z", "fim": "2026-12-10T14:00:00Z", "lembrete_minutos_antes": 30})
+	c.criarTarefa(a, map[string]any{"setor_id": setor, "nome": "Remédio", "dia_inteiro": false, "lembrete_minutos_antes": 5,
+		"recorrencia": map[string]any{"frequencia": "diaria", "intervalo": 1, "inicio": "2026-12-01", "hora": "08:00"}})
+	c.criarTarefa(a, map[string]any{"setor_id": setor, "nome": "Inteiro", "dia_inteiro": true, "inicio_dia": "2026-12-10", "fim_dia": "2026-12-10"})
+	st, b := c.chamarCru("GET", "/calendario/mes/2026/12", a, "", nil)
+	if st != 200 {
+		t.Fatalf("%d %s", st, b)
+	}
+	var dias []struct {
+		Data  string           `json:"data"`
+		Itens []map[string]any `json:"itens"`
+	}
+	if err := json.Unmarshal(b, &dias); err != nil {
+		t.Fatal(err)
+	}
+	porNome := map[string]map[string]any{}
+	for _, d := range dias {
+		if d.Data == "2026-12-10" {
+			for _, it := range d.Itens {
+				porNome[it["nome"].(string)] = it
+			}
+		}
+	}
+	instante := func(v any) time.Time {
+		s, _ := v.(string)
+		x, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			t.Fatalf("inicio inválido: %v", v)
+		}
+		return x
+	}
+	if d := porNome["Dentista"]; !instante(d["inicio"]).Equal(time.Date(2026, 12, 10, 13, 0, 0, 0, time.UTC)) || d["lembrete_minutos_antes"] != float64(30) {
+		t.Fatalf("Dentista: %v", d)
+	}
+	if r := porNome["Remédio"]; !instante(r["inicio"]).Equal(time.Date(2026, 12, 10, 11, 0, 0, 0, time.UTC)) || r["lembrete_minutos_antes"] != float64(5) {
+		t.Fatalf("Remédio: %v", r)
+	}
+	if i := porNome["Inteiro"]; i["inicio"] != nil || i["lembrete_minutos_antes"] != nil {
+		t.Fatalf("Inteiro: %v", i)
 	}
 }
