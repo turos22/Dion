@@ -152,7 +152,7 @@ func TestURLAutorizacao(t *testing.T) {
 func TestRetornoGravaEEstadoUnico(t *testing.T) {
 	a := novoAmbienteInteg(t)
 	ctx := context.Background()
-	if _, err := a.pool.Exec(ctx, `INSERT INTO google_eventos (usuario_id, evento_id, hash) VALUES ($1, 'velho', 'h')`, a.u); err != nil {
+	if _, err := a.pool.Exec(ctx, `INSERT INTO google_eventos (usuario_id, evento_id, hash, data) VALUES ($1, 'velho', 'h', '2026-12-26')`, a.u); err != nil {
 		t.Fatal(err)
 	}
 	bruta, _ := a.integ.URLAutorizacao(ctx, a.u, "dion://integracoes")
@@ -245,7 +245,7 @@ func TestDesconectar(t *testing.T) {
 	a := novoAmbienteInteg(t)
 	ctx := context.Background()
 	conectar(t, a)
-	_, _ = a.pool.Exec(ctx, `INSERT INTO google_eventos (usuario_id, evento_id, hash) VALUES ($1, 'e', 'h')`, a.u)
+	_, _ = a.pool.Exec(ctx, `INSERT INTO google_eventos (usuario_id, evento_id, hash, data) VALUES ($1, 'e', 'h', '2026-12-26')`, a.u)
 	a.cliente.errRevogar = errors.New("falhou")
 	if err := a.integ.Desconectar(ctx, a.u); err != nil {
 		t.Fatal(err)

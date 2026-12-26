@@ -128,13 +128,27 @@ func (c *Consulta) Mes(ctx context.Context, usuarioID uuid.UUID, ano int, mes ti
 	if err != nil {
 		return nil, err
 	}
+	ini := datas.Data{Ano: ano, Mes: mes, Dia: 1}
+	return porDia(cs, ini, ini.Somar(31).Somar(-ini.Somar(31).Dia), loc), nil
+}
+
+// Intervalo devolve os itens de cada dia entre de e ate (inclusive); dias vazios ficam fora.
+func (c *Consulta) Intervalo(ctx context.Context, usuarioID uuid.UUID, de, ate datas.Data) (map[datas.Data][]Item, *time.Location, error) {
+	cs, loc, err := c.candidatas(ctx, usuarioID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return porDia(cs, de, ate, loc), loc, nil
+}
+
+func porDia(cs []Candidata, de, ate datas.Data, loc *time.Location) map[datas.Data][]Item {
 	r := map[datas.Data][]Item{}
-	for d := (datas.Data{Ano: ano, Mes: mes, Dia: 1}); d.Mes == mes; d = d.Somar(1) {
+	for d := de; !ate.Antes(d); d = d.Somar(1) {
 		if itens := doDia(cs, d, loc); len(itens) > 0 {
 			r[d] = itens
 		}
 	}
-	return r, nil
+	return r
 }
 
 func (c *Consulta) Hoje(ctx context.Context, usuarioID uuid.UUID) (Hoje, error) {
