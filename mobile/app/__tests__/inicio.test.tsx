@@ -1,3 +1,4 @@
+import { Text } from "react-native";
 import { act, cleanup, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import * as SecureStore from "expo-secure-store";
 import { Cache } from "@dion/offline";
@@ -19,7 +20,7 @@ const montarHoje = () => ({
   ],
   do_dia: [
     item({ tarefa_id: "d1", codigo: "ACT-42", nome: "Revisar migração", dia_inteiro: false, hora: "09:00", caminho: ["Paeeon Web"], progresso: 60 }),
-    item({ tarefa_id: "d2", codigo: "SYS-7", nome: "Conferir cobrança", setor_cor: "#EA580C" }),
+    item({ tarefa_id: "d2", codigo: "SYS-7", nome: "Conferir cobrança", setor_id: "s2", setor_nome: "B", setor_cor: "#EA580C" }),
     item({ tarefa_id: "d3", codigo: "FAC-12", nome: "Rotina de estudo", ocorrencia: "pendente" }),
   ],
 });
@@ -39,7 +40,7 @@ function servidor(rotasExtra: Record<string, Rota> = {}, hoje = montarHoje()) {
     const extra = rotasExtra[`${metodo} ${caminho}`];
     if (extra) return extra(url);
     if (caminho === "/auth/renovar") return json(200, { acesso: "a", renovacao: "r1" });
-    if (caminho === "/eu") return json(200, { id: "u1", email: "a@b.com" });
+    if (caminho === "/eu") return json(200, { id: "u1", nome: "Arthur Orosco", email: "a@b.com" });
     if (caminho === "/hoje") return json(200, hoje);
     if (caminho === "/em-aberto") return json(200, [item({ tarefa_id: "e1", codigo: "ACT-5", nome: "Folha solta" })]);
     if (caminho === "/preferencias") return json(200, { fuso: "America/Sao_Paulo", resumo_ativo: false, resumo_horario: "08:00", tema: "sistema" });
@@ -57,7 +58,7 @@ function semRede() {
 async function montar() {
   await gravarUrlServidor("https://dion.exemplo.com");
   await SecureStore.setItemAsync("dion.renovacao", "r0");
-  const todas = { ...rotas(), "(abas)/inicio": require("../(abas)/inicio") };
+  const todas = { ...rotas(), "(abas)/inicio": require("../(abas)/inicio"), "tarefa/[id]": () => <Text>detalhe</Text> };
   return renderRouter(todas, { initialUrl: "/inicio" });
 }
 
@@ -96,14 +97,13 @@ describe("Inicio", () => {
     expect(chamadas.some((c) => /\/tarefas\/\w+$/.test(c.url) && c.metodo === "GET")).toBe(false);
   });
 
-  it("Em aberto é recolhível e os contadores aparecem no cabeçalho", async () => {
+  it("Em aberto é recolhível", async () => {
     servidor();
     await montar();
     await screen.findByText("Revisar migração");
     expect(screen.queryByText("Folha solta")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Em aberto (1)" }));
     expect(await screen.findByText("Folha solta")).toBeTruthy();
-    expect(within(screen.getByTestId("kpi-em aberto")).getByText("1")).toBeTruthy();
   });
 
   it("OfflineLeCache: remount offline mostra os mesmos itens e o aviso", async () => {
@@ -134,6 +134,7 @@ describe("Inicio", () => {
     await montar();
     const d3 = await linhaDe("d3");
     await fireEvent.press(within(d3).getByRole("button", { name: /marcar como feita/i }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
     expect(await within(await linhaDe("d3")).findByText("pendente de envio")).toBeTruthy();
     const { Fila } = require("@dion/offline");
     const itens = await new Fila(armazem, async () => "ok", () => "x").listar();
@@ -154,7 +155,8 @@ describe("Inicio", () => {
     });
     await montar();
     const d2 = await linhaDe("d2");
-    await fireEvent.press(within(d2).getByRole("button", { name: /concluir/i }));
+    await fireEvent.press(within(d2).getByRole("button", { name: /^concluir/i }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
     expect(await screen.findByText("2 subtarefas abertas")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(n).toBe(2));
@@ -189,7 +191,8 @@ describe("Inicio", () => {
     );
     await montar();
     const a1 = await linhaDe("a1");
-    await fireEvent.press(within(a1).getByRole("button", { name: /concluir/i }));
+    await fireEvent.press(within(a1).getByRole("button", { name: /^concluir/i }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(concluiu).toBe(true));
     expect(put).toBe(false);
   });
@@ -223,5 +226,48 @@ describe("Inicio", () => {
     ) as unknown as typeof fetch;
     await montar();
     expect(await within(await linhaDe("a1")).findByText("venceu ontem")).toBeTruthy();
+  });
+
+  it("Saudacao: nome vindo de /eu e resumo do dia", async () => {
+    servidor();
+    await montar();
+    expect(await screen.findByText(/^(Bom dia|Boa tarde|Boa noite), Arthur$/)).toBeTruthy();
+    expect(screen.getByText("3 para hoje · 2 atrasadas")).toBeTruthy();
+  });
+
+  it("SecoesColoridasPorArea: cor da seção e itens agrupados por área", async () => {
+    servidor();
+    await montar();
+    const atrasadas = await screen.findByRole("header", { name: "Atrasadas" });
+    expect(atrasadas.props.style).toMatchObject({ color: "#DC2626" });
+    expect(screen.getByRole("header", { name: "Para hoje" }).props.style).toMatchObject({ color: "#1F4FE0" });
+    const s1 = screen.getByTestId("grupo-Para hoje-s1");
+    expect(within(s1).getByText("Revisar migração")).toBeTruthy();
+    expect(within(s1).getByText("Rotina de estudo")).toBeTruthy();
+    expect(within(s1).queryByText("Conferir cobrança")).toBeNull();
+    const s2 = screen.getByTestId("grupo-Para hoje-s2");
+    expect(within(s2).getByText("B")).toBeTruthy();
+    expect(within(s2).getByText("Conferir cobrança")).toBeTruthy();
+  });
+
+  it("TocarAbreDetalhe: tocar na linha navega para a tarefa", async () => {
+    servidor();
+    await montar();
+    await fireEvent.press(await screen.findByRole("button", { name: "Abrir Revisar migração" }));
+    expect(screen).toHavePathname("/tarefa/d1");
+  });
+
+  it("CheckboxConfirma: cancelar não chama a API, confirmar chama", async () => {
+    const { chamadas } = servidor({ "POST /tarefas/d2/concluir": () => json(200, { id: "d2" }) });
+    await montar();
+    const concluir = () => chamadas.filter((c) => c.metodo === "POST" && c.url.includes("/concluir"));
+    await fireEvent.press(within(await linhaDe("d2")).getByRole("button", { name: /^concluir/i }));
+    expect(await screen.findByText("Concluir SYS-7?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByText("Concluir SYS-7?")).toBeNull();
+    expect(concluir()).toHaveLength(0);
+    await fireEvent.press(within(await linhaDe("d2")).getByRole("button", { name: /^concluir/i }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(concluir()).toHaveLength(1));
   });
 });

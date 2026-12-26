@@ -3,7 +3,9 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { dataLonga, diasEntre, textoVenceu } from "@dion/nucleo";
+import { COR_SECAO, dataLonga, diasEntre, textoVenceu } from "@dion/nucleo";
+import { Codigo } from "../../src/comum/Codigo";
+import { agrupar, resumo, saudacao } from "../../src/inicio/inicio";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { PainelFila } from "../../src/comum/PainelFila";
 import { Confirmacao } from "../../src/comum/Confirmacao";
@@ -13,17 +15,19 @@ import { useDion } from "../../src/contexto";
 import { useEmAberto, type Item } from "../../src/dados/emAberto";
 import { diaDoPrazo, useHoje } from "../../src/dados/hoje";
 import { useOnline } from "../../src/dados/leitura";
-import { usePreferencias } from "../../src/dados/preferencias";
+import { useEu, usePreferencias } from "../../src/dados/preferencias";
 import { useCorDoSetor } from "../../src/dados/setores";
 import { useConclusao, useCriacoesPendentes, useFilaPendente } from "../../src/dados/tarefas";
 import { RAIO, useTema } from "../../src/tema";
 
-function Contador({ n, rotulo }: { n: number; rotulo: string }) {
+type Marcacao = { item: Item; atrasada: boolean };
+
+function CabecalhoArea({ nome, prefixo, cor }: { nome: string; prefixo: string; cor: string }) {
   const t = useTema();
   return (
-    <View testID={`kpi-${rotulo}`} style={{ flex: 1, backgroundColor: "rgba(255,255,255,0.14)", borderRadius: RAIO, padding: 8 }}>
-      <Text style={{ color: t.textoTopo, fontSize: 18, fontWeight: "700" }}>{n}</Text>
-      <Text style={{ color: t.textoTopo, fontSize: 11 }}>{rotulo}</Text>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, marginBottom: 2 }}>
+      <Codigo codigo={prefixo} cor={cor} />
+      <Text style={{ color: t.texto2, fontSize: 12, fontWeight: "600" }}>{nome}</Text>
     </View>
   );
 }
@@ -36,6 +40,7 @@ export default function Inicio() {
   const { queryClient } = useDion();
   const hoje = useHoje();
   const prefs = usePreferencias();
+  const eu = useEu().data;
   const emAberto = useEmAberto();
   const corDoSetor = useCorDoSetor();
   const online = useOnline();
@@ -43,6 +48,7 @@ export default function Inicio() {
   const criacoes = useCriacoesPendentes();
   const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
   const [aberto, setAberto] = useState(false);
+  const [aConfirmar, setAConfirmar] = useState<Marcacao | null>(null);
   const [atualizando, setAtualizando] = useState(false);
 
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
@@ -82,6 +88,13 @@ export default function Inicio() {
   const abertos = emAberto.data?.dados ?? [];
   const hora = (i: Item) => (i.dia_inteiro || !i.hora ? "" : i.hora);
   const pai = (i: Item) => i.caminho[i.caminho.length - 1];
+  const abrir = (i: Item) => () => router.push(`/tarefa/${i.tarefa_id}`);
+  const recorrente = (m: Marcacao) => !m.atrasada && m.item.ocorrencia != null;
+  const confirmarMarcacao = () => {
+    const m = aConfirmar;
+    setAConfirmar(null);
+    if (m) void marcar(m.item, dados.data, m.atrasada);
+  };
   const pendenteOc = (i: Item) => pendentes.has(`${i.tarefa_id}|${dados.data}`);
 
   return (
@@ -93,14 +106,10 @@ export default function Inicio() {
       >
         <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16 }}>
           <Text accessibilityRole="header" style={{ color: t.textoTopo, fontSize: 20, fontWeight: "700" }}>
-            Hoje
+            {saudacao(fuso, eu?.nome)}
           </Text>
-          <Text style={{ color: t.textoTopo2, fontSize: 12 }}>{dataLonga(dados.data)}</Text>
-          <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
-            <Contador n={dados.do_dia.length} rotulo="para hoje" />
-            <Contador n={dados.atrasadas.length} rotulo="atrasadas" />
-            <Contador n={abertos.length} rotulo="em aberto" />
-          </View>
+          <Text style={{ color: t.textoTopo, fontSize: 14, marginTop: 2 }}>{resumo(dados.do_dia.length, dados.atrasadas.length)}</Text>
+          <Text style={{ color: t.textoTopo2, fontSize: 12, marginTop: 2 }}>{dataLonga(dados.data)}</Text>
           {leitura.desatualizado && leitura.gravadoEm != null && (
             <Text style={{ color: t.textoTopo2, fontSize: 12, marginTop: 8 }}>
               Dados salvos às {new Intl.DateTimeFormat("pt-BR", { timeZone: fuso, hour: "2-digit", minute: "2-digit" }).format(leitura.gravadoEm)}
@@ -117,16 +126,21 @@ export default function Inicio() {
           )}
           {dados.atrasadas.length > 0 && (
             <>
-              <Secao titulo="Atrasadas" contagem={dados.atrasadas.length} variante="atrasada" />
-              <View style={{ backgroundColor: t.fundoAtrasada, borderColor: t.bordaAtrasada, borderWidth: 1, borderRadius: RAIO, paddingHorizontal: 10 }}>
-                {dados.atrasadas.map((i) => {
-                  const prazo = diaDoPrazo(fuso, i);
-                  const meta = prazo ? textoVenceu(diasEntre(prazo, dados.data)) : "atrasada";
-                  return (
-                    <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onMarcar={() => void marcar(i, dados.data, true)} />
-                  );
-                })}
-              </View>
+              <Secao titulo="Atrasadas" contagem={dados.atrasadas.length} variante="atrasada" cor={COR_SECAO.atrasadas} />
+              {agrupar(dados.atrasadas).map((g) => (
+                <View key={g.id} testID={`grupo-Atrasadas-${g.id}`}>
+                  <CabecalhoArea nome={g.nome} prefixo={g.prefixo} cor={corDe(g.itens[0]!)} />
+                  <View style={{ backgroundColor: t.fundoAtrasada, borderColor: t.bordaAtrasada, borderWidth: 1, borderRadius: RAIO, paddingHorizontal: 10 }}>
+                    {g.itens.map((i) => {
+                      const prazo = diaDoPrazo(fuso, i);
+                      const meta = prazo ? textoVenceu(diasEntre(prazo, dados.data)) : "atrasada";
+                      return (
+                        <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onAbrir={abrir(i)} onMarcar={() => setAConfirmar({ item: i, atrasada: true })} />
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
             </>
           )}
           {criacoes.length > 0 && (
@@ -140,17 +154,23 @@ export default function Inicio() {
               ))}
             </>
           )}
-          <Secao titulo="Para hoje" contagem={dados.do_dia.length} />
-          {dados.do_dia.map((i) => (
-            <LinhaItem
-              key={i.tarefa_id}
-              item={i}
-              cor={corDe(i)}
-              meta={[hora(i), pai(i)].filter(Boolean).join(" · ")}
-              pendente={pendenteOc(i)}
-              offline={!online}
-              onMarcar={() => void marcar(i, dados.data)}
-            />
+          <Secao titulo="Para hoje" contagem={dados.do_dia.length} cor={COR_SECAO.hoje} />
+          {agrupar(dados.do_dia).map((g) => (
+            <View key={g.id} testID={`grupo-Para hoje-${g.id}`}>
+              <CabecalhoArea nome={g.nome} prefixo={g.prefixo} cor={corDe(g.itens[0]!)} />
+              {g.itens.map((i) => (
+                <LinhaItem
+                  key={i.tarefa_id}
+                  item={i}
+                  cor={corDe(i)}
+                  meta={[hora(i), pai(i)].filter(Boolean).join(" · ")}
+                  pendente={pendenteOc(i)}
+                  offline={!online}
+                  onAbrir={abrir(i)}
+                  onMarcar={() => setAConfirmar({ item: i, atrasada: false })}
+                />
+              ))}
+            </View>
           ))}
           <Pressable
             accessibilityRole="button"
@@ -158,11 +178,11 @@ export default function Inicio() {
             onPress={() => setAberto((a) => !a)}
             style={{ marginTop: 16, paddingVertical: 10, borderRadius: RAIO, backgroundColor: t.superficieSuave, alignItems: "center" }}
           >
-            <Text style={{ color: t.texto, fontWeight: "600" }}>{`Em aberto (${abertos.length})`}</Text>
+            <Text style={{ color: COR_SECAO.emAberto, fontWeight: "600" }}>{`Em aberto (${abertos.length})`}</Text>
           </Pressable>
           {aberto &&
             abertos.map((i) => (
-              <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} meta={pai(i) ?? ""} pendente={pendenteOc(i)} offline={!online} onMarcar={() => void marcar(i, dados.data)} />
+              <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} meta={pai(i) ?? ""} pendente={pendenteOc(i)} offline={!online} onAbrir={abrir(i)} onMarcar={() => setAConfirmar({ item: i, atrasada: false })} />
             ))}
         </View>
       </ScrollView>
@@ -174,6 +194,14 @@ export default function Inicio() {
       >
         <Text style={{ color: "#FFFFFF", fontSize: 28, lineHeight: 30 }}>+</Text>
       </Pressable>
+      {aConfirmar && (
+        <Confirmacao
+          titulo={recorrente(aConfirmar) ? `Marcar ${aConfirmar.item.codigo} como feita?` : `Concluir ${aConfirmar.item.codigo}?`}
+          itens={[aConfirmar.item.nome]}
+          onConfirmar={confirmarMarcacao}
+          onCancelar={() => setAConfirmar(null)}
+        />
+      )}
       {pedido && (
         <Confirmacao
           titulo={`Concluir ${pedido.item.codigo} mesmo assim?`}

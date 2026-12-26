@@ -26,6 +26,8 @@ describe("Tarefa", () => {
     expect(await screen.findByText("Activit › ACT-0 Pai")).toBeTruthy();
     expect(screen.getByText("Período efetivo: 01/12 – 31/12")).toBeTruthy();
     expect(screen.getByText("Metas 1/2")).toBeTruthy();
+    expect(screen.queryByDisplayValue("Porque sim")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Reflexão" }));
     expect(screen.getByDisplayValue("Porque sim")).toBeTruthy();
     expect(await screen.findByText("Categorias: Estudo")).toBeTruthy();
     expect(await screen.findByText("Origem: Reunião")).toBeTruthy();
@@ -66,7 +68,8 @@ describe("Tarefa", () => {
             }),
     });
     await abrir("/tarefa/t1");
-    await fireEvent.changeText(await screen.findByLabelText("Data de fim"), "2026-12-15");
+    expect(await screen.findByDisplayValue("31/12/2026")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Data de fim"), "15122026");
     await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
     expect(await screen.findByText("Ajustar o período das subtarefas?")).toBeTruthy();
     expect(screen.getByText("ACT-2 · Filho: 20/12–25/12 → 15/12–15/12")).toBeTruthy();
@@ -147,13 +150,15 @@ describe("Tarefa", () => {
     await waitFor(() => expect(chamadas.some((c) => c.metodo === "POST" && c.url.endsWith("/reabrir"))).toBe(true));
   });
 
-  it("MarcarMeta: tocar a meta envia as metas com ela feita", async () => {
+  it("MarcarMeta: marcar a meta e salvar envia as metas com ela feita", async () => {
     const chamadas = servidor({
       "GET /tarefas/t1": () => json(200, tarefa({ metas: [{ id: "m1", texto: "Ler", feita: false, ordem: 0 }] })),
       "PATCH /tarefas/t1": () => json(200, tarefa()),
     });
     await abrir("/tarefa/t1");
     await fireEvent.press(await screen.findByRole("checkbox", { name: "Ler" }));
+    expect(patches(chamadas)).toHaveLength(0);
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
     expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ metas: [{ id: "m1", texto: "Ler", feita: true }] });
   });
@@ -172,5 +177,44 @@ describe("Tarefa", () => {
       expect(screen.getByRole("button", { name: nome }).props.accessibilityState).toMatchObject({ disabled: true });
     }
     expect(within(screen.getByTestId("tarefa")).getByText("Indisponível offline. Edite quando a conexão voltar.")).toBeTruthy();
+  });
+
+  it("AdicionarMeta: meta nova vai na lista inteira do PATCH", async () => {
+    const chamadas = servidor({
+      "GET /tarefas/t1": () => json(200, tarefa({ metas: [{ id: "m1", texto: "Ler", feita: true, ordem: 0 }] })),
+      "PATCH /tarefas/t1": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Nova meta"), "Resumir");
+    await fireEvent.press(screen.getByRole("button", { name: "Adicionar meta" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ metas: [{ id: "m1", texto: "Ler", feita: true }, { texto: "Resumir", feita: false }] });
+  });
+
+  it("RemoverMeta: remover e salvar manda a lista sem ela", async () => {
+    const chamadas = servidor({
+      "GET /tarefas/t1": () => json(200, tarefa({ metas: [{ id: "m1", texto: "Ler", feita: false }, { id: "m2", texto: "Resumir", feita: false }] })),
+      "PATCH /tarefas/t1": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Remover meta Ler" }));
+    expect(screen.queryByRole("checkbox", { name: "Ler" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ metas: [{ id: "m2", texto: "Resumir", feita: false }] });
+  });
+
+  it("ExcluirConfirma: cancelar não apaga, confirmar chama DELETE", async () => {
+    const chamadas = servidor({ "DELETE /tarefas/t1": () => json(204) });
+    await abrir("/tarefa/t1");
+    const deletes = () => chamadas.filter((c) => c.metodo === "DELETE");
+    await fireEvent.press(await screen.findByRole("button", { name: "Excluir" }));
+    expect(await screen.findByText("Excluir ACT-1?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(deletes()).toHaveLength(0);
+    await fireEvent.press(screen.getByRole("button", { name: "Excluir" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(deletes()).toHaveLength(1));
   });
 });

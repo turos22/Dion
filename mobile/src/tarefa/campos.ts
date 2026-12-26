@@ -1,5 +1,5 @@
-import { localNoFuso, type Formulario, type Janela, type Regra } from "@dion/nucleo";
-import type { Tarefa } from "../dados/tarefas";
+import { instanteNoFuso, localNoFuso, type Formulario, type Janela, type Regra } from "@dion/nucleo";
+import type { EntradaTarefa, Tarefa } from "../dados/tarefas";
 
 // Igual a deTarefa de web/src/tarefa/formulario.ts.
 export function limparRegra(r: Regra | null | undefined): Regra | null {
@@ -20,7 +20,7 @@ export function deTarefa(t: Tarefa, fuso: string): Formulario {
   };
 }
 
-export const ERRO_DATA = "Data inválida. Use AAAA-MM-DD.";
+export const ERRO_DATA = "Data inválida. Use dd/mm/aaaa.";
 export const ERRO_HORA = "Hora inválida. Use HH:MM.";
 
 export function dataValida(v: string): boolean {
@@ -38,15 +38,68 @@ export function separar(v: string): CamposData {
   return { data, hora };
 }
 
-// Junta data e hora em "AAAA-MM-DD" ou "AAAA-MM-DDTHH:MM"; devolve o erro se inválido.
+export function mascaraData(v: string): string {
+  const d = v.replace(/\D/g, "").slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/");
+}
+
+export function mascaraHora(v: string): string {
+  const d = v.replace(/\D/g, "").slice(0, 4);
+  return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+}
+
+export function deDataBr(v: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v.trim());
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2]}-${m[1]}`;
+  return dataValida(iso) ? iso : null;
+}
+
+export const paraDataBr = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
+
+// CamposData com data em dd/mm/aaaa, vindos de "AAAA-MM-DD" ou "AAAA-MM-DDTHH:MM".
+export function separarBr(v: string): CamposData {
+  const c = separar(v);
+  return { data: paraDataBr(c.data), hora: c.hora };
+}
+
+// Junta data dd/mm/aaaa e hora em "AAAA-MM-DD" ou "AAAA-MM-DDTHH:MM"; devolve o erro se inválido.
 export function juntar(c: CamposData, diaInteiro: boolean): { valor: string } | { erro: string } {
-  const data = c.data.trim();
+  const bruta = c.data.trim();
   const hora = c.hora.trim();
-  if (!data && (diaInteiro || !hora)) return { valor: "" };
-  if (!dataValida(data)) return { erro: ERRO_DATA };
+  if (!bruta && (diaInteiro || !hora)) return { valor: "" };
+  const data = deDataBr(bruta);
+  if (!data) return { erro: ERRO_DATA };
   if (diaInteiro) return { valor: data };
   if (!horaValida(hora)) return { erro: ERRO_HORA };
   return { valor: `${data}T${hora}` };
+}
+
+export function formularioVazio(): Formulario {
+  return {
+    nome: "", descricao: "", prioridade: "media", origem_id: "", categoria_ids: [], lembrete: "", motivo: "", como: "", porque: "",
+    dia_inteiro: true, datas_fixas: false, inicio: "", fim: "", recorrencia: null, janelas: [], metas: [],
+  };
+}
+
+// Corpo de criação só com o que foi preenchido.
+export function entradaDe(f: Formulario, setorId: string, fuso: string): EntradaTarefa {
+  const e: EntradaTarefa = { nome: f.nome.trim(), setor_id: setorId };
+  if (f.descricao.trim()) e.descricao = f.descricao;
+  if (f.prioridade !== "media") e.prioridade = f.prioridade;
+  for (const k of ["motivo", "como", "porque"] as const) if (f[k].trim()) e[k] = f[k];
+  if (f.metas.length > 0) e.metas = f.metas;
+  if (f.lembrete.trim()) e.lembrete_minutos_antes = Number(f.lembrete.trim());
+  if (f.dia_inteiro) {
+    const inicio = f.inicio || f.fim;
+    const fim = f.fim || f.inicio;
+    if (inicio) Object.assign(e, { dia_inteiro: true, inicio_dia: inicio, fim_dia: fim });
+  } else if (f.inicio || f.fim) {
+    e.dia_inteiro = false;
+    if (f.inicio) e.inicio = instanteNoFuso(f.inicio, fuso);
+    if (f.fim) e.fim = instanteNoFuso(f.fim, fuso);
+  }
+  return e;
 }
 
 export const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];

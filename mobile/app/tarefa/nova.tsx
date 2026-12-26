@@ -4,13 +4,13 @@ import { Tela } from "../../src/comum/Tela";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
-import { Botao, MensagemErro } from "../../src/comum/Botao";
-import { Campo } from "../../src/comum/Campo";
 import { useOnline } from "../../src/dados/leitura";
 import { usePreferencias } from "../../src/dados/preferencias";
 import { useArvore, useTodosSetores, type NoArvore } from "../../src/dados/setores";
-import { mensagemErroTarefa, useEdicaoTarefa, useUltimoSetor, type EntradaTarefa } from "../../src/dados/tarefas";
-import { ERRO_DATA, dataValida } from "../../src/tarefa/formulario";
+import { mensagemErroTarefa, useEdicaoTarefa, useUltimoSetor } from "../../src/dados/tarefas";
+import { entradaDe, formularioVazio } from "../../src/tarefa/campos";
+import { Formulario } from "../../src/tarefa/Formulario";
+import type { Formulario as Dados } from "@dion/nucleo";
 import { Opcoes } from "../../src/tarefa/Opcoes";
 import { useTema } from "../../src/tema";
 
@@ -42,24 +42,22 @@ export default function NovaTarefa() {
   const ultimo = useUltimoSetor();
   const prefs = usePreferencias();
   const { criar } = useEdicaoTarefa();
-  const [nome, setNome] = useState("");
+  const [inicial] = useState(formularioVazio);
   const [setorEscolhido, setSetor] = useState(params.setor ?? "");
-  const [data, setData] = useState("");
   const [pai, setPai] = useState(params.pai ?? "");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const fuso = prefs.data?.dados.fuso ?? "UTC";
 
   const ativos = (setores.data?.dados ?? []).filter((s) => !s.arquivado);
   const listaCarregada = (setores.data?.dados.length ?? 0) > 0;
   const padrao = ativos.find((s) => s.id === ultimo.data)?.id ?? (listaCarregada ? ativos[0]?.id : ultimo.data) ?? "";
   const setorId = setorEscolhido || padrao;
 
-  const enviar = async (detalhes: boolean) => {
+  const enviar = async (f: Dados, detalhes: boolean) => {
     setErro(null);
-    if (!nome.trim() || !setorId) return setErro("Informe o nome e o setor.");
-    if (data.trim() && !dataValida(data.trim())) return setErro(ERRO_DATA);
-    const corpo: EntradaTarefa = { nome: nome.trim(), setor_id: setorId };
-    if (data.trim()) Object.assign(corpo, { dia_inteiro: true, inicio_dia: data.trim(), fim_dia: data.trim() });
+    if (!setorId) return setErro("Escolha a área.");
+    const corpo = entradaDe(f, setorId, fuso);
     if (online && pai) corpo.pai_id = pai;
     setEnviando(true);
     try {
@@ -68,7 +66,7 @@ export default function NovaTarefa() {
       if (nova && corpo.pai_id) return router.replace(`/tarefa/${corpo.pai_id}`);
       router.replace("/inicio");
     } catch (e) {
-      setErro(mensagemErroTarefa(e, prefs.data?.dados.fuso ?? "UTC"));
+      setErro(mensagemErroTarefa(e, fuso));
     } finally {
       setEnviando(false);
     }
@@ -84,22 +82,26 @@ export default function NovaTarefa() {
         </View>
         <View style={{ padding: 16, gap: 14 }}>
           <AvisoOffline />
-          {erro && <MensagemErro texto={erro} />}
-          <Campo rotulo="Nome" value={nome} onChangeText={setNome} autoFocus />
-          <Opcoes
-            titulo="Setor"
-            valor={setorId}
-            onMudar={(v) => {
-              setSetor(v);
-              setPai("");
-            }}
-            opcoes={ativos.map((s) => ({ valor: s.id, rotulo: s.nome }))}
-          />
-          <Campo rotulo="Data (AAAA-MM-DD)" value={data} onChangeText={setData} placeholder="Opcional" autoCapitalize="none" />
-          {online && setorId && <SeletorPai setorId={setorId} valor={pai} onMudar={setPai} />}
           {!online && <Text style={{ color: t.texto2, fontSize: 12 }}>Sem conexão: a tarefa fica pendente e é enviada quando a conexão voltar.</Text>}
-          <Botao texto="Criar" aoTocar={() => void enviar(false)} desabilitado={enviando} />
-          {online && <Botao secundario texto="Criar e ver detalhes" aoTocar={() => void enviar(true)} desabilitado={enviando} />}
+          <Formulario
+            inicial={inicial}
+            editavel={!enviando}
+            fuso={fuso}
+            erro={erro}
+            area={{
+              opcoes: ativos.map((s) => ({ valor: s.id, rotulo: s.nome })),
+              valor: setorId,
+              onMudar: (v) => {
+                setSetor(v);
+                setPai("");
+              },
+            }}
+            depoisDaArea={online && setorId ? <SeletorPai setorId={setorId} valor={pai} onMudar={setPai} /> : null}
+            botoes={[
+              { texto: "Criar", aoSalvar: (f) => void enviar(f, false) },
+              ...(online ? [{ texto: "Criar e ver detalhes", secundario: true, aoSalvar: (f: Dados) => void enviar(f, true) }] : []),
+            ]}
+          />
         </View>
       </Tela>
     </View>
