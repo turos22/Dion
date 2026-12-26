@@ -1,29 +1,41 @@
-import { Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, Text, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTema } from "../tema";
 
-export function Secao({ titulo, contagem, variante, cor }: { titulo: string; contagem: number; variante?: "atrasada"; cor?: string }) {
+// Título de seção "Título (n)"; com filhos, vira recolhível com seta ˄/˅.
+export function Secao({
+  titulo, contagem, variante, cor, children, inicialAberta = true,
+}: { titulo: string; contagem: number; variante?: "atrasada"; cor?: string; children?: ReactNode; inicialAberta?: boolean }) {
   const t = useTema();
-  const atrasada = variante === "atrasada";
-  const corTexto = cor ?? (atrasada ? t.atrasada : t.texto2);
+  const [aberta, setAberta] = useState(inicialAberta);
+  const corTexto = cor ?? (variante === "atrasada" ? t.atrasada : t.texto);
+  const recolhivel = children !== undefined;
+  const conteudo = (
+    <>
+      <Text accessibilityRole="header" style={{ fontSize: 16, fontWeight: "700", color: corTexto, flex: 1 }}>
+        {`${titulo} (${contagem})`}
+      </Text>
+      {recolhivel && <MaterialCommunityIcons name={aberta ? "chevron-up" : "chevron-down"} size={22} color={t.texto2} />}
+    </>
+  );
+  const estilo = { flexDirection: "row" as const, alignItems: "center" as const, minHeight: 44, marginTop: 8 };
   return (
-    <View testID={`secao-${titulo}`} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 12, marginBottom: 2 }}>
-      <Text accessibilityRole="header" style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.7, color: corTexto }}>
-        {titulo}
-      </Text>
-      <Text
-        style={{
-          fontSize: 11,
-          fontWeight: "600",
-          paddingHorizontal: 8,
-          paddingVertical: 1,
-          borderRadius: 999,
-          overflow: "hidden",
-          backgroundColor: atrasada ? t.contagemAtrasada : t.superficieSuave,
-          color: corTexto,
-        }}
-      >
-        {contagem}
-      </Text>
+    <View testID={`secao-${titulo}`}>
+      {recolhivel ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${titulo}, ${contagem}`}
+          accessibilityState={{ expanded: aberta }}
+          onPress={() => setAberta((a) => !a)}
+          style={estilo}
+        >
+          {conteudo}
+        </Pressable>
+      ) : (
+        <View style={estilo}>{conteudo}</View>
+      )}
+      {recolhivel && aberta && children}
     </View>
   );
 }

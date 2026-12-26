@@ -10,7 +10,7 @@
   - Escuro: fundo `#0B1220`, cartão `#1A2332`, texto `#E2E8F0`, secundário `#94A3B8`, destaque `#3B9BFF`.
   - Cartões com raio 16, sem contorno, sombra leve no claro.
 - **Cabeçalhos:** sai o bloco azul cheio; título grande sobre o fundo (saudação no Início, "Calendário", "Áreas", "Ajustes").
-- **Barra inferior:** largura total, ícone + rótulo (Início, Calendário, Áreas, Ajustes), ativa em azul; o FAB "+" fica acima da barra à direita, sem sobrepor (corrige o bug atual).
+- **Barra inferior:** flutuante (destacada do rodapé, cantos arredondados, sombra), ~90% da largura e centralizada, ícone + rótulo em cada aba (Início, Calendário, Áreas, Ajustes), ativa em azul; o FAB "+" fica acima da barra à direita, sem sobrepor (corrige o bug atual).
 - **Início:** seções recolhíveis "Atrasadas (n) ˄" e "Hoje (n) ˄", agrupadas por Área; tarefa = cartão com círculo de concluir, nome, contador de subtarefas `⊑ a/b` quando houver, marcador de prioridade (bandeira na cor da prioridade) à direita, barra lateral na cor da Área. **Sem "Em aberto".**
 - **Calendário:** mês no topo, dia selecionado em círculo azul, pontos nos dias com tarefa; lista do dia em cartões como no Início.
 - **Áreas:** grade de cartões com a faixa de cor **dentro** da borda arredondada; "+ Nova área" vira FAB "+"; **sem "Em aberto"**.

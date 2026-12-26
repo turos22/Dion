@@ -81,12 +81,10 @@ describe("Inicio", () => {
   it("SecaoAtrasadas: atrasadas antes de para hoje, com contagem e 'venceu ontem'", async () => {
     const { chamadas } = servidor();
     await montar();
-    const atrasadas = await screen.findByRole("header", { name: "Atrasadas" });
+    const atrasadas = await screen.findByRole("header", { name: "Atrasadas (2)" });
     expect(atrasadas).toBeTruthy();
     const titulos = screen.getAllByRole("header").map((h) => h.props.children);
-    expect(titulos.indexOf("Atrasadas")).toBeLessThan(titulos.indexOf("Para hoje"));
-    expect(within(await screen.findByTestId("secao-Atrasadas")).getByText("2")).toBeTruthy();
-    expect(within(screen.getByTestId("secao-Para hoje")).getByText("3")).toBeTruthy();
+    expect(titulos.indexOf("Atrasadas (2)")).toBeLessThan(titulos.indexOf("Para hoje (3)"));
     expect(within(await linhaDe("a1")).getByText("venceu ontem")).toBeTruthy();
     expect(within(await linhaDe("a2")).getByText("venceu há 3 dias")).toBeTruthy();
     const dia = await linhaDe("d1");
@@ -238,9 +236,9 @@ describe("Inicio", () => {
   it("SecoesColoridasPorArea: cor da seção e itens agrupados por área", async () => {
     servidor();
     await montar();
-    const atrasadas = await screen.findByRole("header", { name: "Atrasadas" });
+    const atrasadas = await screen.findByRole("header", { name: "Atrasadas (2)" });
     expect(atrasadas.props.style).toMatchObject({ color: "#DC2626" });
-    expect(screen.getByRole("header", { name: "Para hoje" }).props.style).toMatchObject({ color: "#1F4FE0" });
+    expect(screen.getByRole("header", { name: "Para hoje (3)" }).props.style).toMatchObject({ color: "#1F4FE0" });
     const s1 = screen.getByTestId("grupo-Para hoje-s1");
     expect(within(s1).getByText("Revisar migração")).toBeTruthy();
     expect(within(s1).getByText("Rotina de estudo")).toBeTruthy();
