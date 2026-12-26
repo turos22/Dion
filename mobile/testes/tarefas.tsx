@@ -59,6 +59,7 @@ export async function abrir(url: string) {
     ...rotas(),
     "tarefa/nova": require("../app/tarefa/nova"),
     "tarefa/[id]": require("../app/tarefa/[id]"),
+    "setor/[id]": () => null,
   };
   return renderRouter(todas, { initialUrl: url });
 }

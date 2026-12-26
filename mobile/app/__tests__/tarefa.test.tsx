@@ -217,4 +217,52 @@ describe("Tarefa", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(deletes()).toHaveLength(1));
   });
+
+  it("SairComAlteracoes: sair com edição pendente pergunta antes de descartar", async () => {
+    servidor();
+    await abrir("/tarefa/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Nome"), "Mudou");
+    await fireEvent.press(screen.getByRole("link"));
+    expect(await screen.findByText("Descartar alterações?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen).toHavePathname("/tarefa/t1");
+    await fireEvent.press(screen.getByRole("link"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Descartar" }));
+    await waitFor(() => expect(screen).toHavePathname("/setor/s1"));
+  });
+
+  it("SairSemAlteracoes: sem edição sai direto", async () => {
+    servidor();
+    await abrir("/tarefa/t1");
+    await screen.findByLabelText("Nome");
+    await fireEvent.press(screen.getByRole("link"));
+    await waitFor(() => expect(screen).toHavePathname("/setor/s1"));
+    expect(screen.queryByText("Descartar alterações?")).toBeNull();
+  });
+
+  it("AcaoComAlteracoes: concluir com edição pendente pede salvar ou descartar", async () => {
+    const chamadas = servidor({ "POST /tarefas/t1/concluir": () => json(200, tarefa({ estado: "concluida" })) });
+    await abrir("/tarefa/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Nome"), "Mudou");
+    await fireEvent.press(screen.getByRole("button", { name: "Concluir" }));
+    expect(await screen.findByText("Há alterações não salvas")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(chamadas.some((c) => c.url.includes("/concluir"))).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "Concluir" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Descartar" }));
+    await waitFor(() => expect(chamadas.some((c) => c.url.includes("/concluir"))).toBe(true));
+  });
+
+  it("ExcluirSemFlash: sai da tela antes de recarregar e não mostra erro de carregamento", async () => {
+    let apagada = false;
+    servidor({
+      "DELETE /tarefas/t1": () => ((apagada = true), json(204)),
+      "GET /tarefas/t1": () => (apagada ? json(404, { codigo: "nao_encontrado", mensagem: "x" }) : json(200, tarefa())),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Excluir" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(screen).toHavePathname("/inicio"));
+    expect(screen.queryByText("Não foi possível carregar a tarefa.")).toBeNull();
+  });
 });

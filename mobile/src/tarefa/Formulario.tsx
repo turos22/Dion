@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { Button, Chip, IconButton, SegmentedButtons, TextInput } from "react-native-paper";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
@@ -22,6 +22,7 @@ type Props = {
   infoDatas?: ReactNode;
   depoisDaArea?: ReactNode;
   extras?: ReactNode;
+  aoAlterar?: (atual: Dados | null) => void;
 };
 
 function Titulo({ texto }: { texto: string }) {
@@ -88,7 +89,7 @@ function CampoData({ rotulo, valor, onMudar, comHora, editavel }: { rotulo: "in√
   );
 }
 
-export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasEditaveis = true, infoDatas, depoisDaArea, extras }: Props) {
+export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasEditaveis = true, infoDatas, depoisDaArea, extras, aoAlterar }: Props) {
   const t = useTema();
   const [form, setForm] = useState(inicial);
   const [inicio, setInicio] = useState<CamposData>(() => separarBr(inicial.inicio));
@@ -111,6 +112,21 @@ export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasE
     mudar({ metas: [...form.metas, { texto, feita: false }] });
     setNovaMeta("");
   };
+
+  const montar = (): Dados | string => {
+    const i = juntar(inicio, form.dia_inteiro);
+    const f = juntar(fim, form.dia_inteiro);
+    if ("erro" in i) return i.erro;
+    if ("erro" in f) return f.erro;
+    return { ...form, lembrete: form.lembrete.trim(), inicio: i.valor, fim: f.valor };
+  };
+
+  useEffect(() => {
+    if (!aoAlterar) return;
+    const m = montar();
+    aoAlterar(typeof m === "string" ? null : m);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, inicio, fim]);
 
   const salvar = (b: BotaoFormulario) => {
     setErroLocal(null);

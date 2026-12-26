@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { ActivityIndicator, BackHandler, Pressable, Text, View } from "react-native";
 import { Button } from "react-native-paper";
 import { Tela } from "../../src/comum/Tela";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
 import { diaMes, diferenca, type Formulario } from "@dion/nucleo";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { BarraProgresso } from "../../src/comum/BarraProgresso";
@@ -22,7 +22,7 @@ import { useTema } from "../../src/tema";
 
 const EDITE_NO_PC = "Edite no computador";
 
-type Pedido = { tipo: "conflito"; corpo: EdicaoTarefa; itens: string[] } | { tipo: "concluir"; quantidade: number } | { tipo: "excluir" };
+type Pedido = { tipo: "conflito"; corpo: EdicaoTarefa; itens: string[] } | { tipo: "concluir"; quantidade: number } | { tipo: "excluir" } | { tipo: "pendente"; acao: () => void };
 
 function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   const t = useTema();
@@ -63,6 +63,24 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const editavel = online && !ocupado;
+  // null = campo inválido no formulário, que também conta como alteração.
+  const [atual, setAtual] = useState<Formulario | null>(original);
+  const [saindo, setSaindo] = useState<{ continuar: () => void } | null>(null);
+  const [descartado, setDescartado] = useState(false);
+  const sujo = !descartado && (atual === null || Object.keys(diferenca(original, atual, fuso)).length > 0);
+  const navigation = useNavigation();
+  usePreventRemove(sujo, ({ data }) => setSaindo({ continuar: () => navigation.dispatch(data.action) }));
+  // A raiz usa Slot (sem pilha), então o beforeRemove não dispara: protege também o link e o voltar do Android.
+  const sair = (ir: () => void) => (sujo ? setSaindo({ continuar: ir }) : ir());
+  useEffect(() => {
+    if (!sujo) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setSaindo({ continuar: () => (router.canGoBack() ? router.back() : router.replace("/inicio")) });
+      return true;
+    });
+    return () => sub.remove();
+  }, [sujo, router]);
+  const guardar = (acao: () => void) => () => (sujo ? setPedido({ tipo: "pendente", acao }) : acao());
 
   const executar = async (acao: () => Promise<unknown>) => {
     setErro(null);
@@ -104,9 +122,14 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
     setPedido(null);
     if (p?.tipo === "conflito") void salvar(p.corpo, true);
     if (p?.tipo === "concluir") void executar(() => concluir(tarefa.id, true));
+    if (p?.tipo === "pendente") {
+      setDescartado(true);
+      p.acao();
+    }
     if (p?.tipo === "excluir")
       void executar(async () => {
         await excluir(tarefa.id);
+        setDescartado(true);
         if (router.canGoBack()) router.back();
         else router.replace("/inicio");
       });
@@ -134,7 +157,7 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
           <Pressable
             accessibilityRole="link"
             hitSlop={8}
-            onPress={() => router.push(tarefa.pai_id ? `/tarefa/${tarefa.pai_id}` : `/setor/${tarefa.setor_id}`)}
+            onPress={() => sair(() => router.push(tarefa.pai_id ? `/tarefa/${tarefa.pai_id}` : `/setor/${tarefa.setor_id}`))}
           >
             <Text style={{ color: t.textoTopo2, fontSize: 12 }}>{caminho}</Text>
           </Pressable>
@@ -181,6 +204,7 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
                 </Grupo>
               </>
             }
+            aoAlterar={setAtual}
             botoes={[{ texto: "Salvar", aoSalvar }]}
           />
         </View>
@@ -191,19 +215,19 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
       >
         {aberta ? (
           <>
-            <Button style={{ flex: 1 }} mode="contained" icon="check" accessibilityLabel="Concluir" disabled={!editavel} onPress={aoConcluir}>
+            <Button style={{ flex: 1 }} mode="contained" icon="check" accessibilityLabel="Concluir" disabled={!editavel} onPress={guardar(aoConcluir)}>
               Concluir
             </Button>
-            <Button style={{ flex: 1 }} mode="outlined" accessibilityLabel="Cancelar tarefa" disabled={!editavel} onPress={() => void executar(() => cancelar(tarefa.id))}>
+            <Button style={{ flex: 1 }} mode="outlined" accessibilityLabel="Cancelar tarefa" disabled={!editavel} onPress={guardar(() => void executar(() => cancelar(tarefa.id)))}>
               Cancelar
             </Button>
           </>
         ) : (
-          <Button style={{ flex: 1 }} mode="contained" icon="restore" accessibilityLabel="Reabrir" disabled={!editavel} onPress={() => void executar(() => reabrir(tarefa.id))}>
+          <Button style={{ flex: 1 }} mode="contained" icon="restore" accessibilityLabel="Reabrir" disabled={!editavel} onPress={guardar(() => void executar(() => reabrir(tarefa.id)))}>
             Reabrir
           </Button>
         )}
-        <Button mode="text" icon="delete-outline" textColor={t.atrasada} accessibilityLabel="Excluir" disabled={!editavel} onPress={() => setPedido({ tipo: "excluir" })}>
+        <Button mode="text" icon="delete-outline" textColor={t.atrasada} accessibilityLabel="Excluir" disabled={!editavel} onPress={guardar(() => setPedido({ tipo: "excluir" }))}>
           Excluir
         </Button>
       </View>
@@ -216,6 +240,29 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
           itens={[`${pedido.quantidade} ${pedido.quantidade === 1 ? "subtarefa aberta" : "subtarefas abertas"}`]}
           onConfirmar={confirmarPedido}
           onCancelar={() => setPedido(null)}
+        />
+      )}
+      {pedido?.tipo === "pendente" && (
+        <Confirmacao
+          titulo="Há alterações não salvas"
+          itens={["Salve antes ou descarte as alterações para continuar."]}
+          textoConfirmar="Descartar"
+          onConfirmar={confirmarPedido}
+          onCancelar={() => setPedido(null)}
+        />
+      )}
+      {saindo && (
+        <Confirmacao
+          titulo="Descartar alterações?"
+          itens={["As alterações não salvas serão perdidas."]}
+          textoConfirmar="Descartar"
+          onConfirmar={() => {
+            const s = saindo;
+            setSaindo(null);
+            setDescartado(true);
+            s.continuar();
+          }}
+          onCancelar={() => setSaindo(null)}
         />
       )}
       {pedido?.tipo === "excluir" && (

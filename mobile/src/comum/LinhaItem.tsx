@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import type { Item } from "../dados/emAberto";
 import { useTema } from "../tema";
 import { BarraProgresso } from "./BarraProgresso";
-import { COR_PRIORIDADE } from "@dion/nucleo";
+import { COR_PRIORIDADE, ROTULO_PRIORIDADE } from "@dion/nucleo";
 import { Codigo } from "./Codigo";
 
 export function LinhaItem({
@@ -33,7 +33,7 @@ export function LinhaItem({
       <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${item.nome}`} onPress={onAbrir} disabled={!onAbrir} style={{ flex: 1 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           {item.prioridade !== "media" && (
-            <View accessibilityLabel={`Prioridade ${item.prioridade}`} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: COR_PRIORIDADE[item.prioridade] }} />
+            <View accessibilityLabel={`Prioridade ${ROTULO_PRIORIDADE[item.prioridade]}`} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: COR_PRIORIDADE[item.prioridade] }} />
           )}
           <Text style={{ color: t.texto, fontSize: 14, flex: 1 }}>{item.nome}</Text>
         </View>
