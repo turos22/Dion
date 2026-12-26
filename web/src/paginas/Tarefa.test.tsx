@@ -111,7 +111,7 @@ describe("Tarefa", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Mover" }));
     let dialogo = await screen.findByRole("dialog", { name: "Mover tarefa" });
     await within(dialogo).findByRole("option", { name: "Pessoal" });
-    fireEvent.change(within(dialogo).getByLabelText("Setor de destino"), { target: { value: "s2" } });
+    fireEvent.change(within(dialogo).getByLabelText("Área de destino"), { target: { value: "s2" } });
     fireEvent.click(within(dialogo).getByRole("button", { name: "Mover" }));
     await waitFor(() => expect(chamadas.filter((c) => c.url.endsWith("/mover"))).toHaveLength(1));
     expect(JSON.parse(chamadas.find((c) => c.url.endsWith("/mover"))!.corpo)).toEqual({ setor_id: "s2" });
@@ -119,7 +119,7 @@ describe("Tarefa", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Mover" }));
     dialogo = await screen.findByRole("dialog", { name: "Mover tarefa" });
     await within(dialogo).findByRole("option", { name: "Pessoal" });
-    fireEvent.change(within(dialogo).getByLabelText("Setor de destino"), { target: { value: "s2" } });
+    fireEvent.change(within(dialogo).getByLabelText("Área de destino"), { target: { value: "s2" } });
     const opcao = await within(dialogo).findByRole("option", { name: /PES-9 · Destino/ });
     fireEvent.change(within(dialogo).getByLabelText("Novo pai"), { target: { value: (opcao as HTMLOptionElement).value } });
     fireEvent.click(within(dialogo).getByRole("button", { name: "Mover" }));
@@ -144,5 +144,14 @@ describe("Tarefa", () => {
     expect(screen.getByLabelText("Descrição").matches(":disabled")).toBe(true);
     expect(screen.getByRole("button", { name: "Salvar" }).matches(":disabled")).toBe(true);
     expect(screen.getAllByText(/sem conexão/i).length).toBeGreaterThan(0);
+  });
+
+  it("PilulaNoDetalhe: o topo mostra a prioridade na cor certa", async () => {
+    const { fetchFn } = servidorTarefas({});
+    await abrir(fetchFn);
+    await screen.findByLabelText("Fim");
+    const pilula = document.querySelector<HTMLElement>("header .pilula")!;
+    expect(pilula.textContent).toBe("Média");
+    expect(pilula.style.background).toBe("rgb(31, 79, 224)");
   });
 });

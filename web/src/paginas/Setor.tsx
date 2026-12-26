@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { AvisoOffline } from "../comum/AvisoOffline";
 import { BarraProgresso } from "../comum/BarraProgresso";
@@ -6,7 +6,7 @@ import { Codigo } from "../comum/Codigo";
 import { diaMes } from "@dion/nucleo";
 import { useOnline } from "../dados/leitura";
 import { usePreferencias } from "../dados/preferencias";
-import { useAcoesSetor, useArvore, useCorDoSetor, useTodosSetores, type NoArvore } from "../dados/setores";
+import { mensagemErroSetor, useAcoesSetor, useArvore, useCorDoSetor, useTodosSetores, type NoArvore, type Setor as TipoSetor } from "../dados/setores";
 
 const NIVEIS_ABERTOS = 2;
 
@@ -65,6 +65,50 @@ function recolhidosIniciais(nos: NoArvore[]): Set<string> {
   return s;
 }
 
+function EdicaoSetor({ setor, onFechar }: { setor: TipoSetor; onFechar: () => void }) {
+  const { editar } = useAcoesSetor();
+  const [nome, setNome] = useState(setor.nome);
+  const [descricao, setDescricao] = useState(setor.descricao ?? "");
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    setErro(null);
+    if (!nome.trim()) return setErro("Informe o nome da área.");
+    const corpo: { nome?: string; descricao?: string | null } = {};
+    if (nome.trim() !== setor.nome) corpo.nome = nome.trim();
+    if (descricao.trim() !== (setor.descricao ?? "")) corpo.descricao = descricao.trim() || null;
+    setEnviando(true);
+    try {
+      if (Object.keys(corpo).length > 0) await editar(setor.id, corpo);
+      onFechar();
+    } catch (x) {
+      setErro(mensagemErroSetor(x));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <form className="cartao-setor" aria-label="Editar área" onSubmit={(e) => void enviar(e)}>
+      <label className="campo">
+        Nome
+        <input value={nome} onChange={(e) => setNome(e.target.value)} />
+      </label>
+      <label className="campo">
+        Descrição
+        <textarea value={descricao} maxLength={280} rows={3} onChange={(e) => setDescricao(e.target.value)} />
+      </label>
+      {erro && <p className="erro" role="alert">{erro}</p>}
+      <div className="acoes">
+        <button type="submit" className="botao" disabled={enviando}>Salvar área</button>
+        <button type="button" className="botao secundario" onClick={onFechar}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
 export function Setor() {
   const { id = "" } = useParams();
   const online = useOnline();
@@ -75,9 +119,10 @@ export function Setor() {
   const { arquivar, desarquivar } = useAcoesSetor();
   const [alternados, setAlternados] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState<string | null>(null);
+  const [editando, setEditando] = useState(false);
 
   if (arvore.isPending || prefs.isPending) return <div className="carregando" role="status">Carregando…</div>;
-  if (!arvore.data || !prefs.data) return <div className="carregando" role="alert">Não foi possível carregar o setor.</div>;
+  if (!arvore.data || !prefs.data) return <div className="carregando" role="alert">Não foi possível carregar a área.</div>;
 
   const lista = todos.data?.dados ?? [];
   const setor = lista.find((s) => s.id === id);
@@ -97,28 +142,35 @@ export function Setor() {
     try {
       await (setor?.arquivado ? desarquivar(id) : arquivar(id));
     } catch {
-      setErro("Não foi possível alterar o setor. Tente de novo.");
+      setErro("Não foi possível alterar a área. Tente de novo.");
     }
   };
 
   return (
     <>
       <header className="topo">
-        <h1>{setor?.nome ?? "Setor"}</h1>
-        <div className="sub"><Link to="/setores" className="voltar">Setores</Link>{setor ? ` › ${setor.prefixo}` : ""}</div>
+        <h1>{setor?.nome ?? "Área"}</h1>
+        <div className="sub"><Link to="/setores" className="voltar">Áreas</Link>{setor ? ` › ${setor.prefixo}` : ""}</div>
       </header>
       <AvisoOffline />
       <div className="corpo">
         {erro && <p className="erro" role="alert">{erro}</p>}
-        <ul role="tree" aria-label="Tarefas do setor" className="arvore">
+        {setor?.descricao && !editando && <p className="setor-desc">{setor.descricao}</p>}
+        {setor && editando && <EdicaoSetor setor={setor} onFechar={() => setEditando(false)} />}
+        <ul role="tree" aria-label="Tarefas da área" className="arvore">
           {nos.map((n) => (
             <No key={n.tarefa.id} no={n} nivel={1} cor={cor} fuso={prefs.data.dados.fuso} fechados={fechados} alternar={alternar} />
           ))}
         </ul>
-        {nos.length === 0 && <p className="meta">Nenhuma tarefa neste setor.</p>}
+        {nos.length === 0 && <p className="meta">Nenhuma tarefa nesta área.</p>}
+        {setor && !editando && (
+          <button type="button" className="botao secundario em-aberto" title={online ? undefined : "Indisponível sem conexão"} disabled={!online} onClick={() => setEditando(true)}>
+            Editar área
+          </button>
+        )}
         {setor && (
           <button type="button" className="botao secundario em-aberto" title={online ? undefined : "Indisponível sem conexão"} disabled={!online} onClick={() => void trocar()}>
-            {setor.arquivado ? "Desarquivar setor" : "Arquivar setor"}
+            {setor.arquivado ? "Desarquivar área" : "Arquivar área"}
           </button>
         )}
       </div>

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { AvisoOffline } from "../comum/AvisoOffline";
 import { BarraProgresso } from "../comum/BarraProgresso";
 import { Codigo } from "../comum/Codigo";
+import { Prioridade } from "../comum/Prioridade";
 import { Confirmacao } from "../comum/Confirmacao";
 import { hojeNoFuso } from "@dion/nucleo";
 import { useOnline } from "../dados/leitura";
@@ -37,7 +38,7 @@ function Mover({ tarefa, onMover, onCancelar }: { tarefa: TipoTarefa; onMover: (
       <div className="confirmacao" role="dialog" aria-modal="true" aria-label="Mover tarefa">
         <h2>Mover {tarefa.codigo}</h2>
         <label className="campo">
-          Setor de destino
+          Área de destino
           <select value={setor} onChange={(e) => { setSetor(e.target.value); setPai(""); }}>
             {(setores.data?.dados ?? []).filter((s) => !s.arquivado).map((s) => (
               <option key={s.id} value={s.id}>{s.nome}</option>
@@ -124,11 +125,12 @@ function Edicao({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
       <header className="topo">
         <div className="linha-meta">
           <Codigo codigo={tarefa.codigo} cor={corDoSetor(tarefa.setor_id)} />
+          <Prioridade valor={tarefa.prioridade} />
           {!aberta && <span className="estado-tag">{tarefa.estado === "concluida" ? "Concluída" : "Cancelada"}</span>}
         </div>
         <h1>{tarefa.nome}</h1>
         <div className="sub">
-          {tarefa.pai_id ? <Link to={`/tarefas/${tarefa.pai_id}`} className="voltar">Tarefa pai</Link> : <Link to={`/setores/${tarefa.setor_id}`} className="voltar">Setor</Link>}
+          {tarefa.pai_id ? <Link to={`/tarefas/${tarefa.pai_id}`} className="voltar">Tarefa pai</Link> : <Link to={`/setores/${tarefa.setor_id}`} className="voltar">Área</Link>}
         </div>
         {(tarefa.tem_filhos || tarefa.progresso > 0) && <BarraProgresso valor={tarefa.progresso} />}
       </header>

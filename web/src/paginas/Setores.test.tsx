@@ -95,11 +95,11 @@ describe("Setores", () => {
     const { fetchFn } = servidor({ "POST /setores": () => resposta(409, { codigo: "duplicado", mensagem: "x" }) });
     await abrir("/setores", fetchFn);
     await screen.findByText("Activit");
-    fireEvent.click(screen.getByRole("button", { name: "Novo setor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nova área" }));
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Outro" } });
     fireEvent.change(screen.getByLabelText("Prefixo"), { target: { value: "ACT" } });
-    fireEvent.click(screen.getByRole("button", { name: "Criar setor" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Já existe um setor com esse prefixo.");
+    fireEvent.click(screen.getByRole("button", { name: "Criar área" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Já existe uma área com esse prefixo.");
   });
 
   it("CriarSetor: envia nome, prefixo e cor e recarrega a lista", async () => {
@@ -108,11 +108,11 @@ describe("Setores", () => {
     await abrir("/setores", fetchFn);
     await screen.findByText("Activit");
     n = chamadas.filter((c) => c.metodo === "GET" && new URL(c.url).pathname.endsWith("/setores")).length;
-    fireEvent.click(screen.getByRole("button", { name: "Novo setor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nova área" }));
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Novo" } });
     fireEvent.change(screen.getByLabelText("Prefixo"), { target: { value: "nov" } });
     fireEvent.click(screen.getByRole("radio", { name: "Cor #EA580C" }));
-    fireEvent.click(screen.getByRole("button", { name: "Criar setor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Criar área" }));
     await waitFor(() => expect(chamadas.filter((c) => c.metodo === "GET" && new URL(c.url).pathname.endsWith("/setores")).length).toBeGreaterThan(n));
     const post = chamadas.find((c) => c.metodo === "POST" && c.url.endsWith("/setores"))!;
     expect(JSON.parse(post.corpo)).toEqual({ nome: "Novo", prefixo: "NOV", cor: "#EA580C" });
@@ -122,10 +122,10 @@ describe("Setores", () => {
     const { fetchFn } = servidor({ "POST /setores": () => resposta(400, { codigo: "validacao", mensagem: "prefixo inválido" }) });
     await abrir("/setores", fetchFn);
     await screen.findByText("Activit");
-    fireEvent.click(screen.getByRole("button", { name: "Novo setor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nova área" }));
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "X" } });
     fireEvent.change(screen.getByLabelText("Prefixo"), { target: { value: "AB" } });
-    fireEvent.click(screen.getByRole("button", { name: "Criar setor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Criar área" }));
     expect((await screen.findByRole("alert")).textContent).toBe("prefixo inválido");
   });
 
@@ -171,7 +171,7 @@ describe("Setores", () => {
     }) as unknown as typeof fetch;
     await abrir("/setores/s1", semRede, banco);
     expect(await screen.findByRole("treeitem", { name: /Migração Paeeon Web/ })).toBeTruthy();
-    const botao = screen.getByRole("button", { name: "Arquivar setor" }) as HTMLButtonElement;
+    const botao = screen.getByRole("button", { name: "Arquivar área" }) as HTMLButtonElement;
     expect(botao.disabled).toBe(true);
     expect(screen.getAllByText(/sem conexão/i).length).toBeGreaterThan(0);
   });
@@ -188,7 +188,7 @@ describe("Setores", () => {
     }) as unknown as typeof fetch;
     await abrir("/setores", semRede, banco);
     await screen.findByText("Activit");
-    expect((screen.getByRole("button", { name: "Novo setor" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Nova área" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Arquivar Activit" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -218,5 +218,47 @@ describe("Setores", () => {
     await abrir("/setores", fetchFn);
     const tag = await screen.findByText("ACT");
     expect((tag as HTMLElement).style.background).toBe("rgb(234, 88, 12)");
+  });
+});
+
+describe("Descrição da área", () => {
+  it("CriarComDescricao: o POST leva a descrição", async () => {
+    const { fetchFn, chamadas } = servidor({ "POST /setores": () => resposta(201, { id: "s9", nome: "Novo", prefixo: "NOV", cor: null, arquivado: false }) });
+    await abrir("/setores", fetchFn);
+    await screen.findByText("Activit");
+    fireEvent.click(screen.getByRole("button", { name: "Nova área" }));
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Novo" } });
+    fireEvent.change(screen.getByLabelText("Prefixo"), { target: { value: "NOV" } });
+    fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Estudos de 2027" } });
+    fireEvent.click(screen.getByRole("button", { name: "Criar área" }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "POST")).toBe(true));
+    const post = chamadas.find((c) => c.metodo === "POST" && c.url.endsWith("/setores"))!;
+    expect(JSON.parse(post.corpo)).toEqual({ nome: "Novo", prefixo: "NOV", descricao: "Estudos de 2027" });
+  });
+
+  it("ListaMostraDescricao: aparece embaixo do nome e área sem descrição segue funcionando", async () => {
+    const { fetchFn } = servidor({}, [
+      { id: "s1", nome: "Activit", prefixo: "ACT", cor: null, descricao: "Trabalho principal", arquivado: false },
+      { id: "s3", nome: "Casa", prefixo: "CAS", cor: null, arquivado: false },
+    ]);
+    await abrir("/setores", fetchFn);
+    const item = (await screen.findByText("Activit")).closest("li")!;
+    expect(within(item).getByText("Trabalho principal")).toBeTruthy();
+    expect(screen.getByText("Casa")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Áreas", level: 1 })).toBeTruthy();
+  });
+
+  it("EditarArea: salvar nome e descrição faz PATCH", async () => {
+    const { fetchFn, chamadas } = servidor({
+      "PATCH /setores/s1": () => resposta(200, { id: "s1", nome: "Activit 2", prefixo: "ACT", cor: null, descricao: "Nova", arquivado: false }),
+    });
+    await abrir("/setores/s1", fetchFn);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar área" }));
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Activit 2" } });
+    fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Nova" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar área" }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "PATCH")).toBe(true));
+    const patch = chamadas.find((c) => c.metodo === "PATCH")!;
+    expect(JSON.parse(patch.corpo)).toEqual({ nome: "Activit 2", descricao: "Nova" });
   });
 });

@@ -29,7 +29,7 @@ export function NovaTarefa() {
 
   const enviar = async (detalhes: boolean) => {
     setErro(null);
-    if (!nome.trim() || !setorId) return setErro("Informe o nome e o setor.");
+    if (!nome.trim() || !setorId) return setErro("Informe o nome e a área.");
     const corpo: EntradaTarefa = { nome: nome.trim(), setor_id: setorId };
     if (data) Object.assign(corpo, { dia_inteiro: true, inicio_dia: data, fim_dia: data });
     if (online && pai) corpo.pai_id = pai;
@@ -65,7 +65,7 @@ export function NovaTarefa() {
             <input value={nome} onChange={(e) => setNome(e.target.value)} autoFocus required />
           </label>
           <label className="campo">
-            Setor
+            Área
             <select value={setorId} onChange={(e) => { setSetor(e.target.value); setPai(""); }}>
               {!ativos.some((s) => s.id === setorId) && setorId && <option value={setorId}>Último usado</option>}
               {ativos.map((s) => (

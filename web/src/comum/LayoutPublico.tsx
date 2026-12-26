@@ -5,7 +5,7 @@ export function LayoutPublico({ titulo, children }: { titulo: string; children: 
     <main className="publica">
       <header className="topo">
         <h1>Dion</h1>
-        <div className="sub">suas tarefas, por setor</div>
+        <div className="sub">suas tarefas, por área</div>
       </header>
       <section className="cartao" aria-labelledby="titulo-publico">
         <h2 id="titulo-publico">{titulo}</h2>

@@ -16,7 +16,7 @@ export function SeletorPai({ setorId, valor, onMudar, excluir, rotulo = "Pai (op
     <label className="campo">
       {rotulo}
       <select value={valor} onChange={(e) => onMudar(e.target.value)}>
-        <option value="">Nenhum (raiz do setor)</option>
+        <option value="">Nenhum (raiz da área)</option>
         {opcoes(arvore.data?.dados ?? [], excluir).map((o) => (
           <option key={o.id} value={o.id}>{o.rotulo}</option>
         ))}

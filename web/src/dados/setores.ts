@@ -67,10 +67,10 @@ export function contarFolhas(nos: NoArvore[], hoje: string, fuso: string): Conta
 
 export function mensagemErroSetor(e: unknown): string {
   if (e instanceof ErroApi) {
-    if (e.codigo === "duplicado") return "Já existe um setor com esse prefixo.";
+    if (e.codigo === "duplicado") return "Já existe uma área com esse prefixo.";
     if (e.codigo === "validacao") return e.message;
   }
-  return "Não foi possível salvar o setor. Tente de novo.";
+  return "Não foi possível salvar a área. Tente de novo.";
 }
 
 export function useAcoesSetor() {
@@ -78,8 +78,12 @@ export function useAcoesSetor() {
   const atualizar = () =>
     Promise.all(["setores", "arvore", "arvore-cache"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
   return {
-    criar: async (corpo: { nome: string; prefixo: string; cor?: string }) => {
+    criar: async (corpo: { nome: string; prefixo: string; cor?: string; descricao?: string }) => {
       exigir(await cliente.POST("/setores", { body: corpo }));
+      await atualizar().catch(() => undefined);
+    },
+    editar: async (id: string, corpo: { nome?: string; descricao?: string | null }) => {
+      exigir(await cliente.PATCH("/setores/{id}", { params: { path: { id } }, body: corpo }));
       await atualizar().catch(() => undefined);
     },
     arquivar: async (id: string) => {

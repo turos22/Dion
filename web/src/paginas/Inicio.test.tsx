@@ -217,4 +217,38 @@ describe("Inicio fuso", () => {
     const linha = (await screen.findByText("Responder chamado")).closest("li")!;
     expect(await within(linha).findByText("venceu ontem")).toBeTruthy();
   });
+
+  it("PilulaDePrioridade: a linha mostra a prioridade na cor certa", async () => {
+    const { fetchFn } = servidor({
+      "GET /hoje": () => resposta(200, { data: "2026-12-24", atrasadas: [], do_dia: [item({ tarefa_id: "u1", codigo: "ACT-50", nome: "Urgência", prioridade: "urgente" })] }),
+    });
+    await montarInicio(fetchFn);
+    const linha = (await screen.findByText("Urgência")).closest("li")!;
+    const pilula = within(linha).getByText("Urgente");
+    expect(pilula.style.background).toBe("rgb(220, 38, 38)");
+  });
+
+  it("AgrupaPorArea: Para hoje e Atrasadas têm um cabeçalho por área, com as cores das seções", async () => {
+    const { fetchFn } = servidor({
+      "GET /hoje": () => resposta(200, {
+        data: "2026-12-24",
+        atrasadas: [item({ tarefa_id: "a1", codigo: "ACT-1", nome: "Velha", atrasada: true, setor_id: "s1", setor_nome: "Activit" })],
+        do_dia: [
+          item({ tarefa_id: "d1", codigo: "ACT-2", nome: "Hoje A", setor_id: "s1", setor_nome: "Activit" }),
+          item({ tarefa_id: "d2", codigo: "SYS-3", nome: "Hoje B", setor_id: "s2", setor_nome: "Sistema" }),
+          item({ tarefa_id: "d3", codigo: "ACT-4", nome: "Hoje C", setor_id: "s1", setor_nome: "Activit" }),
+        ],
+      }),
+    });
+    await montarInicio(fetchFn);
+    await screen.findByText("Hoje A");
+    const grupos = screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"));
+    expect(grupos).toEqual(["Atrasadas: Activit", "Para hoje: Activit", "Para hoje: Sistema"]);
+    const doGrupo = within(screen.getByRole("group", { name: "Para hoje: Activit" }));
+    expect(doGrupo.getByText("Hoje A")).toBeTruthy();
+    expect(doGrupo.getByText("Hoje C")).toBeTruthy();
+    expect(doGrupo.queryByText("Hoje B")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Atrasadas" }).parentElement!.style.color).toBe("rgb(220, 38, 38)");
+    expect(screen.getByRole("heading", { name: "Para hoje" }).parentElement!.style.color).toBe("rgb(31, 79, 224)");
+  });
 });

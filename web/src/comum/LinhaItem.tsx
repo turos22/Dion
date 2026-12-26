@@ -1,5 +1,6 @@
 import { BarraProgresso } from "./BarraProgresso";
 import { Codigo } from "./Codigo";
+import { Prioridade } from "./Prioridade";
 import type { Item } from "../dados/emAberto";
 
 export function LinhaItem({
@@ -21,6 +22,7 @@ export function LinhaItem({
         <div>{item.nome}</div>
         <div className="linha-meta">
           <Codigo codigo={item.codigo} cor={cor} />
+          <Prioridade valor={item.prioridade} />
           {meta && <span className={atrasada ? "atrmeta" : "meta"}>{meta}</span>}
           {pendente && <span className="meta pendente">pendente de envio</span>}
         </div>

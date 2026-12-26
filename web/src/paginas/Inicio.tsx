@@ -3,13 +3,32 @@ import { Link } from "react-router";
 import { LinhaItem as Linha } from "../comum/LinhaItem";
 import { Confirmacao } from "../comum/Confirmacao";
 import { Secao } from "../comum/Secao";
-import { dataLonga, diasEntre, textoVenceu } from "@dion/nucleo";
+import { COR_SECAO, dataLonga, diasEntre, textoVenceu } from "@dion/nucleo";
 import { diaDoPrazo, useHoje } from "../dados/hoje";
 import { useEmAberto, type Item } from "../dados/emAberto";
 import { usePreferencias } from "../dados/preferencias";
 import { useCorDoSetor } from "../dados/setores";
 import { useConclusao, useCriacoesPendentes, useFilaPendente } from "../dados/tarefas";
 import { useOnline } from "../dados/leitura";
+
+function agrupar(itens: Item[]): { id: string; nome: string; prefixo: string; itens: Item[] }[] {
+  const grupos = new Map<string, { id: string; nome: string; prefixo: string; itens: Item[] }>();
+  for (const i of itens) {
+    const g = grupos.get(i.setor_id) ?? { id: i.setor_id, nome: i.setor_nome, prefixo: i.codigo.split("-")[0] ?? "", itens: [] };
+    g.itens.push(i);
+    grupos.set(i.setor_id, g);
+  }
+  return [...grupos.values()];
+}
+
+function CabecalhoArea({ nome, prefixo, cor }: { nome: string; prefixo: string; cor: string }) {
+  return (
+    <div className="grupo-area-cab">
+      <span className="tag" style={{ background: cor }}>{prefixo}</span>
+      <span>{nome}</span>
+    </div>
+  );
+}
 
 export function Inicio() {
   const hoje = useHoje();
@@ -54,14 +73,19 @@ export function Inicio() {
         {falha && <p className="erro" role="alert">{falha}</p>}
         {dados.atrasadas.length > 0 && (
           <>
-            <Secao titulo="Atrasadas" contagem={dados.atrasadas.length} variante="atrasada" />
-            <ul className="lista bloco-atrasadas">
-              {dados.atrasadas.map((i) => {
-                const prazo = diaDoPrazo(fuso, i);
-                const meta = prazo ? textoVenceu(diasEntre(prazo, dados.data)) : "atrasada";
-                return <Linha key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onMarcar={() => void marcar(i, dados.data, true)} />;
-              })}
-            </ul>
+            <Secao titulo="Atrasadas" contagem={dados.atrasadas.length} variante="atrasada" cor={COR_SECAO.atrasadas} />
+            {agrupar(dados.atrasadas).map((g) => (
+              <section key={g.id} role="group" aria-label={`Atrasadas: ${g.nome}`} className="grupo-area">
+                <CabecalhoArea nome={g.nome} prefixo={g.prefixo} cor={corDe(g.itens[0]!)} />
+                <ul className="lista bloco-atrasadas">
+                  {g.itens.map((i) => {
+                    const prazo = diaDoPrazo(fuso, i);
+                    const meta = prazo ? textoVenceu(diasEntre(prazo, dados.data)) : "atrasada";
+                    return <Linha key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onMarcar={() => void marcar(i, dados.data, true)} />;
+                  })}
+                </ul>
+              </section>
+            ))}
           </>
         )}
         {criacoes.length > 0 && (
@@ -82,21 +106,26 @@ export function Inicio() {
             </ul>
           </>
         )}
-        <Secao titulo="Para hoje" contagem={dados.do_dia.length} />
-        <ul className="lista">
-          {dados.do_dia.map((i) => (
-            <Linha
-              key={i.tarefa_id}
-              item={i}
-              cor={corDe(i)}
-              meta={[hora(i), pai(i)].filter(Boolean).join(" · ")}
-              pendente={chaveOc(i, dados.data)}
-              offline={!online}
-              onMarcar={() => void marcar(i, dados.data)}
-            />
-          ))}
-        </ul>
-        <button type="button" className="botao secundario em-aberto" aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
+        <Secao titulo="Para hoje" contagem={dados.do_dia.length} cor={COR_SECAO.hoje} />
+        {agrupar(dados.do_dia).map((g) => (
+          <section key={g.id} role="group" aria-label={`Para hoje: ${g.nome}`} className="grupo-area">
+            <CabecalhoArea nome={g.nome} prefixo={g.prefixo} cor={corDe(g.itens[0]!)} />
+            <ul className="lista">
+              {g.itens.map((i) => (
+                <Linha
+                  key={i.tarefa_id}
+                  item={i}
+                  cor={corDe(i)}
+                  meta={[hora(i), pai(i)].filter(Boolean).join(" · ")}
+                  pendente={chaveOc(i, dados.data)}
+                  offline={!online}
+                  onMarcar={() => void marcar(i, dados.data)}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
+        <button type="button" className="botao secundario em-aberto" style={{ color: COR_SECAO.emAberto }} aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
           Em aberto ({abertos.length})
         </button>
         {aberto && (

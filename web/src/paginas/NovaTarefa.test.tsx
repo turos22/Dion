@@ -17,7 +17,7 @@ describe("NovaTarefa", () => {
     const { router, deps } = await abrir(fetchFn);
     fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "Comprar pão" } });
     await screen.findByRole("option", { name: "Pessoal" });
-    fireEvent.change(screen.getByLabelText("Setor"), { target: { value: "s2" } });
+    fireEvent.change(screen.getByLabelText("Área"), { target: { value: "s2" } });
     fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-12-26" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
@@ -50,7 +50,7 @@ describe("NovaTarefa", () => {
     await deps.cache.gravar("ultimo-setor", "s-arquivado");
     deps.queryClient.invalidateQueries({ queryKey: ["ultimo-setor"] });
     await screen.findByRole("option", { name: "Pessoal" });
-    await waitFor(() => expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe("s1"));
+    await waitFor(() => expect((screen.getByLabelText("Área") as HTMLSelectElement).value).toBe("s1"));
     expect(screen.queryByRole("option", { name: "Último usado" })).toBeNull();
   });
 
@@ -89,7 +89,7 @@ describe("NovaTarefa", () => {
     }) as unknown as typeof fetch;
     const { deps, router } = await abrir(semRede, banco);
     fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "Ligar pro banco" } });
-    await waitFor(() => expect((screen.getByLabelText("Setor") as HTMLSelectElement).value).toBe("s2"));
+    await waitFor(() => expect((screen.getByLabelText("Área") as HTMLSelectElement).value).toBe("s2"));
     expect(screen.queryByLabelText("Pai (opcional)")).toBeNull();
     expect(screen.queryByRole("button", { name: "Criar e ver mais detalhes" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Criar" }));

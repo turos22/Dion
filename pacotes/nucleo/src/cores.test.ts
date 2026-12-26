@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { corDoSetor, indicePorCriacao, PALETA } from "./cores";
+import { corDoSetor, COR_PRIORIDADE, COR_SECAO, indicePorCriacao, PALETA } from "./cores";
 
 describe("corDoSetor", () => {
   it("sem cor usa a paleta pelo índice, ciclando", () => {
@@ -19,5 +19,12 @@ describe("indicePorCriacao", () => {
     expect(indice("b")).toBe(1);
     expect(indice("x")).toBe(0);
     expect(indicePorCriacao(undefined)("a")).toBe(0);
+  });
+});
+
+describe("cores de prioridade e seção", () => {
+  it("prioridade e seções do Início têm as cores definidas", () => {
+    expect(COR_PRIORIDADE).toEqual({ baixa: "#64748B", media: "#1F4FE0", alta: "#EA580C", urgente: "#DC2626" });
+    expect(COR_SECAO).toEqual({ atrasadas: "#DC2626", hoje: "#1F4FE0", emAberto: "#64748B" });
   });
 });
