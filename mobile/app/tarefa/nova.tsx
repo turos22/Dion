@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { Tela } from "../../src/comum/Tela";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { useOnline } from "../../src/dados/leitura";
@@ -36,7 +35,6 @@ export default function NovaTarefa() {
   const params = useLocalSearchParams<{ setor?: string; pai?: string }>();
   const router = useRouter();
   const t = useTema();
-  const insets = useSafeAreaInsets();
   const online = useOnline();
   const setores = useTodosSetores();
   const ultimo = useUltimoSetor();
@@ -73,13 +71,8 @@ export default function NovaTarefa() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.fundo }}>
-      <Tela bordas={[]} estiloConteudo={{ paddingBottom: 32, backgroundColor: t.fundo }}>
-        <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16 }}>
-          <Text accessibilityRole="header" style={{ color: t.textoTopo, fontSize: 20, fontWeight: "700" }}>
-            Nova tarefa
-          </Text>
-        </View>
+    <View style={{ flex: 1, backgroundColor: t.fundo2 }}>
+      <Tela titulo="Nova tarefa" estiloConteudo={{ paddingBottom: 32 }}>
         <View style={{ padding: 16, gap: 14 }}>
           <AvisoOffline />
           {!online && <Text style={{ color: t.texto2, fontSize: 12 }}>Sem conexão: a tarefa fica pendente e é enviada quando a conexão voltar.</Text>}
