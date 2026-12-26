@@ -519,12 +519,15 @@ type Sessao struct {
 
 // Setor defines model for Setor.
 type Setor struct {
-	Arquivado bool               `json:"arquivado"`
-	Cor       *string            `json:"cor"`
-	Descricao *string            `json:"descricao"`
-	Id        openapi_types.UUID `json:"id"`
-	Nome      string             `json:"nome"`
-	Prefixo   string             `json:"prefixo"`
+	Arquivado bool    `json:"arquivado"`
+	Cor       *string `json:"cor"`
+	Descricao *string `json:"descricao"`
+
+	// FotoVersao Muda a cada troca da foto; null sem foto. Entra na chave de cache da imagem.
+	FotoVersao *string            `json:"foto_versao"`
+	Id         openapi_types.UUID `json:"id"`
+	Nome       string             `json:"nome"`
+	Prefixo    string             `json:"prefixo"`
 }
 
 // SituacaoGoogle defines model for SituacaoGoogle.
@@ -603,6 +606,11 @@ type RetornoGoogleParams struct {
 // ListarSetoresParams defines parameters for ListarSetores.
 type ListarSetoresParams struct {
 	Arquivados *bool `form:"arquivados,omitempty" json:"arquivados,omitempty"`
+}
+
+// ObterFotoSetorParams defines parameters for ObterFotoSetor.
+type ObterFotoSetorParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
 }
 
 // CriarTarefaParams defines parameters for CriarTarefa.
@@ -785,6 +793,15 @@ type ServerInterface interface {
 
 	// (POST /setores/{id}/desarquivar)
 	DesarquivarSetor(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (DELETE /setores/{id}/foto)
+	RemoverFotoSetor(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (GET /setores/{id}/foto)
+	ObterFotoSetor(w http.ResponseWriter, r *http.Request, id Id, params ObterFotoSetorParams)
+
+	// (PUT /setores/{id}/foto)
+	GravarFotoSetor(w http.ResponseWriter, r *http.Request, id Id)
 
 	// (POST /tarefas)
 	CriarTarefa(w http.ResponseWriter, r *http.Request, params CriarTarefaParams)
@@ -1478,6 +1495,108 @@ func (siw *ServerInterfaceWrapper) DesarquivarSetor(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// RemoverFotoSetor operation middleware
+func (siw *ServerInterfaceWrapper) RemoverFotoSetor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoverFotoSetor(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ObterFotoSetor operation middleware
+func (siw *ServerInterfaceWrapper) ObterFotoSetor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ObterFotoSetorParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ObterFotoSetor(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GravarFotoSetor operation middleware
+func (siw *ServerInterfaceWrapper) GravarFotoSetor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GravarFotoSetor(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CriarTarefa operation middleware
 func (siw *ServerInterfaceWrapper) CriarTarefa(w http.ResponseWriter, r *http.Request) {
 
@@ -1930,6 +2049,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/setores", wrapper.ListarSetores)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/setores", wrapper.CriarSetor)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/setores/{id}", wrapper.EditarSetor)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/setores/{id}/foto", wrapper.RemoverFotoSetor)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/setores/{id}/foto", wrapper.ObterFotoSetor)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/setores/{id}/foto", wrapper.GravarFotoSetor)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/setores/{id}/arquivar", wrapper.ArquivarSetor)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/setores/{id}/desarquivar", wrapper.DesarquivarSetor)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/setores/{id}/arvore", wrapper.ArvoreDoSetor)
@@ -3218,6 +3340,153 @@ func (response DesarquivarSetordefaultJSONResponse) VisitDesarquivarSetorRespons
 	return err
 }
 
+type RemoverFotoSetorRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type RemoverFotoSetorResponseObject interface {
+	VisitRemoverFotoSetorResponse(w http.ResponseWriter) error
+}
+
+type RemoverFotoSetor204Response struct {
+}
+
+func (response RemoverFotoSetor204Response) VisitRemoverFotoSetorResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoverFotoSetordefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response RemoverFotoSetordefaultJSONResponse) VisitRemoverFotoSetorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ObterFotoSetorRequestObject struct {
+	Id     Id `json:"id"`
+	Params ObterFotoSetorParams
+}
+
+type ObterFotoSetorResponseObject interface {
+	VisitObterFotoSetorResponse(w http.ResponseWriter) error
+}
+
+type ObterFotoSetor200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type ObterFotoSetor200ImageResponse struct {
+	Body          io.Reader
+	Headers       ObterFotoSetor200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response ObterFotoSetor200ImageResponse) VisitObterFotoSetorResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ObterFotoSetor304Response struct {
+}
+
+func (response ObterFotoSetor304Response) VisitObterFotoSetorResponse(w http.ResponseWriter) error {
+	w.WriteHeader(304)
+	return nil
+}
+
+type ObterFotoSetordefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response ObterFotoSetordefaultJSONResponse) VisitObterFotoSetorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GravarFotoSetorRequestObject struct {
+	Id          Id `json:"id"`
+	ContentType string
+	Body        io.Reader
+}
+
+type GravarFotoSetorResponseObject interface {
+	VisitGravarFotoSetorResponse(w http.ResponseWriter) error
+}
+
+type GravarFotoSetor204Response struct {
+}
+
+func (response GravarFotoSetor204Response) VisitGravarFotoSetorResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GravarFotoSetordefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response GravarFotoSetordefaultJSONResponse) VisitGravarFotoSetorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CriarTarefaRequestObject struct {
 	Params CriarTarefaParams
 	Body   *CriarTarefaJSONRequestBody
@@ -3730,6 +3999,15 @@ type StrictServerInterface interface {
 
 	// (POST /setores/{id}/desarquivar)
 	DesarquivarSetor(ctx context.Context, request DesarquivarSetorRequestObject) (DesarquivarSetorResponseObject, error)
+
+	// (DELETE /setores/{id}/foto)
+	RemoverFotoSetor(ctx context.Context, request RemoverFotoSetorRequestObject) (RemoverFotoSetorResponseObject, error)
+
+	// (GET /setores/{id}/foto)
+	ObterFotoSetor(ctx context.Context, request ObterFotoSetorRequestObject) (ObterFotoSetorResponseObject, error)
+
+	// (PUT /setores/{id}/foto)
+	GravarFotoSetor(ctx context.Context, request GravarFotoSetorRequestObject) (GravarFotoSetorResponseObject, error)
 
 	// (POST /tarefas)
 	CriarTarefa(ctx context.Context, request CriarTarefaRequestObject) (CriarTarefaResponseObject, error)
@@ -4716,6 +4994,88 @@ func (sh *strictHandler) DesarquivarSetor(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DesarquivarSetorResponseObject); ok {
 		if err := validResponse.VisitDesarquivarSetorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoverFotoSetor operation middleware
+func (sh *strictHandler) RemoverFotoSetor(w http.ResponseWriter, r *http.Request, id Id) {
+	var request RemoverFotoSetorRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoverFotoSetor(ctx, request.(RemoverFotoSetorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoverFotoSetor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoverFotoSetorResponseObject); ok {
+		if err := validResponse.VisitRemoverFotoSetorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ObterFotoSetor operation middleware
+func (sh *strictHandler) ObterFotoSetor(w http.ResponseWriter, r *http.Request, id Id, params ObterFotoSetorParams) {
+	var request ObterFotoSetorRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ObterFotoSetor(ctx, request.(ObterFotoSetorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ObterFotoSetor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ObterFotoSetorResponseObject); ok {
+		if err := validResponse.VisitObterFotoSetorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GravarFotoSetor operation middleware
+func (sh *strictHandler) GravarFotoSetor(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GravarFotoSetorRequestObject
+
+	request.Id = id
+	request.ContentType = r.Header.Get("Content-Type")
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GravarFotoSetor(ctx, request.(GravarFotoSetorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GravarFotoSetor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GravarFotoSetorResponseObject); ok {
+		if err := validResponse.VisitGravarFotoSetorResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

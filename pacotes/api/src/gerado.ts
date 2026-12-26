@@ -246,6 +246,25 @@ export interface paths {
         patch: operations["EditarSetor"];
         trace?: never;
     };
+    "/setores/{id}/foto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["ObterFotoSetor"];
+        /** @description Foto JPEG, PNG ou WebP de até 1 MB; acima disso 413 foto_grande, outro tipo 415 tipo_invalido. */
+        put: operations["GravarFotoSetor"];
+        post?: never;
+        delete: operations["RemoverFotoSetor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setores/{id}/arquivar": {
         parameters: {
             query?: never;
@@ -643,6 +662,8 @@ export interface components {
             cor?: string | null;
             descricao?: string | null;
             arquivado: boolean;
+            /** @description Muda a cada troca da foto; null sem foto. Entra na chave de cache da imagem. */
+            foto_versao?: string | null;
         };
         EntradaSetor: {
             nome: string;
@@ -1366,6 +1387,86 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Setor"];
                 };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    ObterFotoSetor: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bytes da foto. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            /** @description Foto inalterada. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    GravarFotoSetor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/*": string;
+            };
+        };
+        responses: {
+            /** @description Foto gravada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    RemoverFotoSetor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Foto removida. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Erro"];
         };

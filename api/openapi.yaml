@@ -251,6 +251,43 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Setor" }
         default: { $ref: "#/components/responses/Erro" }
+  /setores/{id}/foto:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      operationId: GravarFotoSetor
+      description: Foto JPEG, PNG ou WebP de até 1 MB; acima disso 413 foto_grande, outro tipo 415 tipo_invalido.
+      requestBody:
+        required: true
+        content:
+          image/*:
+            schema: { type: string, format: binary }
+      responses:
+        "204": { description: Foto gravada. }
+        default: { $ref: "#/components/responses/Erro" }
+    get:
+      operationId: ObterFotoSetor
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Bytes da foto.
+          headers:
+            ETag: { schema: { type: string } }
+            Cache-Control: { schema: { type: string } }
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        "304": { description: Foto inalterada. }
+        default: { $ref: "#/components/responses/Erro" }
+    delete:
+      operationId: RemoverFotoSetor
+      responses:
+        "204": { description: Foto removida. }
+        default: { $ref: "#/components/responses/Erro" }
   /setores/{id}/arquivar:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -730,6 +767,10 @@ components:
         cor: { type: string, nullable: true }
         descricao: { type: string, nullable: true, maxLength: 280 }
         arquivado: { type: boolean }
+        foto_versao:
+          type: string
+          nullable: true
+          description: Muda a cada troca da foto; null sem foto. Entra na chave de cache da imagem.
     EntradaSetor:
       type: object
       required: [nome, prefixo]
