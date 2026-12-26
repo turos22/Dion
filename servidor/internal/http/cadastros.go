@@ -7,7 +7,12 @@ import (
 )
 
 func setorAPI(s cadastros.Setor) Setor {
-	return Setor{Id: s.ID, Nome: s.Nome, Prefixo: s.Prefixo, Cor: s.Cor, Descricao: s.Descricao, Arquivado: s.Arquivado}
+	r := Setor{Id: s.ID, Nome: s.Nome, Prefixo: s.Prefixo, Cor: s.Cor, Descricao: s.Descricao, Arquivado: s.Arquivado}
+	if s.FotoVersao != nil {
+		v := versaoFoto(cadastros.FotoSetor{AlteradaEm: *s.FotoVersao})
+		r.FotoVersao = &v
+	}
+	return r
 }
 
 func categoriaAPI(c cadastros.Categoria) Categoria {

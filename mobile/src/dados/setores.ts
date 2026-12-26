@@ -68,9 +68,10 @@ export function useAcoesSetor() {
   const { cliente, queryClient } = useDion();
   const atualizar = () => Promise.all(["setores", "arvore", "arvore-cache"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
   return {
-    criar: async (corpo: { nome: string; prefixo: string; cor?: string; descricao?: string }) => {
-      exigir(await cliente.POST("/setores", { body: corpo }));
+    criar: async (corpo: { nome: string; prefixo: string; cor?: string; descricao?: string }): Promise<Setor> => {
+      const s = exigir(await cliente.POST("/setores", { body: corpo }));
       await atualizar().catch(() => undefined);
+      return s;
     },
     editar: async (id: string, corpo: { nome?: string; descricao?: string | null }) => {
       exigir(await cliente.PATCH("/setores/{id}", { params: { path: { id } }, body: corpo }));

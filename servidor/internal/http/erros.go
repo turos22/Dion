@@ -76,6 +76,10 @@ func mapearErro(err error) erroHTTP {
 		return erroHTTP{status: http.StatusUnprocessableEntity, codigo: "regra_violada", mensagem: err.Error()}
 	case errors.Is(err, agenda.ErrNaoConfigurada):
 		return erroHTTP{status: http.StatusServiceUnavailable, codigo: "integracao_nao_configurada", mensagem: err.Error()}
+	case errors.Is(err, errFotoGrande):
+		return erroHTTP{status: http.StatusRequestEntityTooLarge, codigo: "foto_grande", mensagem: err.Error()}
+	case errors.Is(err, errTipoInvalido):
+		return erroHTTP{status: http.StatusUnsupportedMediaType, codigo: "tipo_invalido", mensagem: err.Error()}
 	case errors.Is(err, contas.ErrLimiteTentativas):
 		return erroHTTP{status: http.StatusTooManyRequests, codigo: "limite_tentativas", mensagem: err.Error()}
 	}
