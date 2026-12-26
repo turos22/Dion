@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -17,6 +18,7 @@ var (
 	ErrNaoEncontrado   = errors.New("não encontrado")
 	ErrDuplicado       = errors.New("já existe")
 	ErrPrefixoInvalido = errors.New("prefixo inválido: use de 2 a 5 letras")
+	ErrValidacao       = errors.New("dados inválidos")
 )
 
 var padraoPrefixo = regexp.MustCompile(`^[A-Z]{2,5}$`)
@@ -34,6 +36,7 @@ type Setor struct {
 	Nome      string
 	Prefixo   string
 	Cor       *string
+	Descricao *string
 	Arquivado bool
 }
 
@@ -56,7 +59,16 @@ func normalizarPrefixo(p string) (string, error) {
 	return p, nil
 }
 
-const colunasSetor = `id, nome, prefixo, cor, arquivado`
+const maxDescricaoSetor = 280
+
+func validarDescricao(d *string) error {
+	if d != nil && utf8.RuneCountInString(*d) > maxDescricaoSetor {
+		return fmt.Errorf("%w: descrição com mais de %d caracteres", ErrValidacao, maxDescricaoSetor)
+	}
+	return nil
+}
+
+const colunasSetor = `id, nome, prefixo, cor, descricao, arquivado`
 
 // proximoNumeroSQL continua a numeração já usada pelo prefixo $3 nas tarefas do usuário $1.
 const proximoNumeroSQL = `(SELECT 1 + COALESCE(MAX(substring(codigo FROM char_length($3) + 2)::bigint), 0)
@@ -64,19 +76,22 @@ const proximoNumeroSQL = `(SELECT 1 + COALESCE(MAX(substring(codigo FROM char_le
 
 func lerSetor(l pgx.Row) (Setor, error) {
 	var s Setor
-	err := l.Scan(&s.ID, &s.Nome, &s.Prefixo, &s.Cor, &s.Arquivado)
+	err := l.Scan(&s.ID, &s.Nome, &s.Prefixo, &s.Cor, &s.Descricao, &s.Arquivado)
 	return s, err
 }
 
-func (r *Repositorio) CriarSetor(ctx context.Context, usuarioID uuid.UUID, nome, prefixo string, cor *string) (Setor, error) {
+func (r *Repositorio) CriarSetor(ctx context.Context, usuarioID uuid.UUID, nome, prefixo string, cor, descricao *string) (Setor, error) {
 	p, err := normalizarPrefixo(prefixo)
 	if err != nil {
 		return Setor{}, err
 	}
+	if err := validarDescricao(descricao); err != nil {
+		return Setor{}, err
+	}
 	s, err := lerSetor(r.pool.QueryRow(ctx,
-		`INSERT INTO setores (usuario_id, nome, prefixo, cor, proximo_numero)
-		 VALUES ($1, $2, $3, $4, `+proximoNumeroSQL+`) RETURNING `+colunasSetor,
-		usuarioID, nome, p, cor))
+		`INSERT INTO setores (usuario_id, nome, prefixo, cor, descricao, proximo_numero)
+		 VALUES ($1, $2, $3, $4, $5, `+proximoNumeroSQL+`) RETURNING `+colunasSetor,
+		usuarioID, nome, p, cor, descricao))
 	if err != nil {
 		return Setor{}, fmt.Errorf("criar setor: %w", traduzirErro(err))
 	}
@@ -102,16 +117,19 @@ func (r *Repositorio) ListarSetores(ctx context.Context, usuarioID uuid.UUID, in
 	return lista, linhas.Err()
 }
 
-func (r *Repositorio) EditarSetor(ctx context.Context, usuarioID, id uuid.UUID, nome, prefixo string, cor *string) (Setor, error) {
+func (r *Repositorio) EditarSetor(ctx context.Context, usuarioID, id uuid.UUID, nome, prefixo string, cor, descricao *string) (Setor, error) {
 	p, err := normalizarPrefixo(prefixo)
 	if err != nil {
 		return Setor{}, err
 	}
+	if err := validarDescricao(descricao); err != nil {
+		return Setor{}, err
+	}
 	s, err := lerSetor(r.pool.QueryRow(ctx,
-		`UPDATE setores SET nome = $2, prefixo = $3, cor = $4,
+		`UPDATE setores SET nome = $2, prefixo = $3, cor = $4, descricao = $6,
 		 proximo_numero = CASE WHEN prefixo = $3 THEN proximo_numero ELSE `+proximoNumeroSQL+` END
 		 WHERE usuario_id = $1 AND id = $5 RETURNING `+colunasSetor,
-		usuarioID, nome, p, cor, id))
+		usuarioID, nome, p, cor, id, descricao))
 	if err != nil {
 		return Setor{}, fmt.Errorf("editar setor: %w", traduzirErro(err))
 	}

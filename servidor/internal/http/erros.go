@@ -41,7 +41,7 @@ func mapearErro(err error) erroHTTP {
 	var filhos tarefas.ErrFilhosAbertos
 	var fora tarefas.ErrForaDoPeriodo
 	switch {
-	case emQualquer(err, errValidacao, tarefas.ErrValidacao, contas.ErrSenhaFraca, cadastros.ErrPrefixoInvalido,
+	case emQualquer(err, errValidacao, tarefas.ErrValidacao, contas.ErrSenhaFraca, cadastros.ErrPrefixoInvalido, cadastros.ErrValidacao,
 		tarefas.ErrRegraInvalida, tarefas.ErrPeriodoInvertido, contas.ErrPreferenciaInvalida):
 		return erroHTTP{status: http.StatusBadRequest, codigo: "validacao", mensagem: err.Error()}
 	case emQualquer(err, errNaoAutenticado, contas.ErrCredenciais, contas.ErrSessaoInvalida, contas.ErrTokenInvalido):

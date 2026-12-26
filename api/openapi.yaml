@@ -652,6 +652,7 @@ components:
         nome: { type: string }
         prefixo: { type: string }
         cor: { type: string, nullable: true }
+        descricao: { type: string, nullable: true, maxLength: 280 }
         arquivado: { type: boolean }
     EntradaSetor:
       type: object
@@ -660,13 +661,15 @@ components:
         nome: { type: string }
         prefixo: { type: string }
         cor: { type: string, nullable: true }
+        descricao: { type: string, nullable: true, maxLength: 280 }
     EdicaoSetor:
       type: object
-      description: Campos ausentes ficam como estão; cor null remove a cor.
+      description: Campos ausentes ficam como estão; cor ou descricao null removem o valor.
       properties:
         nome: { type: string }
         prefixo: { type: string }
         cor: { type: string, nullable: true }
+        descricao: { type: string, nullable: true, maxLength: 280 }
     Categoria:
       type: object
       required: [id, nome]

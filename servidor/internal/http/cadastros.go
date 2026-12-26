@@ -7,7 +7,7 @@ import (
 )
 
 func setorAPI(s cadastros.Setor) Setor {
-	return Setor{Id: s.ID, Nome: s.Nome, Prefixo: s.Prefixo, Cor: s.Cor, Arquivado: s.Arquivado}
+	return Setor{Id: s.ID, Nome: s.Nome, Prefixo: s.Prefixo, Cor: s.Cor, Descricao: s.Descricao, Arquivado: s.Arquivado}
 }
 
 func categoriaAPI(c cadastros.Categoria) Categoria {
@@ -34,6 +34,13 @@ func corEditada(ctx context.Context, atual, nova *string) *string {
 	return atual
 }
 
+func anulavelEditado(ctx context.Context, campo string, atual, novo *string) *string {
+	if novo != nil || campoPresente(ctx, campo) {
+		return novo
+	}
+	return atual
+}
+
 func textoEditado(atual string, novo *string) (string, error) {
 	if novo == nil {
 		return atual, nil
@@ -53,7 +60,7 @@ func (s *servidor) CriarSetor(ctx context.Context, r CriarSetorRequestObject) (C
 	if err := exigir(r.Body.Nome, r.Body.Prefixo); err != nil {
 		return nil, err
 	}
-	st, err := s.d.Cadastros.CriarSetor(ctx, UsuarioDe(ctx), r.Body.Nome, r.Body.Prefixo, r.Body.Cor)
+	st, err := s.d.Cadastros.CriarSetor(ctx, UsuarioDe(ctx), r.Body.Nome, r.Body.Prefixo, r.Body.Cor, r.Body.Descricao)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +81,7 @@ func (s *servidor) EditarSetor(ctx context.Context, r EditarSetorRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	st, err := s.d.Cadastros.EditarSetor(ctx, u, r.Id, nome, prefixo, corEditada(ctx, atual.Cor, r.Body.Cor))
+	st, err := s.d.Cadastros.EditarSetor(ctx, u, r.Id, nome, prefixo, corEditada(ctx, atual.Cor, r.Body.Cor), anulavelEditado(ctx, "descricao", atual.Descricao, r.Body.Descricao))
 	if err != nil {
 		return nil, err
 	}

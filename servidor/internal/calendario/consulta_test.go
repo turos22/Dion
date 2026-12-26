@@ -31,7 +31,7 @@ func novoAmb(t *testing.T) amb {
 		t.Fatal(err)
 	}
 	setores := cadastros.NovoRepositorio(pool)
-	act, err := setores.CriarSetor(ctx, u, "Activit", "ACT", nil)
+	act, err := setores.CriarSetor(ctx, u, "Activit", "ACT", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,5 +166,25 @@ func TestMesAgrupaPorDia(t *testing.T) {
 	}
 	if _, ok := m[datas.Data{Ano: 2026, Mes: 11, Dia: 30}]; ok {
 		t.Fatal("mês não deveria incluir novembro")
+	}
+}
+
+func TestHojeAtrasadaComHora(t *testing.T) {
+	a := novoAmb(t)
+	ctx := context.Background()
+	sp, _ := time.LoadLocation("America/Sao_Paulo")
+	fim := time.Date(2026, 12, 10, 10, 0, 0, 0, sp)
+	ini := fim.Add(-time.Hour)
+	tf := a.criar(t, tarefas.EntradaTarefa{Inicio: &ini, Fim: &fim})
+	a.c.agora = func() time.Time { return time.Date(2026, 12, 10, 11, 0, 0, 0, sp) }
+	h, err := a.c.Hoje(ctx, a.u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(h.Atrasadas); !slices.Equal(got, []uuid.UUID{tf.ID}) {
+		t.Fatalf("atrasadas = %v", got)
+	}
+	if len(h.DoDia) != 0 {
+		t.Fatalf("doDia = %v", ids(h.DoDia))
 	}
 }
