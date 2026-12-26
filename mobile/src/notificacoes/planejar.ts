@@ -47,7 +47,7 @@ export function planejar({ agora, fuso, preferencias, diasDoMes, tarefasComLembr
     const inicio = new Date(t.inicio).getTime();
     const quando = new Date(inicio - t.lembrete_minutos_antes * 60_000);
     if (quando <= agora || inicio > limite) continue;
-    saida.push({ id: `lembrete:${t.id}`, quando, titulo: `Lembrete: ${t.codigo}`, corpo: t.nome });
+    saida.push({ id: `lembrete:${t.id}`, quando, titulo: "Lembrete", corpo: t.nome });
   }
   return saida;
 }

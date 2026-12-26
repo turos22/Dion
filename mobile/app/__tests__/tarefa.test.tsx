@@ -76,7 +76,7 @@ describe("Tarefa", () => {
     await fireEvent.changeText(screen.getByLabelText("Data de fim"), "15122026");
     await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
     expect(await screen.findByText("Ajustar o período das subtarefas?")).toBeTruthy();
-    expect(screen.getByText("ACT-2 · Filho: 20/12–25/12 → 15/12–15/12")).toBeTruthy();
+    expect(screen.getByText("Filho: 20/12–25/12 → 15/12–15/12")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(patches(chamadas)).toHaveLength(2));
     const [p1, p2] = patches(chamadas);

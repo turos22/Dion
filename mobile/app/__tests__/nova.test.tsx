@@ -51,7 +51,8 @@ describe("Nova tarefa", () => {
     await abrir("/tarefa/nova");
     await waitFor(() => expect(screen.getByRole("radio", { name: "Sysop" }).props.accessibilityState).toMatchObject({ selected: true }));
     await fireEvent.changeText(screen.getByLabelText("Nome"), "Sub");
-    await fireEvent.press(await screen.findByRole("radio", { name: "SYS-3 Projeto" }));
+    await fireEvent.press(await screen.findByRole("radio", { name: "Projeto" }));
+    expect(screen.queryByText(/SYS-3/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Criar" }));
     await waitFor(() => expect(chamadas.some((c) => c.metodo === "POST" && c.url.endsWith("/tarefas"))).toBe(true));
     const post = chamadas.find((c) => c.metodo === "POST" && c.url.endsWith("/tarefas"))!;

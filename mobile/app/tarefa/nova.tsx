@@ -26,7 +26,7 @@ function SeletorPai({ setorId, valor, onMudar }: { setorId: string; valor: strin
       titulo="Tarefa pai"
       valor={valor}
       onMudar={onMudar}
-      opcoes={[{ valor: "", rotulo: "Nenhuma" }, ...candidatas.map((t) => ({ valor: t.id, rotulo: `${t.codigo} ${t.nome}` }))]}
+      opcoes={[{ valor: "", rotulo: "Nenhuma" }, ...candidatas.map((t) => ({ valor: t.id, rotulo: t.nome }))]}
     />
   );
 }
