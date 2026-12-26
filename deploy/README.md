@@ -77,3 +77,22 @@ cd /srv/dion && sed -i "s/^DION_VERSAO=.*/DION_VERSAO=<versao>/" .env && docker 
 - firewalld ativo: libere a porta com `sudo firewall-cmd --permanent --add-service=http --add-service=https && sudo firewall-cmd --reload`.
 - OCI VCN Security List: a regra de ingress precisa liberar TCP 80 e 443 (o firewalld sozinho não basta).
 - Disco: se o boot volume não usou todo o espaço, cresça com `sudo /usr/libexec/oci-growfs -y`.
+
+## Esteira (GitHub Actions)
+
+`.github/workflows/esteira.yml` roda em todo PR: testes do servidor (com Postgres), build e testes dos clientes, varredura de segredos e build da imagem arm64. Em push na `main`, publica `ghcr.io/turos22/dion:<sha>` e implanta sozinho.
+
+Implantação: o job `implantar` (environment `producao`) entra na VM como `dion-deploy`, cuja chave só executa `sudo /usr/bin/bash /srv/dion/implantar.sh <sha>`. O script faz backup, troca a versão e, se a saúde não responder em 60 s, volta para a anterior.
+
+Preparação única na VM (como root):
+
+```bash
+useradd --system --create-home --shell /bin/bash dion-deploy
+install -d -m 700 -o dion-deploy -g dion-deploy /home/dion-deploy/.ssh
+echo 'restrict,command="sudo /usr/bin/bash /srv/dion/implantar.sh \"$SSH_ORIGINAL_COMMAND\"" <chave pública>' > /home/dion-deploy/.ssh/authorized_keys
+chown dion-deploy: /home/dion-deploy/.ssh/authorized_keys && chmod 600 /home/dion-deploy/.ssh/authorized_keys
+echo 'dion-deploy ALL=(root) NOPASSWD: /usr/bin/bash /srv/dion/implantar.sh *' > /etc/sudoers.d/dion-deploy && chmod 440 /etc/sudoers.d/dion-deploy
+install -m 700 deploy/implantar.sh /srv/dion/implantar.sh
+```
+
+Segredos no environment `producao` do GitHub: `VM_HOST`, `VM_KNOWN_HOSTS` (saída de `ssh-keyscan -t ed25519 <host>`), `VM_DEPLOY_KEY` (chave privada Ed25519 dedicada). O pacote `dion` no GHCR precisa estar público.

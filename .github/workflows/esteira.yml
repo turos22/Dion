@@ -1,0 +1,116 @@
+name: esteira
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: esteira-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  servidor:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: dion
+          POSTGRES_PASSWORD: dion
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dion" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      DION_TESTE_BANCO_URL: postgres://dion:dion@localhost:55432/postgres?sslmode=disable
+    defaults:
+      run:
+        working-directory: servidor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: servidor/go.mod
+          cache-dependency-path: servidor/go.sum
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+
+  clientes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable && corepack prepare pnpm@12.30.1 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+
+  segredos:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  imagem:
+    runs-on: ubuntu-24.04
+    needs: [servidor, clientes, segredos]
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: versao
+        run: echo "versao=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          tags: ghcr.io/turos22/dion:${{ steps.versao.outputs.versao }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  implantar:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    needs: [imagem]
+    environment: producao
+    concurrency:
+      group: implantar-producao
+      cancel-in-progress: false
+    steps:
+      - name: Implantar na VM
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          VM_DEPLOY_KEY: ${{ secrets.VM_DEPLOY_KEY }}
+          VERSAO: ${{ needs.imagem.outputs.versao }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$VM_DEPLOY_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "dion-deploy@$VM_HOST" "$VERSAO"
+      - name: Saúde pública
+        run: |
+          for i in $(seq 1 15); do curl -fsS https://dion.arthuroroscodev.online/api/v1/saude && exit 0; sleep 2; done
+          exit 1
