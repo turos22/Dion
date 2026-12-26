@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Tabs } from "expo-router";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTema } from "../tema";
 
 type PropsBarra = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
@@ -17,7 +18,9 @@ export const ICONES_ABAS: Record<string, NomeIcone> = {
 const ALTURA = 60;
 const MARGEM = 12;
 // Espaço que o conteúdo das abas deixa livre no rodapé para não ficar atrás da pílula.
-export const ESPACO_ABAS = ALTURA + MARGEM * 2 + 16;
+export function useEspacoAbas(): number {
+  return useSafeAreaInsets().bottom + ALTURA + MARGEM + 16;
+}
 
 export function BarraAbas({ state, descriptors, emitter, navigateToTab, insets }: PropsBarra) {
   const t = useTema();

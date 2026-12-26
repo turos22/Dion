@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Alert, Pressable, Switch, Text, View } from "react-native";
 import { Tela } from "../../src/comum/Tela";
-import { ESPACO_ABAS } from "../../src/comum/BarraAbas";
+import { useEspacoAbas } from "../../src/comum/BarraAbas";
 import { useRouter } from "expo-router";
 import { ErroApi } from "@dion/api";
 import { useDion } from "../../src/contexto";
@@ -272,11 +272,12 @@ function Sair() {
 }
 
 export default function Configuracoes() {
+  const espacoAbas = useEspacoAbas();
   const t = useTema();
   const online = useOnline();
   const prefs = usePreferencias();
   return (
-    <Tela testID="tela-configuracoes" estiloConteudo={{ padding: 16, gap: 12, paddingBottom: ESPACO_ABAS }}>
+    <Tela testID="tela-configuracoes" estiloConteudo={{ padding: 16, gap: 12, paddingBottom: espacoAbas }}>
       <Text accessibilityRole="header" style={{ color: t.texto, fontSize: 22, fontWeight: "700" }}>
         Configurações
       </Text>

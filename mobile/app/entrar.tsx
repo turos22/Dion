@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useDion } from "../src/contexto";
-import { useServidor } from "../src/servidor";
 import { LayoutPublico } from "../src/comum/LayoutPublico";
 import { Campo } from "../src/comum/Campo";
 import { Botao, MensagemErro } from "../src/comum/Botao";
@@ -44,6 +43,5 @@ function Formulario() {
 }
 
 export default function Entrar() {
-  const { url } = useServidor();
-  return url ? <Formulario /> : <Redirect href="/servidor" />;
+  return <Formulario />;
 }

@@ -1,4 +1,4 @@
-import { ESPACO_ABAS } from "../../src/comum/BarraAbas";
+import { useEspacoAbas } from "../../src/comum/BarraAbas";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -88,6 +88,7 @@ function BotaoSuave({ texto, aoTocar, expandido, desabilitado }: { texto: string
 }
 
 export default function Setores() {
+  const espacoAbas = useEspacoAbas();
   const t = useTema();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -173,7 +174,7 @@ export default function Setores() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.fundo }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: ESPACO_ABAS }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: espacoAbas }}>
         <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16 }}>
           <Text accessibilityRole="header" style={{ color: t.textoTopo, fontSize: 20, fontWeight: "700" }}>
             Setores

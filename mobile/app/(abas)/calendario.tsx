@@ -1,4 +1,4 @@
-import { ESPACO_ABAS } from "../../src/comum/BarraAbas";
+import { useEspacoAbas } from "../../src/comum/BarraAbas";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,6 +28,7 @@ function mesTitulo(ano: number, mes: number): string {
 }
 
 export default function Calendario() {
+  const espacoAbas = useEspacoAbas();
   const t = useTema();
   const insets = useSafeAreaInsets();
   const prefs = usePreferencias();
@@ -92,7 +93,7 @@ export default function Calendario() {
         </View>
         {leitura?.desatualizado && <Text style={{ color: t.textoTopo2, fontSize: 12, marginTop: 8, textAlign: "center" }}>Sem conexão: dados salvos</Text>}
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: ESPACO_ABAS }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: espacoAbas }}>
         <AvisoOffline />
         {erro && (
           <Text accessibilityRole="alert" style={{ color: t.atrasada, paddingVertical: 12 }}>

@@ -1,4 +1,4 @@
-import { ESPACO_ABAS } from "../../src/comum/BarraAbas";
+import { useEspacoAbas } from "../../src/comum/BarraAbas";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +29,7 @@ function Contador({ n, rotulo }: { n: number; rotulo: string }) {
 }
 
 export default function Inicio() {
+  const espacoAbas = useEspacoAbas();
   const t = useTema();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -88,7 +89,7 @@ export default function Inicio() {
       <ScrollView
         testID="inicio-rolagem"
         refreshControl={<RefreshControl refreshing={atualizando} onRefresh={() => void atualizar()} />}
-        contentContainerStyle={{ paddingBottom: ESPACO_ABAS }}
+        contentContainerStyle={{ paddingBottom: espacoAbas }}
       >
         <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16 }}>
           <Text accessibilityRole="header" style={{ color: t.textoTopo, fontSize: 20, fontWeight: "700" }}>
