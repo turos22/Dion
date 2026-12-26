@@ -69,7 +69,7 @@ describe("NovaTarefa", () => {
     fireEvent.change(await screen.findByLabelText("Nome"), { target: { value: "X" } });
     await screen.findByRole("option", { name: "Activit" });
     fireEvent.click(screen.getByRole("button", { name: "Criar" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Este setor está arquivado.");
+    expect((await screen.findByRole("alert")).textContent).toBe("Esta área está arquivada.");
   });
 
   it("NovaTarefaOffline: vai para a fila com o último setor, sem campo de pai, e aparece pendente no Início", async () => {

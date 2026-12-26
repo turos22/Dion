@@ -77,8 +77,8 @@ function EdicaoSetor({ setor, onFechar }: { setor: TipoSetor; onFechar: () => vo
     setErro(null);
     if (!nome.trim()) return setErro("Informe o nome da área.");
     const corpo: { nome?: string; descricao?: string | null } = {};
-    if (nome.trim() !== setor.nome) corpo.nome = nome.trim();
-    if (descricao.trim() !== (setor.descricao ?? "")) corpo.descricao = descricao.trim() || null;
+    if (nome.trim() !== setor.nome.trim()) corpo.nome = nome.trim();
+    if (descricao.trim() !== (setor.descricao ?? "").trim()) corpo.descricao = descricao.trim() || null;
     setEnviando(true);
     try {
       if (Object.keys(corpo).length > 0) await editar(setor.id, corpo);

@@ -261,4 +261,23 @@ describe("Descrição da área", () => {
     const patch = chamadas.find((c) => c.metodo === "PATCH")!;
     expect(JSON.parse(patch.corpo)).toEqual({ nome: "Activit 2", descricao: "Nova" });
   });
+
+  it("LimparDescricao: apagar a descrição manda descricao null; espaços sozinhos não geram PATCH", async () => {
+    const lista = [{ id: "s1", nome: "Activit", prefixo: "ACT", cor: null, descricao: "Antiga", arquivado: false }];
+    const { fetchFn, chamadas } = servidor({
+      "PATCH /setores/s1": () => resposta(200, { ...lista[0], descricao: null }),
+    }, lista);
+    await abrir("/setores/s1", fetchFn);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar área" }));
+    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Activit  " } });
+    fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: " Antiga " } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar área" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Salvar área" })).toBeNull());
+    expect(chamadas.some((c) => c.metodo === "PATCH")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Editar área" }));
+    fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar área" }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "PATCH")).toBe(true));
+    expect(JSON.parse(chamadas.find((c) => c.metodo === "PATCH")!.corpo)).toEqual({ descricao: null });
+  });
 });
