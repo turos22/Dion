@@ -14,6 +14,7 @@ import { criarQueryClient } from "./queryClient";
 export type Cliente = ReturnType<typeof criarCliente>;
 
 export type Dependencias = {
+  baseUrl: string;
   sessao: Sessao;
   cliente: Cliente;
   cache: Cache;
@@ -140,6 +141,7 @@ export function criarDependencias(url: string, armazem: Armazem, opcoes: { retry
   const sessao = new Sessao(armazenamentoSecureStore, baseUrl);
   const cliente = criarCliente(sessao, baseUrl);
   return {
+    baseUrl,
     sessao,
     cliente,
     cache: new Cache(armazem),
