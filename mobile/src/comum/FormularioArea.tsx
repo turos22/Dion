@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Button, TextInput } from "react-native-paper";
 import { MensagemErro } from "./Botao";
+import { FotoArea } from "./FotoArea";
+import { escolherFoto, useAcoesFoto } from "../dados/fotos";
 import { mensagemErroSetor, type Setor } from "../dados/setores";
 import { PALETA, RAIO, useTema } from "../tema";
 
 const PREFIXO = /^[A-Za-z]{2,5}$/;
 
-export type EntradaCriar = { nome: string; prefixo: string; cor?: string; descricao?: string };
+export type EntradaCriar = { nome: string; prefixo: string; cor?: string; descricao?: string; foto?: string };
 export type EntradaEditar = { nome?: string; descricao?: string | null };
 
 type Props =
@@ -23,6 +25,33 @@ export function FormularioArea(props: Props) {
   const [descricao, setDescricao] = useState(setor?.descricao ?? "");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [foto, setFoto] = useState<string | null>(null);
+  const [mexendoFoto, setMexendoFoto] = useState(false);
+  const acoesFoto = useAcoesFoto();
+  const temFoto = props.modo === "editar" ? !!props.setor.foto_versao : !!foto;
+
+  const comFoto = async (acao: () => Promise<void>) => {
+    setErro(null);
+    setMexendoFoto(true);
+    try {
+      await acao();
+    } catch {
+      setErro("Não foi possível atualizar a foto. Tente de novo.");
+    }
+    setMexendoFoto(false);
+  };
+  const trocarFoto = () =>
+    comFoto(async () => {
+      const uri = await escolherFoto();
+      if (!uri) return;
+      if (props.modo === "editar") await acoesFoto.enviar(props.setor.id, uri);
+      else setFoto(uri);
+    });
+  const removerFoto = () =>
+    comFoto(async () => {
+      if (props.modo === "editar") await acoesFoto.remover(props.setor.id);
+      else setFoto(null);
+    });
 
   const enviar = async () => {
     setErro(null);
@@ -31,7 +60,7 @@ export function FormularioArea(props: Props) {
     setEnviando(true);
     try {
       if (props.modo === "criar") {
-        await props.onEnviar({ nome: nome.trim(), prefixo: prefixo.toUpperCase(), ...(cor ? { cor } : {}), ...(descricao.trim() ? { descricao: descricao.trim() } : {}) });
+        await props.onEnviar({ nome: nome.trim(), prefixo: prefixo.toUpperCase(), ...(cor ? { cor } : {}), ...(descricao.trim() ? { descricao: descricao.trim() } : {}), ...(foto ? { foto } : {}) });
       } else {
         const corpo: EntradaEditar = {};
         if (nome.trim() !== props.setor.nome.trim()) corpo.nome = nome.trim();
@@ -69,6 +98,28 @@ export function FormularioArea(props: Props) {
           ))}
         </View>
       )}
+      {(foto || setor?.foto_versao) && (
+        <View style={{ borderRadius: RAIO, overflow: "hidden" }}>
+          <FotoArea setor={setor ?? { id: "", nome: "", prefixo: "", arquivado: false }} cor={t.primaria} uriLocal={foto} />
+        </View>
+      )}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <Button
+          mode="outlined"
+          icon="image"
+          accessibilityLabel={temFoto ? "Trocar foto" : "Escolher foto"}
+          disabled={!props.online || mexendoFoto || enviando}
+          accessibilityHint={props.online ? undefined : "Indisponível sem conexão"}
+          onPress={() => void trocarFoto()}
+        >
+          {temFoto ? "Trocar foto" : "Escolher foto"}
+        </Button>
+        {temFoto && (
+          <Button mode="text" disabled={!props.online || mexendoFoto || enviando} onPress={() => void removerFoto()}>
+            Remover foto
+          </Button>
+        )}
+      </View>
       {erro && <MensagemErro texto={erro} />}
       <Button mode="contained" disabled={enviando || !props.online} onPress={() => void enviar()}>
         {props.modo === "criar" ? "Criar área" : "Salvar área"}

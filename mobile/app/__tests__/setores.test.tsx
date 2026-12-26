@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import { act, cleanup, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import * as SecureStore from "expo-secure-store";
+import { launchImageLibraryAsync } from "expo-image-picker";
 import { Cache } from "@dion/offline";
 import { armazemPadrao, gravarUrlServidor } from "../../src/config";
 import { RedeNativa } from "../../src/adaptadores/rede";
@@ -344,5 +345,85 @@ describe("Áreas", () => {
     expect(screen.queryByRole("button", { name: "Criar área" })).toBeNull();
     await fireEvent.press(await screen.findByRole("button", { name: "Nova área" }));
     expect(await screen.findByRole("button", { name: "Criar área" })).toBeTruthy();
+  });
+});
+
+describe("Foto da área", () => {
+  const COM_FOTO = [{ ...SETORES[0], foto_versao: "v1" }, SETORES[1]];
+  const servidorComFoto = (extras: Record<string, Rota> = {}) =>
+    servidor({ "GET /setores": () => json(200, COM_FOTO), ...extras });
+  const escolhida = () =>
+    (launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: "file:///f.jpg", width: 400, height: 300 }],
+    });
+
+  it("CartaoComFoto: imagem com token no header e versão na URL; sem foto mostra a faixa", async () => {
+    servidorComFoto();
+    await abrir("/setores");
+    const img = await screen.findByTestId("foto-area-s1");
+    expect(img.props.source).toMatchObject({ uri: "https://dion.exemplo.com/api/v1/setores/s1/foto?v=v1", headers: { Authorization: "Bearer a" } });
+    expect(screen.queryByTestId("faixa-area-s1")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: /Arquivadas/ }));
+    expect(screen.getByTestId("faixa-area-s2")).toBeTruthy();
+  });
+
+  it("EscolherFotoNaEdicao: envia PUT image/jpeg da Área", async () => {
+    escolhida();
+    const chamadas = servidor({ "PUT /setores/s1/foto": () => json(204) });
+    await abrir("/setor/s1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Editar área" }));
+    globalThis.fetch = ((orig) =>
+      jest.fn((e: Request | string, i?: RequestInit) =>
+        typeof e === "string" && e.startsWith("file://") ? Promise.resolve(new Response("jpeg")) : orig(e, i),
+      ))(globalThis.fetch) as unknown as typeof fetch;
+    await fireEvent.press(screen.getByRole("button", { name: "Escolher foto" }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "PUT" && c.url.endsWith("/setores/s1/foto"))).toBe(true));
+  });
+
+  it("RemoverFoto: DELETE na foto", async () => {
+    const chamadas = servidorComFoto({ "DELETE /setores/s1/foto": () => json(204) });
+    await abrir("/setor/s1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Editar área" }));
+    expect(screen.getByRole("button", { name: "Trocar foto" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Remover foto" }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "DELETE" && c.url.endsWith("/setores/s1/foto"))).toBe(true));
+  });
+
+  it("CriarComFoto: depois do POST envia a foto da Área criada", async () => {
+    escolhida();
+    const chamadas = servidor({
+      "POST /setores": () => json(201, { id: "s9", nome: "Novo", prefixo: "NOV", cor: null, descricao: null, arquivado: false }),
+      "PUT /setores/s9/foto": () => json(204),
+    });
+    await abrir("/setores");
+    await screen.findByText("Activit");
+    await preencher("Novo", "NOV");
+    const orig = globalThis.fetch;
+    globalThis.fetch = jest.fn((e: Request | string, i?: RequestInit) =>
+      typeof e === "string" && e.startsWith("file://") ? Promise.resolve(new Response("jpeg")) : orig(e, i),
+    ) as unknown as typeof fetch;
+    await fireEvent.press(screen.getByRole("button", { name: "Escolher foto" }));
+    await screen.findByTestId("previa-foto");
+    await fireEvent.press(screen.getByRole("button", { name: "Criar área" }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "PUT" && c.url.endsWith("/setores/s9/foto"))).toBe(true));
+  });
+
+  it("FotoOffline: Escolher foto fica desabilitado com a dica", async () => {
+    servidor();
+    const ouvintes: Array<(online: boolean) => void> = [];
+    jest.spyOn(RedeNativa.prototype, "aoMudar").mockImplementation((fn) => {
+      ouvintes.push(fn);
+      return () => undefined;
+    });
+    await abrir("/setores");
+    await fireEvent.press(await screen.findByRole("button", { name: "Nova área" }));
+    jest.spyOn(RedeNativa.prototype, "online").mockReturnValue(false);
+    await act(async () => {
+      ouvintes.forEach((fn) => fn(false));
+    });
+    const botao = screen.getByRole("button", { name: "Escolher foto" });
+    expect(botao.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(botao.props.accessibilityHint).toBe("Indisponível sem conexão");
   });
 });

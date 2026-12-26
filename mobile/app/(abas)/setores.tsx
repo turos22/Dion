@@ -7,9 +7,11 @@ import { useEspacoAbas } from "../../src/comum/BarraAbas";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { FormularioArea } from "../../src/comum/FormularioArea";
+import { FotoArea } from "../../src/comum/FotoArea";
 import { Cabecalho } from "../../src/comum/Cabecalho";
 import { Fab } from "../../src/comum/Fab";
 import { Tela } from "../../src/comum/Tela";
+import { useAcoesFoto } from "../../src/dados/fotos";
 import { useOnline } from "../../src/dados/leitura";
 import { usePreferencias } from "../../src/dados/preferencias";
 import { contarFolhas, useAcoesSetor, useArvoresEmCache, useCorDoSetor, useTodosSetores, type Setor } from "../../src/dados/setores";
@@ -21,18 +23,16 @@ function textoContagem(abertas: number, atrasadas: number): string {
   return atrasadas > 0 ? `${a} · ${atrasadas} ${atrasadas === 1 ? "atrasada" : "atrasadas"}` : a;
 }
 
-const COLUNA = { width: "48%", flexGrow: 0 } as const;
-
 function CartaoArea({ setor, cor, contagem, onAbrir }: { setor: Setor; cor: string; contagem: string; onAbrir: () => void }) {
   const t = useTema();
   return (
     <Pressable
-      style={[COLUNA, { backgroundColor: t.fundo, borderRadius: RAIO, overflow: "hidden" }, sombraCartao(t)]}
+      style={[{ backgroundColor: t.fundo, borderRadius: RAIO, overflow: "hidden" }, sombraCartao(t)]}
       onPress={onAbrir}
       accessibilityRole="link"
       accessibilityLabel={`Abrir área ${setor.nome}`}
     >
-      <View testID={`faixa-area-${setor.id}`} style={{ height: 8, backgroundColor: cor }} />
+      <FotoArea setor={setor} cor={cor} />
       <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14, gap: 4, minHeight: 72 }}>
         <Text style={{ color: t.texto, fontSize: 15, fontWeight: "700" }}>{setor.nome}</Text>
         {!!setor.descricao && (
@@ -61,7 +61,9 @@ export default function Areas() {
   const { criar } = useAcoesSetor();
   const conclusao = useConclusao();
   const { falha } = conclusao;
+  const { enviar: enviarFoto } = useAcoesFoto();
   const [novo, setNovo] = useState(false);
+  const [avisoFoto, setAvisoFoto] = useState<string | null>(null);
   const [verArquivadas, setVerArquivadas] = useState(false);
 
   if (todos.isPending) {
@@ -104,8 +106,20 @@ export default function Areas() {
               {falha}
             </Text>
           )}
-          {novo && <FormularioArea modo="criar" online={online} onEnviar={async (c) => { await criar(c); setNovo(false); }} onCancelar={() => setNovo(false)} />}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 }}>
+          {avisoFoto && <Text accessibilityRole="alert" style={{ color: t.atrasada }}>{avisoFoto}</Text>}
+          {novo && (
+            <FormularioArea
+              modo="criar"
+              online={online}
+              onEnviar={async ({ foto, ...c }) => {
+                const s = await criar(c);
+                setNovo(false);
+                if (foto) await enviarFoto(s.id, foto).catch(() => setAvisoFoto("A área foi criada, mas a foto não foi enviada."));
+              }}
+              onCancelar={() => setNovo(false)}
+            />
+          )}
+          <View style={{ gap: 12 }}>
             {ativas.map(cartao)}
           </View>
           {arquivadas.length > 0 && (
@@ -113,7 +127,7 @@ export default function Areas() {
               <Button mode="contained-tonal" accessibilityState={{ expanded: verArquivadas }} onPress={() => setVerArquivadas((v) => !v)}>
                 {`Arquivadas (${arquivadas.length})`}
               </Button>
-              {verArquivadas && <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 }}>{arquivadas.map(cartao)}</View>}
+              {verArquivadas && <View style={{ gap: 12 }}>{arquivadas.map(cartao)}</View>}
             </>
           )}
         </View>
