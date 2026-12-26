@@ -145,6 +145,17 @@ describe("Detalhe da área", () => {
     await waitFor(() => expect(posts(chamadas, "/tarefas/t4/concluir")).toHaveLength(1));
   });
 
+  it("RaizSemFilhosTemCheckbox: raiz sem filhos conclui com confirmação; raiz com filhos não tem checkbox", async () => {
+    const chamadas = servidor({ "POST /tarefas/t5/concluir": () => json(200, { id: "t5" }) });
+    await abrir("/setor/s1");
+    await screen.findByTestId("cartao-t1");
+    expect(screen.queryByRole("button", { name: "Concluir Migração Paeeon Web" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Concluir Tarefa solta" }));
+    expect(await screen.findByText("Concluir ACT-50?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(posts(chamadas, "/tarefas/t5/concluir")).toHaveLength(1));
+  });
+
   it("EditarAreaSoCamposAlterados: PATCH só com o que mudou e descrição apagada vira null", async () => {
     const chamadas = servidor({ "PATCH /setores/s1": () => json(200, SETORES[0]) });
     await abrir("/setor/s1");
@@ -279,6 +290,13 @@ describe("Áreas", () => {
     expect(screen.queryByText("Antigo")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: /Arquivadas \(1\)/ }));
     expect(screen.getByText("Antigo")).toBeTruthy();
+  });
+
+  it("NovaAreaComFormularioAberto: o cartão fica desabilitado no estado de acessibilidade", async () => {
+    servidor();
+    await abrir("/setores");
+    await fireEvent.press(await screen.findByRole("button", { name: "Nova área" }));
+    expect(screen.getByRole("button", { name: "Nova área" }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it("ListaOffline: Nova área fica desabilitada", async () => {

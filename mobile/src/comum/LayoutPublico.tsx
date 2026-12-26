@@ -9,7 +9,7 @@ export function LayoutPublico({ titulo, children }: { titulo: string; children: 
     <Tela bordas={[]}>
       <View style={[estilos.topo, { backgroundColor: t.primaria }]}>
         <Text style={[estilos.marca, { color: t.textoTopo }]}>Dion</Text>
-        <Text style={{ color: t.textoTopo2 }}>suas tarefas, por setor</Text>
+        <Text style={{ color: t.textoTopo2 }}>suas tarefas, por área</Text>
       </View>
       <View style={[estilos.cartao, { backgroundColor: t.fundo, borderColor: t.divisoria }]}>
         <Text accessibilityRole="header" style={[estilos.titulo, { color: t.texto }]}>

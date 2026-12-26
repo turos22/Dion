@@ -19,6 +19,35 @@ import { useTema } from "../../src/tema";
 
 const RECUO = 16;
 
+type Tarefa = NoArvore["tarefa"];
+
+// Nó da árvore nunca é ocorrência de recorrente: conclui a tarefa em si.
+function itemDe(tf: Tarefa, setorNome: string, setorCor: string | null | undefined): Item {
+  return {
+    tarefa_id: tf.id, codigo: tf.codigo, nome: tf.nome, caminho: [], setor_id: tf.setor_id, setor_nome: setorNome, setor_cor: setorCor,
+    prioridade: tf.prioridade, dia_inteiro: tf.dia_inteiro, dia_do_prazo: false, atrasada: false, ocorrencia: null, progresso: tf.progresso,
+  };
+}
+
+function CaixaConcluir({ tf, cor, online, onPress }: { tf: Tarefa; cor: string; online: boolean; onPress: () => void }) {
+  const aberta = tf.estado === "aberta";
+  const bloqueado = !aberta || !online;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Concluir ${tf.nome}`}
+      accessibilityHint={!online && aberta ? "Indisponível sem conexão" : undefined}
+      accessibilityState={{ disabled: bloqueado }}
+      disabled={bloqueado}
+      onPress={onPress}
+      hitSlop={10}
+      style={{ width: 18, height: 18, borderWidth: 2, borderColor: cor, borderRadius: 5, alignItems: "center", justifyContent: "center", opacity: bloqueado && aberta ? 0.5 : 1 }}
+    >
+      {!aberta && <Text style={{ color: cor, fontSize: 11, lineHeight: 13 }}>✓</Text>}
+    </Pressable>
+  );
+}
+
 function periodo(no: NoArvore, fuso: string): string {
   const { inicio, fim } = no.tarefa.periodo_efetivo;
   if (inicio && fim) return `${diaMes(inicio, fuso)} – ${diaMes(fim, fuso)}`;
@@ -43,7 +72,7 @@ export default function Area() {
   const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
   const [erro, setErro] = useState<string | null>(null);
   const [editando, setEditando] = useState(false);
-  const [aConcluir, setAConcluir] = useState<NoArvore["tarefa"] | null>(null);
+  const [aConcluir, setAConcluir] = useState<Tarefa | null>(null);
 
   if (arvore.isPending || prefs.isPending) {
     return (
@@ -80,7 +109,7 @@ export default function Area() {
   const concluir = () => {
     const tf = aConcluir;
     setAConcluir(null);
-    if (tf) void marcar({ tarefa_id: tf.id, codigo: tf.codigo, nome: tf.nome } as Item, hojeNoFuso(fuso));
+    if (tf) void marcar(itemDe(tf, setor?.nome ?? "", setor?.cor), hojeNoFuso(fuso));
   };
 
   const cartao = (raiz: NoArvore) => {
@@ -92,9 +121,12 @@ export default function Area() {
     return (
       <Card key={tf.id} testID={`cartao-${tf.id}`} mode="outlined" style={{ borderColor: cor, borderWidth: 2, opacity: tf.estado === "aberta" ? 1 : 0.6 }}>
         <Card.Content style={{ gap: 6, paddingVertical: 12 }}>
-          <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${tf.id}`)}>
-            <Text style={{ color: t.texto, fontSize: 15, fontWeight: "700" }}>{tf.nome}</Text>
-          </Pressable>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {raiz.filhos.length === 0 && <CaixaConcluir tf={tf} cor={cor} online={online} onPress={() => setAConcluir(tf)} />}
+            <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${tf.id}`)} style={{ flex: 1 }}>
+              <Text style={{ color: t.texto, fontSize: 15, fontWeight: "700" }}>{tf.nome}</Text>
+            </Pressable>
+          </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <Codigo codigo={tf.codigo} cor={cor} />
             {partes.length > 0 && <Text style={{ color: t.texto2, fontSize: 11 }}>{partes.join(" · ")}</Text>}
@@ -103,22 +135,10 @@ export default function Area() {
           {descendentes(raiz.filhos).map(({ no, nivel }) => {
             const s = no.tarefa;
             const aberta = s.estado === "aberta";
-            const bloqueado = !aberta || !online;
             return (
               <View key={s.id} testID={`topico-${s.id}`} style={{ marginLeft: nivel * RECUO, flexDirection: "row", alignItems: "center", gap: 8, opacity: aberta ? 1 : 0.6 }}>
                 <Text style={{ color: t.texto2, fontSize: 16 }}>•</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Concluir ${s.nome}`}
-                  accessibilityHint={!online && aberta ? "Indisponível sem conexão" : undefined}
-                  accessibilityState={{ disabled: bloqueado }}
-                  disabled={bloqueado}
-                  onPress={() => setAConcluir(s)}
-                  hitSlop={10}
-                  style={{ width: 18, height: 18, borderWidth: 2, borderColor: cor, borderRadius: 5, alignItems: "center", justifyContent: "center", opacity: bloqueado && aberta ? 0.5 : 1 }}
-                >
-                  {!aberta && <Text style={{ color: cor, fontSize: 11, lineHeight: 13 }}>✓</Text>}
-                </Pressable>
+                <CaixaConcluir tf={s} cor={cor} online={online} onPress={() => setAConcluir(s)} />
                 <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${s.id}`)} style={{ flex: 1 }}>
                   <Text style={{ color: t.texto, fontSize: 14 }}>{s.nome}</Text>
                 </Pressable>

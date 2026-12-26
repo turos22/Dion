@@ -120,7 +120,7 @@ export default function Areas() {
               onPress={() => setNovo(true)}
               accessibilityRole="button"
               accessibilityLabel="Nova área"
-              accessibilityState={{ disabled: !online }}
+              accessibilityState={{ disabled: !online || novo }}
               accessibilityHint={online ? undefined : "Indisponível sem conexão"}
             >
               <Card mode="outlined" style={{ borderStyle: "dashed" }}>
