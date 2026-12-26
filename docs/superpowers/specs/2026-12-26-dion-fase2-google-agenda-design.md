@@ -14,13 +14,13 @@
   - concluir, cancelar ou excluir → remove o evento;
   - recorrência: cada ocorrência é um evento.
 - Lembrete com destino "Google" (ou ambos) → aviso (`reminders.overrides`, popup) no horário do lembrete.
-- Falhas: fila persistente no banco com nova tentativa e backoff; Configurações mostra conectado / último envio / último erro e o botão Desconectar (revoga o token e apaga os dados locais da integração; a agenda no Google fica).
+- Falhas: estado no banco com nova tentativa e backoff (reconciliação a partir das tarefas, ver plano); Configurações mostra conectado / último envio / último erro e o botão Desconectar (revoga o token e apaga os dados locais da integração; a agenda no Google fica).
 - Conectar com a integração já ativa envia as tarefas abertas com data.
 
 **Fora:** Google → Dion; Gmail; escolher outra agenda.
 
 **Abordagens**
-- *A (escolhida):* fila de sincronização no Postgres (tabela de pendências gravada na mesma transação da tarefa) + worker no próprio monólito. Durável, sem infraestrutura nova.
+- *A (escolhida):* reconciliação no próprio monólito: estado desejado calculado das tarefas, comparado com o que já foi enviado (tabela no Postgres) e aplicado por um worker. Durável, sem infraestrutura nova.
 - *B:* chamar o Google direto no handler. Simples, mas perde eventos quando o Google falha e deixa a API lenta.
 - *C:* fila externa (Redis/NATS). Infra a mais sem ganho para um usuário.
 
