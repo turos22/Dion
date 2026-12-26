@@ -11,7 +11,7 @@ export function indicePorCriacao(setores: readonly { id: string }[] | undefined)
 export type Prioridade = "baixa" | "media" | "alta" | "urgente";
 
 export const COR_PRIORIDADE: Record<Prioridade, string> = {
-  baixa: "#64748B",
+  baixa: "#16A34A",
   media: "#1F4FE0",
   alta: "#EA580C",
   urgente: "#DC2626",
