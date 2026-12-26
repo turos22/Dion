@@ -16,6 +16,12 @@ jest.mock("react-native/Libraries/Components/Keyboard/KeyboardAvoidingView", () 
 });
 
 describe("Tela", () => {
+  it("dá respiro abaixo da status bar no topo do conteúdo", async () => {
+    await render(<Tela testID="rolagem"><Text>x</Text></Tela>);
+    const estilo = [screen.getByTestId("rolagem").props.contentContainerStyle].flat(3);
+    expect(estilo.some((e: { paddingTop?: number } | undefined) => e?.paddingTop === 16)).toBe(true);
+  });
+
   it("no Android usa behavior height", async () => {
     const os = Platform.OS;
     Platform.OS = "android";

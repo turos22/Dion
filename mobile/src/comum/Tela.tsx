@@ -4,6 +4,9 @@ import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { useTema } from "../tema";
 import { Cabecalho } from "./Cabecalho";
 
+// Respiro entre a status bar (já descontada pelo safe-area) e o conteúdo.
+export const RESPIRO_TOPO = 16;
+
 type Props = {
   children: ReactNode;
   bordas?: Edge[];
@@ -20,7 +23,7 @@ export function Tela({ children, bordas = ["top"], estiloConteudo, testID, refre
         <ScrollView
           testID={testID}
           style={{ backgroundColor: t.fundo2 }}
-          contentContainerStyle={[{ flexGrow: 1 }, estiloConteudo]}
+          contentContainerStyle={[{ flexGrow: 1, paddingTop: RESPIRO_TOPO }, estiloConteudo]}
           keyboardShouldPersistTaps="handled"
           refreshControl={refreshControl}
         >

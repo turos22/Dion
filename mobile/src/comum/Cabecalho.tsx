@@ -6,7 +6,7 @@ import { useTema } from "../tema";
 export function Cabecalho({ titulo, subtitulo, children }: { titulo: string; subtitulo?: string; children?: ReactNode }) {
   const t = useTema();
   return (
-    <View style={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 8 }}>
+    <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 }}>
       <Text accessibilityRole="header" style={{ color: t.texto, fontSize: 28, fontWeight: "700" }}>
         {titulo}
       </Text>
