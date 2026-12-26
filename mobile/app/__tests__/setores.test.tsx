@@ -110,7 +110,9 @@ describe("Detalhe da área", () => {
     expect(within(raiz).getByTestId("topico-t2")).toBeTruthy();
     expect(within(raiz).getByTestId("topico-t3")).toBeTruthy();
     expect(within(raiz).getByTestId("topico-t4")).toBeTruthy();
-    expect(within(raiz).getAllByText("•").length).toBe(3);
+    expect(within(raiz).getByText("⊑ 0/3")).toBeTruthy();
+    for (const c of ["ACT-30", "ACT-42", "ACT-43", "ACT-44"]) expect(within(raiz).queryByText(c)).toBeNull();
+    expect(screen.queryByText(/› ACT/)).toBeNull();
     const recuos = ["topico-t2", "topico-t3"].map((id) => screen.getByTestId(id).props.style.marginLeft);
     expect(recuos).toEqual([0, 16]);
     expect(screen.getByTestId("cartao-t5")).toBeTruthy();
@@ -328,11 +330,19 @@ describe("Áreas", () => {
     expect(screen.getByRole("button", { name: "Criar área" }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("EmAberto: lista as tarefas em aberto", async () => {
-    const item = { tarefa_id: "e1", codigo: "ACT-5", nome: "Folha solta", caminho: [], setor_id: "s1", setor_nome: "Activit", setor_cor: null, prioridade: "media", dia_inteiro: true, dia_do_prazo: true, atrasada: false, progresso: 0 };
-    servidor({ "GET /em-aberto": () => json(200, [item]) });
+  it("SemEmAberto: Áreas não tem mais a seção Em aberto", async () => {
+    servidor();
     await abrir("/setores");
-    await fireEvent.press(await screen.findByRole("button", { name: /Em aberto \(1\)/ }));
-    expect(screen.getByText("Folha solta")).toBeTruthy();
+    await screen.findByRole("button", { name: "Nova área" });
+    expect(screen.queryByText(/Em aberto/)).toBeNull();
+    expect(screen.queryByText("+ Nova área")).toBeNull();
+  });
+
+  it("FabNovaArea: o FAB + abre o formulário de área", async () => {
+    servidor();
+    await abrir("/setores");
+    expect(screen.queryByRole("button", { name: "Criar área" })).toBeNull();
+    await fireEvent.press(await screen.findByRole("button", { name: "Nova área" }));
+    expect(await screen.findByRole("button", { name: "Criar área" })).toBeTruthy();
   });
 });

@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { Button, Card } from "react-native-paper";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Button } from "react-native-paper";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { diaMes, hojeNoFuso } from "@dion/nucleo";
+import { COR_PRIORIDADE, diaMes, hojeNoFuso } from "@dion/nucleo";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { BarraProgresso } from "../../src/comum/BarraProgresso";
-import { Codigo } from "../../src/comum/Codigo";
 import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { FormularioArea } from "../../src/comum/FormularioArea";
 import { Tela } from "../../src/comum/Tela";
@@ -15,7 +14,7 @@ import { usePreferencias } from "../../src/dados/preferencias";
 import { useAcoesSetor, useArvore, useCorDoSetor, useTodosSetores, type NoArvore } from "../../src/dados/setores";
 import { useConclusao } from "../../src/dados/tarefas";
 import type { Item } from "../../src/dados/emAberto";
-import { useTema } from "../../src/tema";
+import { RAIO, sombraCartao, useTema } from "../../src/tema";
 
 const RECUO = 16;
 
@@ -41,10 +40,11 @@ function CaixaConcluir({ tf, cor, online, onPress }: { tf: Tarefa; cor: string; 
       accessibilityState={{ disabled: bloqueado }}
       disabled={bloqueado}
       onPress={onPress}
-      hitSlop={10}
-      style={{ width: 18, height: 18, borderWidth: 2, borderColor: cor, borderRadius: 5, alignItems: "center", justifyContent: "center", opacity: bloqueado && aberta ? 0.5 : 1 }}
+      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: bloqueado && aberta ? 0.5 : 1 }}
     >
-      {!aberta && <Text style={{ color: cor, fontSize: 11, lineHeight: 13 }}>✓</Text>}
+      <View style={{ width: 22, height: 22, borderWidth: 2, borderColor: cor, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: aberta ? "transparent" : cor }}>
+        {!aberta && <Text style={{ color: "#FFFFFF", fontSize: 12, lineHeight: 14 }}>✓</Text>}
+      </View>
     </Pressable>
   );
 }
@@ -62,7 +62,6 @@ function descendentes(nos: NoArvore[], nivel = 0): { no: NoArvore; nivel: number
 export default function Area() {
   const { id = "" } = useLocalSearchParams<{ id: string }>();
   const t = useTema();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const online = useOnline();
   const prefs = usePreferencias();
@@ -77,7 +76,7 @@ export default function Area() {
 
   if (arvore.isPending || prefs.isPending) {
     return (
-      <View accessibilityRole="progressbar" style={{ flex: 1, backgroundColor: t.fundo, alignItems: "center", justifyContent: "center", gap: 8 }}>
+      <View accessibilityRole="progressbar" style={{ flex: 1, backgroundColor: t.fundo2, alignItems: "center", justifyContent: "center", gap: 8 }}>
         <ActivityIndicator color={t.primaria} />
         <Text style={{ color: t.texto2 }}>Carregando…</Text>
       </View>
@@ -85,7 +84,7 @@ export default function Area() {
   }
   if (!arvore.data || !prefs.data) {
     return (
-      <View style={{ flex: 1, backgroundColor: t.fundo, alignItems: "center", justifyContent: "center", padding: 24 }}>
+      <View style={{ flex: 1, backgroundColor: t.fundo2, alignItems: "center", justifyContent: "center", padding: 24 }}>
         <Text accessibilityRole="alert" style={{ color: t.atrasada }}>
           Não foi possível carregar a área.
         </Text>
@@ -111,54 +110,64 @@ export default function Area() {
 
   const cartao = (raiz: NoArvore) => {
     const tf = raiz.tarefa;
-    const partes = [
-      tf.periodo_efetivo.inicio || tf.periodo_efetivo.fim ? periodo(raiz, fuso) : "",
-      raiz.filhos.length > 0 ? `${raiz.filhos.length} ${raiz.filhos.length === 1 ? "subtarefa" : "subtarefas"}` : "",
-    ].filter(Boolean);
+    const todos = descendentes(raiz.filhos);
+    const feitas = todos.filter(({ no }) => no.tarefa.estado !== "aberta").length;
+    const partes = [tf.periodo_efetivo.inicio || tf.periodo_efetivo.fim ? periodo(raiz, fuso) : ""].filter(Boolean);
+    const bandeira = tf.prioridade === "alta" || tf.prioridade === "urgente";
     return (
-      <Card key={tf.id} testID={`cartao-${tf.id}`} mode="outlined" style={{ borderColor: cor, borderWidth: 2, opacity: tf.estado === "aberta" ? 1 : 0.6 }}>
-        <Card.Content style={{ gap: 6, paddingVertical: 12 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View
+        key={tf.id}
+        testID={`cartao-${tf.id}`}
+        style={[{ flexDirection: "row", backgroundColor: t.fundo, borderRadius: RAIO, overflow: "hidden", opacity: tf.estado === "aberta" ? 1 : 0.6 }, sombraCartao(t)]}
+      >
+        <View style={{ width: 5, backgroundColor: cor }} />
+        <View style={{ flex: 1, gap: 4, paddingVertical: 8, paddingRight: 12, paddingLeft: raiz.filhos.length === 0 ? 0 : 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
             {raiz.filhos.length === 0 && <CaixaConcluir tf={tf} cor={cor} online={online} onPress={() => concluir(tf)} />}
-            <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${tf.id}`)} style={{ flex: 1 }}>
+            <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${tf.id}`)} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
               <Text style={{ color: t.texto, fontSize: 15, fontWeight: "700" }}>{tf.nome}</Text>
             </Pressable>
+            {bandeira && <MaterialCommunityIcons accessibilityLabel={`Prioridade ${tf.prioridade}`} name="flag" size={18} color={COR_PRIORIDADE[tf.prioridade]} />}
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <Codigo codigo={tf.codigo} cor={cor} />
-            {partes.length > 0 && <Text style={{ color: t.texto2, fontSize: 11 }}>{partes.join(" · ")}</Text>}
-          </View>
+          {(partes.length > 0 || todos.length > 0) && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", paddingLeft: raiz.filhos.length === 0 ? 12 : 0 }}>
+              {todos.length > 0 && <Text accessibilityLabel={`${feitas} de ${todos.length} subtarefas`} style={{ color: t.texto2, fontSize: 12 }}>{`⊑ ${feitas}/${todos.length}`}</Text>}
+              {partes.length > 0 && <Text style={{ color: t.texto2, fontSize: 12 }}>{partes.join(" · ")}</Text>}
+            </View>
+          )}
           {(raiz.filhos.length > 0 || tf.progresso > 0) && <BarraProgresso valor={tf.progresso} />}
-          {descendentes(raiz.filhos).map(({ no, nivel }) => {
+          {todos.map(({ no, nivel }) => {
             const s = no.tarefa;
             const aberta = s.estado === "aberta";
             return (
-              <View key={s.id} testID={`topico-${s.id}`} style={{ marginLeft: nivel * RECUO, flexDirection: "row", alignItems: "center", gap: 8, opacity: aberta ? 1 : 0.6 }}>
-                <Text style={{ color: t.texto2, fontSize: 16 }}>•</Text>
+              <View key={s.id} testID={`topico-${s.id}`} style={{ marginLeft: nivel * RECUO, flexDirection: "row", alignItems: "center", opacity: aberta ? 1 : 0.6 }}>
                 <CaixaConcluir tf={s} cor={cor} online={online} onPress={() => concluir(s)} />
-                <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${s.id}`)} style={{ flex: 1 }}>
+                <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${s.id}`)} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
                   <Text style={{ color: t.texto, fontSize: 14 }}>{s.nome}</Text>
                 </Pressable>
-                <Codigo codigo={s.codigo} cor={cor} />
               </View>
             );
           })}
-        </Card.Content>
-      </Card>
+        </View>
+      </View>
     );
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.fundo }}>
-      <Tela testID="tela-area" bordas={[]} estiloConteudo={{ paddingBottom: 32, backgroundColor: t.fundo }}>
-        <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16 }}>
-          <Text accessibilityRole="header" style={{ color: t.textoTopo, fontSize: 20, fontWeight: "700" }}>
-            {setor?.nome ?? "Área"}
-          </Text>
-          <Pressable accessibilityRole="link" accessibilityLabel="Voltar para Áreas" onPress={() => router.replace("/setores")} hitSlop={8}>
-            <Text style={{ color: t.textoTopo2, fontSize: 12 }}>{`Áreas${setor ? ` › ${setor.prefixo}` : ""}`}</Text>
+    <View style={{ flex: 1, backgroundColor: t.fundo2 }}>
+      <Tela testID="tela-area" estiloConteudo={{ paddingBottom: 32 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+          <Pressable accessibilityRole="link" accessibilityLabel="Voltar para Áreas" onPress={() => router.replace("/setores")} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <MaterialCommunityIcons name="arrow-left" size={22} color={t.texto} />
+            <Text style={{ color: t.texto2, fontSize: 14 }}>Áreas</Text>
           </Pressable>
-          {!!setor?.descricao && <Text style={{ color: t.textoTopo, fontSize: 13, marginTop: 6 }}>{setor.descricao}</Text>}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 }}>
+            <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: cor }} />
+            <Text accessibilityRole="header" style={{ color: t.texto, fontSize: 28, fontWeight: "700", flex: 1 }}>
+              {setor?.nome ?? "Área"}
+            </Text>
+          </View>
+          {!!setor?.descricao && <Text style={{ color: t.texto2, fontSize: 14, marginTop: 6 }}>{setor.descricao}</Text>}
         </View>
         <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 12 }}>
           <AvisoOffline />
