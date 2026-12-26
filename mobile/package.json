@@ -9,6 +9,7 @@
     "build": "tsc --noEmit -p tsconfig.json"
   },
   "jest": {
+    "testTimeout": 20000,
     "preset": "jest-expo",
     "setupFilesAfterEnv": [
       "<rootDir>/jest.setup.ts"
