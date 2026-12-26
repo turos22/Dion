@@ -183,6 +183,19 @@ describe("Tarefa", () => {
     expect(within(screen.getByTestId("tarefa")).getByText("Indisponível offline. Edite quando a conexão voltar.")).toBeTruthy();
   });
 
+  it("RodapeSemTruncar: Excluir é só ícone e os rótulos não são cortados", async () => {
+    servidor();
+    await abrir("/tarefa/t1");
+    const barra = await screen.findByTestId("barra-acoes");
+    expect(within(barra).queryByText("Excluir")).toBeNull();
+    expect(within(barra).getByRole("button", { name: "Excluir" })).toBeTruthy();
+    // Margem interna curta: em 360dp os dois rótulos com ícone cabem lado a lado.
+    for (const rotulo of ["Concluir", "Cancelar"]) {
+      const estilo = [within(barra).getByText(rotulo).props.style].flat(5).filter(Boolean);
+      expect(estilo.at(-1)?.marginHorizontal ?? estilo.findLast((e: { marginHorizontal?: number }) => e.marginHorizontal != null)?.marginHorizontal).toBeLessThanOrEqual(8);
+    }
+  });
+
   it("AdicionarMeta: meta nova vai na lista inteira do PATCH", async () => {
     const chamadas = servidor({
       "GET /tarefas/t1": () => json(200, tarefa({ metas: [{ id: "m1", texto: "Ler", feita: true, ordem: 0 }] })),
