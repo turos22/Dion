@@ -7,7 +7,7 @@ import { diaMes, hojeNoFuso } from "@dion/nucleo";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { BarraProgresso } from "../../src/comum/BarraProgresso";
 import { Codigo } from "../../src/comum/Codigo";
-import { Confirmacao } from "../../src/comum/Confirmacao";
+import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { FormularioArea } from "../../src/comum/FormularioArea";
 import { Tela } from "../../src/comum/Tela";
 import { useOnline } from "../../src/dados/leitura";
@@ -70,10 +70,10 @@ export default function Area() {
   const corDoSetor = useCorDoSetor();
   const arvore = useArvore(id);
   const { arquivar, desarquivar, editar } = useAcoesSetor();
-  const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
+  const conclusao = useConclusao();
+  const { marcar, falha } = conclusao;
   const [erro, setErro] = useState<string | null>(null);
   const [editando, setEditando] = useState(false);
-  const [aConcluir, setAConcluir] = useState<Tarefa | null>(null);
 
   if (arvore.isPending || prefs.isPending) {
     return (
@@ -107,11 +107,7 @@ export default function Area() {
     }
   };
 
-  const concluir = () => {
-    const tf = aConcluir;
-    setAConcluir(null);
-    if (tf) void marcar(itemDe(tf, setor?.nome ?? "", setor?.cor), hojeNoFuso(fuso));
-  };
+  const concluir = (tf: Tarefa) => marcar(itemDe(tf, setor?.nome ?? "", setor?.cor), hojeNoFuso(fuso));
 
   const cartao = (raiz: NoArvore) => {
     const tf = raiz.tarefa;
@@ -123,7 +119,7 @@ export default function Area() {
       <Card key={tf.id} testID={`cartao-${tf.id}`} mode="outlined" style={{ borderColor: cor, borderWidth: 2, opacity: tf.estado === "aberta" ? 1 : 0.6 }}>
         <Card.Content style={{ gap: 6, paddingVertical: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            {raiz.filhos.length === 0 && <CaixaConcluir tf={tf} cor={cor} online={online} onPress={() => setAConcluir(tf)} />}
+            {raiz.filhos.length === 0 && <CaixaConcluir tf={tf} cor={cor} online={online} onPress={() => concluir(tf)} />}
             <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${tf.id}`)} style={{ flex: 1 }}>
               <Text style={{ color: t.texto, fontSize: 15, fontWeight: "700" }}>{tf.nome}</Text>
             </Pressable>
@@ -139,7 +135,7 @@ export default function Area() {
             return (
               <View key={s.id} testID={`topico-${s.id}`} style={{ marginLeft: nivel * RECUO, flexDirection: "row", alignItems: "center", gap: 8, opacity: aberta ? 1 : 0.6 }}>
                 <Text style={{ color: t.texto2, fontSize: 16 }}>•</Text>
-                <CaixaConcluir tf={s} cor={cor} online={online} onPress={() => setAConcluir(s)} />
+                <CaixaConcluir tf={s} cor={cor} online={online} onPress={() => concluir(s)} />
                 <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${s.id}`)} style={{ flex: 1 }}>
                   <Text style={{ color: t.texto, fontSize: 14 }}>{s.nome}</Text>
                 </Pressable>
@@ -197,15 +193,7 @@ export default function Area() {
           )}
         </View>
       </Tela>
-      {aConcluir && <Confirmacao titulo={`Concluir ${aConcluir.codigo}?`} itens={[aConcluir.nome]} onConfirmar={concluir} onCancelar={() => setAConcluir(null)} />}
-      {pedido && (
-        <Confirmacao
-          titulo={`Concluir ${pedido.item.codigo} mesmo assim?`}
-          itens={[`${pedido.quantidade} ${pedido.quantidade === 1 ? "subtarefa aberta" : "subtarefas abertas"}`]}
-          onConfirmar={() => void confirmar()}
-          onCancelar={cancelar}
-        />
-      )}
+      <DialogosConclusao c={conclusao} />
     </View>
   );
 }

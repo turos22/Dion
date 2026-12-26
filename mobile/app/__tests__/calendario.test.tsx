@@ -38,6 +38,7 @@ function servidor() {
     if (caminho === "/calendario/mes/2026/12") return json(200, MES);
     if (caminho === "/preferencias") return json(200, { fuso: "America/Sao_Paulo", resumo_ativo: false, resumo_horario: "08:00", tema: "sistema" });
     if (caminho === "/setores") return json(200, SETORES);
+    if (caminho === "/tarefas/a/concluir") return json(200, { id: "a" });
     return json(404, { codigo: "nao_encontrado", mensagem: "x" });
   }) as unknown as typeof fetch;
 }
@@ -110,5 +111,21 @@ describe("Calendario", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Mês anterior" }));
     expect(await screen.findByRole("header", { name: "Dezembro 2026" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: /, 7 de dezembro/ })).toBeTruthy();
+  });
+
+  it("CheckboxConfirma: cancelar não chama a API, confirmar conclui", async () => {
+    await abrir();
+    const concluir = () =>
+      (globalThis.fetch as jest.Mock).mock.calls.filter(([e]) => (typeof e === "string" ? e : e.url).includes("/tarefas/a/concluir"));
+    await fireEvent.press(await screen.findByRole("button", { name: /, 7 de dezembro/ }));
+    await screen.findByText("Revisar agenda");
+    await fireEvent.press(screen.getAllByRole("button", { name: /^concluir/i })[0]!);
+    expect(await screen.findByText("Concluir ACT-9?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByText("Concluir ACT-9?")).toBeNull();
+    expect(concluir()).toHaveLength(0);
+    await fireEvent.press(screen.getAllByRole("button", { name: /^concluir/i })[0]!);
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(concluir()).toHaveLength(1));
   });
 });

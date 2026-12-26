@@ -6,7 +6,7 @@ import { useRouter } from "expo-router";
 import { hojeNoFuso } from "@dion/nucleo";
 import { useEspacoAbas } from "../../src/comum/BarraAbas";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
-import { Confirmacao } from "../../src/comum/Confirmacao";
+import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { FormularioArea } from "../../src/comum/FormularioArea";
 import { LinhaItem } from "../../src/comum/LinhaItem";
 import { Tela } from "../../src/comum/Tela";
@@ -60,7 +60,8 @@ export default function Areas() {
   const { criar } = useAcoesSetor();
   const emAberto = useEmAberto();
   const pendentes = useFilaPendente();
-  const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
+  const conclusao = useConclusao();
+  const { marcar, falha } = conclusao;
   const [novo, setNovo] = useState(false);
   const [verArquivadas, setVerArquivadas] = useState(false);
   const [verEmAberto, setVerEmAberto] = useState(false);
@@ -152,19 +153,12 @@ export default function Areas() {
                 pendente={hoje ? pendentes.has(`${i.tarefa_id}|${hoje}`) : false}
                 offline={!online}
                 onAbrir={() => router.push(`/tarefa/${i.tarefa_id}`)}
-                onMarcar={() => hoje && void marcar(i, hoje)}
+                onMarcar={() => hoje && marcar(i, hoje)}
               />
             ))}
         </View>
       </Tela>
-      {pedido && (
-        <Confirmacao
-          titulo={`Concluir ${pedido.item.codigo} mesmo assim?`}
-          itens={[`${pedido.quantidade} ${pedido.quantidade === 1 ? "subtarefa aberta" : "subtarefas abertas"}`]}
-          onConfirmar={() => void confirmar()}
-          onCancelar={cancelar}
-        />
-      )}
+      <DialogosConclusao c={conclusao} />
     </View>
   );
 }

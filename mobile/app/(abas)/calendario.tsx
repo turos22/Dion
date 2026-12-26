@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { diasDoMes, formatarDiaLongo, hojeNoFuso } from "@dion/nucleo";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
-import { Confirmacao } from "../../src/comum/Confirmacao";
+import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { LinhaItem } from "../../src/comum/LinhaItem";
 import { Secao } from "../../src/comum/Secao";
 import { useMes } from "../../src/dados/calendario";
@@ -42,7 +42,8 @@ export default function Calendario() {
   const corDoSetor = useCorDoSetor();
   const online = useOnline();
   const pendentes = useFilaPendente();
-  const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
+  const conclusao = useConclusao();
+  const { marcar, falha } = conclusao;
 
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
 
@@ -160,18 +161,11 @@ export default function Calendario() {
             meta={[hora(i), i.caminho[i.caminho.length - 1]].filter(Boolean).join(" · ")}
             pendente={pendentes.has(`${i.tarefa_id}|${selecionado}`)}
             offline={!online}
-            onMarcar={() => void marcar(i, selecionado)}
+            onMarcar={() => marcar(i, selecionado)}
           />
         ))}
       </ScrollView>
-      {pedido && (
-        <Confirmacao
-          titulo={`Concluir ${pedido.item.codigo} mesmo assim?`}
-          itens={[`${pedido.quantidade} ${pedido.quantidade === 1 ? "subtarefa aberta" : "subtarefas abertas"}`]}
-          onConfirmar={() => void confirmar()}
-          onCancelar={cancelar}
-        />
-      )}
+      <DialogosConclusao c={conclusao} />
     </View>
   );
 }

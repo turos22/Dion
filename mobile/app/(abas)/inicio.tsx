@@ -8,7 +8,7 @@ import { Codigo } from "../../src/comum/Codigo";
 import { agrupar, resumo, saudacao } from "../../src/inicio/inicio";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { PainelFila } from "../../src/comum/PainelFila";
-import { Confirmacao } from "../../src/comum/Confirmacao";
+import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { LinhaItem } from "../../src/comum/LinhaItem";
 import { Secao } from "../../src/comum/Secao";
 import { useDion } from "../../src/contexto";
@@ -20,7 +20,6 @@ import { useCorDoSetor } from "../../src/dados/setores";
 import { useConclusao, useCriacoesPendentes, useFilaPendente } from "../../src/dados/tarefas";
 import { RAIO, useTema } from "../../src/tema";
 
-type Marcacao = { item: Item; atrasada: boolean };
 
 function CabecalhoArea({ nome, prefixo, cor }: { nome: string; prefixo: string; cor: string }) {
   const t = useTema();
@@ -46,9 +45,9 @@ export default function Inicio() {
   const online = useOnline();
   const pendentes = useFilaPendente();
   const criacoes = useCriacoesPendentes();
-  const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
+  const conclusao = useConclusao();
+  const { marcar, falha } = conclusao;
   const [aberto, setAberto] = useState(false);
-  const [aConfirmar, setAConfirmar] = useState<Marcacao | null>(null);
   const [atualizando, setAtualizando] = useState(false);
 
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
@@ -89,12 +88,6 @@ export default function Inicio() {
   const hora = (i: Item) => (i.dia_inteiro || !i.hora ? "" : i.hora);
   const pai = (i: Item) => i.caminho[i.caminho.length - 1];
   const abrir = (i: Item) => () => router.push(`/tarefa/${i.tarefa_id}`);
-  const recorrente = (m: Marcacao) => !m.atrasada && m.item.ocorrencia != null;
-  const confirmarMarcacao = () => {
-    const m = aConfirmar;
-    setAConfirmar(null);
-    if (m) void marcar(m.item, dados.data, m.atrasada);
-  };
   const pendenteOc = (i: Item) => pendentes.has(`${i.tarefa_id}|${dados.data}`);
 
   return (
@@ -135,7 +128,7 @@ export default function Inicio() {
                       const prazo = diaDoPrazo(fuso, i);
                       const meta = prazo ? textoVenceu(diasEntre(prazo, dados.data)) : "atrasada";
                       return (
-                        <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onAbrir={abrir(i)} onMarcar={() => setAConfirmar({ item: i, atrasada: true })} />
+                        <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onAbrir={abrir(i)} onMarcar={() => marcar(i, dados.data, true)} />
                       );
                     })}
                   </View>
@@ -167,7 +160,7 @@ export default function Inicio() {
                   pendente={pendenteOc(i)}
                   offline={!online}
                   onAbrir={abrir(i)}
-                  onMarcar={() => setAConfirmar({ item: i, atrasada: false })}
+                  onMarcar={() => marcar(i, dados.data)}
                 />
               ))}
             </View>
@@ -182,7 +175,7 @@ export default function Inicio() {
           </Pressable>
           {aberto &&
             abertos.map((i) => (
-              <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} meta={pai(i) ?? ""} pendente={pendenteOc(i)} offline={!online} onAbrir={abrir(i)} onMarcar={() => setAConfirmar({ item: i, atrasada: false })} />
+              <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} meta={pai(i) ?? ""} pendente={pendenteOc(i)} offline={!online} onAbrir={abrir(i)} onMarcar={() => marcar(i, dados.data)} />
             ))}
         </View>
       </ScrollView>
@@ -194,22 +187,7 @@ export default function Inicio() {
       >
         <Text style={{ color: "#FFFFFF", fontSize: 28, lineHeight: 30 }}>+</Text>
       </Pressable>
-      {aConfirmar && (
-        <Confirmacao
-          titulo={recorrente(aConfirmar) ? `Marcar ${aConfirmar.item.codigo} como feita?` : `Concluir ${aConfirmar.item.codigo}?`}
-          itens={[aConfirmar.item.nome]}
-          onConfirmar={confirmarMarcacao}
-          onCancelar={() => setAConfirmar(null)}
-        />
-      )}
-      {pedido && (
-        <Confirmacao
-          titulo={`Concluir ${pedido.item.codigo} mesmo assim?`}
-          itens={[`${pedido.quantidade} ${pedido.quantidade === 1 ? "subtarefa aberta" : "subtarefas abertas"}`]}
-          onConfirmar={() => void confirmar()}
-          onCancelar={cancelar}
-        />
-      )}
+      <DialogosConclusao c={conclusao} />
     </View>
   );
 }
