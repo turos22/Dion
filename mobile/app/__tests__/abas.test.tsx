@@ -2,10 +2,10 @@ import { fireEvent, screen, waitFor } from "expo-router/testing-library";
 import { abrir, servidor } from "../../testes/tarefas";
 
 describe("BarraAbas", () => {
-  it("tem 4 botões com ícone e rótulo visível, acessíveis pelos rótulos, e navega", async () => {
+  it("tem 5 botões com ícone e rótulo visível, acessíveis pelos rótulos, e navega", async () => {
     servidor();
     const r = await abrir("/inicio");
-    for (const rotulo of ["Início", "Calendário", "Áreas", "Ajustes"]) {
+    for (const rotulo of ["Início", "Calendário", "Rotinas", "Áreas", "Ajustes"]) {
       expect(await screen.findByRole("button", { name: rotulo })).toBeTruthy();
       expect(screen.getAllByText(rotulo).length).toBeGreaterThan(0);
     }

@@ -9,6 +9,7 @@ export function rotas() {
     "(abas)/_layout": require("../app/(abas)/_layout"),
     "(abas)/inicio": () => <View />,
     "(abas)/calendario": () => <View />,
+    "(abas)/rotinas": () => <View />,
     "(abas)/setores": () => <View />,
     "(abas)/configuracoes": () => <View />,
   };
