@@ -87,3 +87,49 @@ func TestConfigOrigens(t *testing.T) {
 		t.Fatalf("erro inesperado: %v", err)
 	}
 }
+
+func baseGoogleAgenda() map[string]string {
+	return map[string]string{
+		"DION_BANCO_URL":                   "postgres://x",
+		"DION_URL_PUBLICA":                 "https://a.com",
+		"DION_GOOGLE_AGENDA_CLIENT_ID":     "id",
+		"DION_GOOGLE_AGENDA_CLIENT_SECRET": "segredo",
+		"DION_CHAVE_CRIPTO":                strings.Repeat("ab", 32),
+	}
+}
+
+func TestConfigGoogleAgendaCompleta(t *testing.T) {
+	c, err := Carregar(env(baseGoogleAgenda()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := c.GoogleAgenda
+	if g == nil || g.ClientID != "id" || g.ClientSecret != "segredo" || len(g.Chave) != 32 || g.Chave[0] != 0xab {
+		t.Fatalf("veio %+v", g)
+	}
+}
+
+func TestConfigGoogleAgendaIncompleta(t *testing.T) {
+	for _, faltando := range []string{"DION_GOOGLE_AGENDA_CLIENT_ID", "DION_GOOGLE_AGENDA_CLIENT_SECRET", "DION_CHAVE_CRIPTO"} {
+		m := baseGoogleAgenda()
+		delete(m, faltando)
+		c, err := Carregar(env(m))
+		if err != nil {
+			t.Fatalf("%s: %v", faltando, err)
+		}
+		if c.GoogleAgenda != nil {
+			t.Fatalf("%s faltando: esperava nil", faltando)
+		}
+	}
+}
+
+func TestConfigChaveCriptoInvalida(t *testing.T) {
+	for _, chave := range []string{"abc", strings.Repeat("zz", 32), strings.Repeat("ab", 33)} {
+		m := baseGoogleAgenda()
+		m["DION_CHAVE_CRIPTO"] = chave
+		_, err := Carregar(env(m))
+		if err == nil || !strings.Contains(err.Error(), "DION_CHAVE_CRIPTO deve ter 64 caracteres hexadecimais") {
+			t.Fatalf("%q: veio %v", chave, err)
+		}
+	}
+}
