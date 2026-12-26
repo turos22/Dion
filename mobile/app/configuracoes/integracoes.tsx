@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocalSearchParams } from "expo-router";
 import { Text } from "react-native";
 import { ErroApi } from "@dion/api";
 import { localNoFuso } from "@dion/nucleo";
@@ -30,8 +31,16 @@ export default function Integracoes() {
   const online = useOnline();
   const fuso = usePreferencias().data?.dados.fuso ?? "UTC";
   const situacao = useSituacaoGoogle();
-  const { conectar, desconectar } = useAcoesGoogle();
+  const { conectar, desconectar, reconsultar } = useAcoesGoogle();
+  const { google } = useLocalSearchParams<{ google?: string }>();
   const [retorno, setRetorno] = useState<{ erro: boolean; texto: string } | null>(null);
+  // Aberta por deep link (dion://integracoes?google=...): mostra o resultado e re-consulta a situação.
+  useEffect(() => {
+    if (!google) return;
+    setRetorno(RETORNOS[google] ?? null);
+    void reconsultar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [google]);
   const [naoConfigurada, setNaoConfigurada] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState(false);

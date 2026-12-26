@@ -32,6 +32,7 @@ export function useAcoesGoogle() {
         await reconsultar();
       }
     },
+    reconsultar,
     desconectar: async () => {
       exigir(await cliente.DELETE("/integracoes/google"));
       await reconsultar();

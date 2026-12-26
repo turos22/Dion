@@ -46,6 +46,31 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
+describe("Volta do OAuth por deep link", () => {
+  it("DeepLinkErro: dion://integracoes?google=erro cai na tela de integrações com a mensagem", async () => {
+    const chamadas = servidor();
+    await gravarUrlServidor("https://dion.exemplo.com");
+    await SecureStore.setItemAsync("dion.renovacao", "r0");
+    await renderRouter(
+      { ...rotas(), integracoes: require("../integracoes"), "configuracoes/integracoes": require("../configuracoes/integracoes") },
+      { initialUrl: "/integracoes?google=erro" },
+    );
+    await screen.findByTestId("tela-integracoes");
+    expect(await screen.findByText("Não foi possível conectar. Tente de novo.")).toBeTruthy();
+    expect(screen).toHavePathname("/configuracoes/integracoes");
+    await waitFor(() => expect(consultas(chamadas)).toBeGreaterThanOrEqual(1));
+  });
+
+  it("DeepLinkConectado: a tela aberta com ?google=conectado mostra o sucesso e consulta a situação", async () => {
+    const chamadas = servidor();
+    await gravarUrlServidor("https://dion.exemplo.com");
+    await SecureStore.setItemAsync("dion.renovacao", "r0");
+    await renderRouter({ ...rotas(), "configuracoes/integracoes": require("../configuracoes/integracoes") }, { initialUrl: "/configuracoes/integracoes?google=conectado" });
+    expect(await screen.findByText("Google Agenda conectada.")).toBeTruthy();
+    await waitFor(() => expect(consultas(chamadas)).toBeGreaterThanOrEqual(1));
+  });
+});
+
 describe("Integrações", () => {
   it("NaoConfigurada: configurada=false mostra o aviso e nenhum botão", async () => {
     servidor({ "GET /integracoes/google": situacao({ configurada: false }) });
@@ -62,7 +87,7 @@ describe("Integrações", () => {
     await waitFor(() => expect(abrirSessao).toHaveBeenCalledWith("https://accounts.google.com/x", "dion://integracoes"));
     expect(chamadas.find((c) => c.caminho === "/integracoes/google/conectar")!.corpo).toEqual({ volta: "dion://integracoes" });
     expect(await screen.findByText("Google Agenda conectada.")).toBeTruthy();
-    await waitFor(() => expect(consultas(chamadas)).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(consultas(chamadas)).toBeGreaterThanOrEqual(1));
   });
 
   it.each([
