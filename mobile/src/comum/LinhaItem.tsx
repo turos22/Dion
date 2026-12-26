@@ -1,14 +1,17 @@
 import { Pressable, Text, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { Item } from "../dados/emAberto";
-import { useTema } from "../tema";
+import { RAIO, sombraCartao, useTema } from "../tema";
 import { BarraProgresso } from "./BarraProgresso";
 import { COR_PRIORIDADE, ROTULO_PRIORIDADE } from "@dion/nucleo";
-import { Codigo } from "./Codigo";
 
+// Tarefa em cartão: barra lateral na cor da Área, círculo de concluir, nome,
+// contador de subtarefas e bandeira para prioridade alta/urgente. Sem código.
 export function LinhaItem({
-  item, cor, meta, atrasada, pendente, offline, onMarcar, onAbrir,
+  item, cor, meta, atrasada, pendente, offline, onMarcar, onAbrir, subtarefas,
 }: {
   item: Item; cor: string; meta: string; atrasada?: boolean; pendente: boolean; offline: boolean; onMarcar: () => void; onAbrir?: () => void;
+  subtarefas?: { feitas: number; total: number };
 }) {
   const t = useTema();
   const recorrente = !atrasada && item.ocorrencia != null;
@@ -16,34 +19,48 @@ export function LinhaItem({
   const bloqueado = pendente || feita || (offline && !recorrente);
   const rotulo = recorrente ? `Marcar como feita: ${item.nome}` : `Concluir ${item.nome}`;
   const borda = atrasada ? t.atrasada : t.primaria;
+  const bandeira = item.prioridade === "alta" || item.prioridade === "urgente";
   return (
-    <View testID={`linha-${item.tarefa_id}`} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: t.divisoria }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={rotulo}
-        accessibilityHint={offline && !recorrente ? "Indisponível sem conexão" : undefined}
-        accessibilityState={{ disabled: bloqueado }}
-        disabled={bloqueado}
-        onPress={onMarcar}
-        hitSlop={12}
-        style={{ width: 20, height: 20, borderWidth: 2, borderColor: borda, borderRadius: 5, alignItems: "center", justifyContent: "center", opacity: bloqueado && !feita && !pendente ? 0.5 : 1 }}
-      >
-        {(feita || pendente) && <Text style={{ color: borda, fontSize: 12, lineHeight: 14 }}>✓</Text>}
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${item.nome}`} onPress={onAbrir} disabled={!onAbrir} style={{ flex: 1 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          {item.prioridade !== "media" && (
-            <View accessibilityLabel={`Prioridade ${ROTULO_PRIORIDADE[item.prioridade]}`} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: COR_PRIORIDADE[item.prioridade] }} />
+    <View
+      testID={`linha-${item.tarefa_id}`}
+      style={[{ flexDirection: "row", backgroundColor: t.fundo, borderRadius: RAIO, marginVertical: 4, overflow: "hidden" }, sombraCartao(t)]}
+    >
+      <View testID={`faixa-${item.tarefa_id}`} style={{ width: 5, backgroundColor: cor }} />
+      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", paddingVertical: 6, paddingRight: 12 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={rotulo}
+          accessibilityHint={offline && !recorrente ? "Indisponível sem conexão" : undefined}
+          accessibilityState={{ disabled: bloqueado }}
+          disabled={bloqueado}
+          onPress={onMarcar}
+          style={{ width: 48, minHeight: 48, alignItems: "center", justifyContent: "center", opacity: bloqueado && !feita && !pendente ? 0.5 : 1 }}
+        >
+          <View style={{ width: 22, height: 22, borderWidth: 2, borderColor: borda, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: feita || pendente ? borda : "transparent" }}>
+            {(feita || pendente) && <Text style={{ color: t.sobrePrimaria, fontSize: 12, lineHeight: 14 }}>✓</Text>}
+          </View>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${item.nome}`} onPress={onAbrir} disabled={!onAbrir} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
+          <Text style={{ color: t.texto, fontSize: 15 }}>{item.nome}</Text>
+          {(meta !== "" || pendente || (subtarefas && subtarefas.total > 0)) && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3, flexWrap: "wrap" }}>
+              {subtarefas && subtarefas.total > 0 && (
+                <Text accessibilityLabel={`${subtarefas.feitas} de ${subtarefas.total} subtarefas`} style={{ color: t.texto2, fontSize: 12 }}>
+                  {`⊑ ${subtarefas.feitas}/${subtarefas.total}`}
+                </Text>
+              )}
+              {meta !== "" && <Text style={{ color: atrasada ? t.atrasada : t.texto2, fontSize: 12 }}>{meta}</Text>}
+              {pendente && <Text style={{ color: t.texto2, fontSize: 12, fontStyle: "italic" }}>pendente de envio</Text>}
+            </View>
           )}
-          <Text style={{ color: t.texto, fontSize: 14, flex: 1 }}>{item.nome}</Text>
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap" }}>
-          <Codigo codigo={item.codigo} cor={cor} />
-          {meta !== "" && <Text style={{ color: atrasada ? t.atrasada : t.texto2, fontSize: 11 }}>{meta}</Text>}
-          {pendente && <Text style={{ color: t.texto2, fontSize: 11, fontStyle: "italic" }}>pendente de envio</Text>}
-        </View>
-        {item.progresso > 0 && <BarraProgresso valor={item.progresso} />}
-      </Pressable>
+          {item.progresso > 0 && <BarraProgresso valor={item.progresso} />}
+        </Pressable>
+        {bandeira && (
+          <View accessibilityLabel={`Prioridade ${ROTULO_PRIORIDADE[item.prioridade]}`} style={{ paddingLeft: 8 }}>
+            <MaterialCommunityIcons name="flag" size={18} color={COR_PRIORIDADE[item.prioridade]} />
+          </View>
+        )}
+      </View>
     </View>
   );
 }

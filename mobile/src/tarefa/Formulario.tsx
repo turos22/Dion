@@ -4,7 +4,7 @@ import { Button, Chip, IconButton, SegmentedButtons, TextInput } from "react-nat
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { COR_PRIORIDADE, ROTULO_PRIORIDADE, type Formulario as Dados, type Prioridade } from "@dion/nucleo";
 import { MensagemErro } from "../comum/Botao";
-import { useTema } from "../tema";
+import { RAIO, sombraCartao, useTema } from "../tema";
 import { useSituacaoGoogle } from "../dados/integracoes";
 import { deDataBr, juntar, mascaraData, mascaraHora, separarBr, type CamposData } from "./campos";
 
@@ -29,10 +29,16 @@ type Props = {
 function Titulo({ texto }: { texto: string }) {
   const t = useTema();
   return (
-    <Text accessibilityRole="header" style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.7, color: t.texto2, marginTop: 6 }}>
+    <Text accessibilityRole="header" style={{ fontSize: 13, fontWeight: "700", color: t.texto2, marginTop: 2 }}>
       {texto}
     </Text>
   );
+}
+
+// Cartão que agrupa campos da tarefa (visual Android: grupos em cartões brancos).
+function Cartao({ testID, children }: { testID: string; children: ReactNode }) {
+  const t = useTema();
+  return <View testID={testID} style={[{ backgroundColor: t.fundo, borderRadius: RAIO, padding: 14, gap: 12 }, sombraCartao(t)]}>{children}</View>;
 }
 
 function abrirSeletor(modo: "date" | "time", atual: CamposData, aoEscolher: (d: Date) => void) {
@@ -147,153 +153,159 @@ export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasE
   return (
     <View testID="formulario-tarefa" style={{ gap: 12 }}>
       {mensagem && <MensagemErro texto={mensagem} />}
-      <TextInput mode="outlined" label="Nome" accessibilityLabel="Nome" value={form.nome} editable={editavel} onChangeText={(v) => mudar({ nome: v })} />
-      <TextInput
-        mode="outlined"
-        label="Descrição"
-        accessibilityLabel="Descrição"
-        multiline
-        numberOfLines={4}
-        style={{ minHeight: 104 }}
-        value={form.descricao}
-        editable={editavel}
-        onChangeText={(v) => mudar({ descricao: v })}
-      />
-
-      {area && (
-        <>
-          <Titulo texto="Área" />
-          <View accessibilityRole="radiogroup" accessibilityLabel="Área" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {area.opcoes.map((o) => (
-              <Chip key={o.valor} accessibilityRole="radio" accessibilityLabel={o.rotulo} selected={o.valor === area.valor} showSelectedOverlay disabled={!editavel} onPress={() => area.onMudar(o.valor)}>
-                {o.rotulo}
-              </Chip>
-            ))}
-          </View>
-        </>
-      )}
-      {depoisDaArea}
-
-      <Titulo texto="Prioridade" />
-      <View accessibilityRole="radiogroup" accessibilityLabel="Prioridade" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {PRIORIDADES.map((p) => {
-          const marcado = form.prioridade === p;
-          const cor = COR_PRIORIDADE[p];
-          return (
-            <Chip
-              key={p}
-              testID={`prioridade-${p}`}
-              accessibilityRole="radio"
-              accessibilityLabel={ROTULO_PRIORIDADE[p]}
-              selected={marcado}
+      <Cartao testID="cartao-nome">
+        <TextInput mode="outlined" label="Nome" accessibilityLabel="Nome" value={form.nome} editable={editavel} onChangeText={(v) => mudar({ nome: v })} />
+        <Titulo texto={form.metas.length > 0 ? `Metas ${feitas}/${form.metas.length}` : "Metas"} />
+        {form.metas.map((m, i) => (
+          <View key={m.id ?? `n${i}`} style={{ flexDirection: "row", alignItems: "center" }}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityLabel={m.texto}
+              accessibilityState={{ checked: m.feita, disabled: !editavel }}
               disabled={!editavel}
-              onPress={() => mudar({ prioridade: p })}
-              selectedColor={marcado ? "#FFFFFF" : cor}
-              style={{ backgroundColor: marcado ? cor : "transparent", borderColor: cor, borderWidth: 1 }}
+              onPress={() => mudar({ metas: form.metas.map((x, k) => (k === i ? { ...x, feita: !x.feita } : x)) })}
+              style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 }}
             >
-              {ROTULO_PRIORIDADE[p]}
-            </Chip>
-          );
-        })}
-      </View>
-
-      <Titulo texto="Datas" />
-      {infoDatas}
-      {datasEditaveis && (
-        <>
-          <SegmentedButtons
-            value={form.dia_inteiro ? "dia" : "hora"}
-            onValueChange={(v) => trocarModo(v === "dia")}
-            buttons={[
-              { value: "dia", label: "Dia inteiro", accessibilityLabel: "Dia inteiro", icon: "calendar-today", disabled: !editavel },
-              { value: "hora", label: "Com horário", accessibilityLabel: "Com horário", icon: "clock-outline", disabled: !editavel },
-            ]}
+              <View style={{ width: 18, height: 18, borderRadius: 4, borderWidth: 1, borderColor: t.primaria, backgroundColor: m.feita ? t.primaria : "transparent" }} />
+              <Text style={{ color: t.texto, textDecorationLine: m.feita ? "line-through" : "none" }}>{m.texto}</Text>
+            </Pressable>
+            <IconButton icon="close" accessibilityLabel={`Remover meta ${m.texto}`} disabled={!editavel} onPress={() => mudar({ metas: form.metas.filter((_, k) => k !== i) })} />
+          </View>
+        ))}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <TextInput
+            mode="outlined"
+            dense
+            style={{ flex: 1 }}
+            label="Nova meta"
+            accessibilityLabel="Nova meta"
+            value={novaMeta}
+            editable={editavel}
+            onChangeText={setNovaMeta}
+            onSubmitEditing={adicionarMeta}
+            returnKeyType="done"
           />
-          <Text style={{ color: t.texto2, fontSize: 12 }}>
-            {form.dia_inteiro ? "Dia inteiro: fica atrasada só depois do fim do dia de fim." : "Com horário: fica atrasada depois da hora de fim."}
-          </Text>
-          <CampoData rotulo="início" valor={inicio} onMudar={setInicio} comHora={!form.dia_inteiro} editavel={editavel} />
-          <CampoData rotulo="fim" valor={fim} onMudar={setFim} comHora={!form.dia_inteiro} editavel={editavel} />
-          <Text style={{ color: t.texto2, fontSize: 12 }}>{`Horários no fuso ${fuso}.`}</Text>
-        </>
-      )}
-
-      <Titulo texto={form.metas.length > 0 ? `Metas ${feitas}/${form.metas.length}` : "Metas"} />
-      {form.metas.map((m, i) => (
-        <View key={m.id ?? `n${i}`} style={{ flexDirection: "row", alignItems: "center" }}>
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityLabel={m.texto}
-            accessibilityState={{ checked: m.feita, disabled: !editavel }}
-            disabled={!editavel}
-            onPress={() => mudar({ metas: form.metas.map((x, k) => (k === i ? { ...x, feita: !x.feita } : x)) })}
-            style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 }}
-          >
-            <View style={{ width: 18, height: 18, borderRadius: 4, borderWidth: 1, borderColor: t.primaria, backgroundColor: m.feita ? t.primaria : "transparent" }} />
-            <Text style={{ color: t.texto, textDecorationLine: m.feita ? "line-through" : "none" }}>{m.texto}</Text>
-          </Pressable>
-          <IconButton icon="close" accessibilityLabel={`Remover meta ${m.texto}`} disabled={!editavel} onPress={() => mudar({ metas: form.metas.filter((_, k) => k !== i) })} />
+          <IconButton icon="plus" mode="contained" accessibilityLabel="Adicionar meta" disabled={!editavel || !novaMeta.trim()} onPress={adicionarMeta} />
         </View>
-      ))}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+
+      </Cartao>
+      <Cartao testID="cartao-detalhes">
+        {area && (
+          <>
+            <Titulo texto="Área" />
+            <View accessibilityRole="radiogroup" accessibilityLabel="Área" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {area.opcoes.map((o) => (
+                <Chip key={o.valor} accessibilityRole="radio" accessibilityLabel={o.rotulo} selected={o.valor === area.valor} showSelectedOverlay disabled={!editavel} onPress={() => area.onMudar(o.valor)}>
+                  {o.rotulo}
+                </Chip>
+              ))}
+            </View>
+          </>
+        )}
+        {depoisDaArea}
+
+        <Titulo texto="Datas" />
+        {infoDatas}
+        {datasEditaveis && (
+          <>
+            <SegmentedButtons
+              value={form.dia_inteiro ? "dia" : "hora"}
+              onValueChange={(v) => trocarModo(v === "dia")}
+              buttons={[
+                { value: "dia", label: "Dia inteiro", accessibilityLabel: "Dia inteiro", icon: "calendar-today", disabled: !editavel },
+                { value: "hora", label: "Com horário", accessibilityLabel: "Com horário", icon: "clock-outline", disabled: !editavel },
+              ]}
+            />
+            <Text style={{ color: t.texto2, fontSize: 12 }}>
+              {form.dia_inteiro ? "Dia inteiro: fica atrasada só depois do fim do dia de fim." : "Com horário: fica atrasada depois da hora de fim."}
+            </Text>
+            <CampoData rotulo="início" valor={inicio} onMudar={setInicio} comHora={!form.dia_inteiro} editavel={editavel} />
+            <CampoData rotulo="fim" valor={fim} onMudar={setFim} comHora={!form.dia_inteiro} editavel={editavel} />
+            <Text style={{ color: t.texto2, fontSize: 12 }}>{`Horários no fuso ${fuso}.`}</Text>
+          </>
+        )}
+
         <TextInput
           mode="outlined"
-          dense
-          style={{ flex: 1 }}
-          label="Nova meta"
-          accessibilityLabel="Nova meta"
-          value={novaMeta}
+          label="Lembrete (minutos antes)"
+          accessibilityLabel="Lembrete (minutos antes)"
+          keyboardType="number-pad"
+          value={form.lembrete}
           editable={editavel}
-          onChangeText={setNovaMeta}
-          onSubmitEditing={adicionarMeta}
-          returnKeyType="done"
+          onChangeText={(v) => mudar({ lembrete: v })}
         />
-        <IconButton icon="plus" mode="contained" accessibilityLabel="Adicionar meta" disabled={!editavel || !novaMeta.trim()} onPress={adicionarMeta} />
-      </View>
+        {form.lembrete.trim() !== "" && (
+          <>
+            <Text style={{ color: t.texto2, fontSize: 12 }}>Avisar no</Text>
+            <SegmentedButtons
+              value={form.lembrete_destino}
+              onValueChange={(v) => mudar({ lembrete_destino: v as Dados["lembrete_destino"] })}
+              buttons={[
+                { value: "app", label: "App", accessibilityLabel: "App", disabled: !editavel },
+                { value: "google", label: "Google", accessibilityLabel: "Google", disabled: !editavel || !googleConectado },
+                { value: "ambos", label: "Ambos", accessibilityLabel: "Ambos", disabled: !editavel || !googleConectado },
+              ]}
+            />
+            {!googleConectado && <Text style={{ color: t.texto2, fontSize: 12 }}>Conecte o Google Agenda nas Configurações.</Text>}
+          </>
+        )}
 
-      <TextInput
-        mode="outlined"
-        label="Lembrete (minutos antes)"
-        accessibilityLabel="Lembrete (minutos antes)"
-        keyboardType="number-pad"
-        value={form.lembrete}
-        editable={editavel}
-        onChangeText={(v) => mudar({ lembrete: v })}
-      />
-      {form.lembrete.trim() !== "" && (
-        <>
-          <Text style={{ color: t.texto2, fontSize: 12 }}>Avisar no</Text>
-          <SegmentedButtons
-            value={form.lembrete_destino}
-            onValueChange={(v) => mudar({ lembrete_destino: v as Dados["lembrete_destino"] })}
-            buttons={[
-              { value: "app", label: "App", accessibilityLabel: "App", disabled: !editavel },
-              { value: "google", label: "Google", accessibilityLabel: "Google", disabled: !editavel || !googleConectado },
-              { value: "ambos", label: "Ambos", accessibilityLabel: "Ambos", disabled: !editavel || !googleConectado },
-            ]}
-          />
-          {!googleConectado && <Text style={{ color: t.texto2, fontSize: 12 }}>Conecte o Google Agenda nas Configurações.</Text>}
-        </>
-      )}
-
-      <Button
-        mode="text"
-        icon={reflexao ? "chevron-up" : "chevron-down"}
-        accessibilityLabel="Reflexão"
-        accessibilityState={{ expanded: reflexao }}
-        onPress={() => setReflexao((r) => !r)}
-        style={{ alignSelf: "flex-start" }}
-      >
-        Reflexão
-      </Button>
-      {reflexao && (
-        <View style={{ gap: 10 }}>
-          <TextInput mode="outlined" label="Motivo" accessibilityLabel="Motivo" multiline value={form.motivo} editable={editavel} onChangeText={(v) => mudar({ motivo: v })} />
-          <TextInput mode="outlined" label="Como" accessibilityLabel="Como" multiline value={form.como} editable={editavel} onChangeText={(v) => mudar({ como: v })} />
-          <TextInput mode="outlined" label="Porque" accessibilityLabel="Porque" multiline value={form.porque} editable={editavel} onChangeText={(v) => mudar({ porque: v })} />
+        <Titulo texto="Prioridade" />
+        <View accessibilityRole="radiogroup" accessibilityLabel="Prioridade" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {PRIORIDADES.map((p) => {
+            const marcado = form.prioridade === p;
+            const cor = COR_PRIORIDADE[p];
+            return (
+              <Chip
+                key={p}
+                testID={`prioridade-${p}`}
+                accessibilityRole="radio"
+                accessibilityLabel={ROTULO_PRIORIDADE[p]}
+                selected={marcado}
+                disabled={!editavel}
+                onPress={() => mudar({ prioridade: p })}
+                selectedColor={marcado ? "#FFFFFF" : cor}
+                style={{ backgroundColor: marcado ? cor : "transparent", borderColor: cor, borderWidth: 1 }}
+              >
+                {ROTULO_PRIORIDADE[p]}
+              </Chip>
+            );
+          })}
         </View>
-      )}
 
+      </Cartao>
+      <Cartao testID="cartao-textos">
+        <TextInput
+          mode="outlined"
+          label="Descrição"
+          accessibilityLabel="Descrição"
+          multiline
+          numberOfLines={4}
+          style={{ minHeight: 104 }}
+          value={form.descricao}
+          editable={editavel}
+          onChangeText={(v) => mudar({ descricao: v })}
+        />
+
+        <Button
+          mode="text"
+          icon={reflexao ? "chevron-up" : "chevron-down"}
+          accessibilityLabel="Reflexão"
+          accessibilityState={{ expanded: reflexao }}
+          onPress={() => setReflexao((r) => !r)}
+          style={{ alignSelf: "flex-start" }}
+        >
+          Reflexão
+        </Button>
+        {reflexao && (
+          <View style={{ gap: 10 }}>
+            <TextInput mode="outlined" label="Motivo" accessibilityLabel="Motivo" multiline value={form.motivo} editable={editavel} onChangeText={(v) => mudar({ motivo: v })} />
+            <TextInput mode="outlined" label="Como" accessibilityLabel="Como" multiline value={form.como} editable={editavel} onChangeText={(v) => mudar({ como: v })} />
+            <TextInput mode="outlined" label="Porque" accessibilityLabel="Porque" multiline value={form.porque} editable={editavel} onChangeText={(v) => mudar({ porque: v })} />
+          </View>
+        )}
+
+      </Cartao>
       {extras}
 
       <View style={{ gap: 8, marginTop: 4 }}>

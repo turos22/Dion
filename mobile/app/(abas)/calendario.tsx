@@ -1,10 +1,10 @@
 import { useEspacoAbas } from "../../src/comum/BarraAbas";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { diasDoMes, formatarDiaLongo, hojeNoFuso } from "@dion/nucleo";
+import { Cabecalho } from "../../src/comum/Cabecalho";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
-import { Confirmacao } from "../../src/comum/Confirmacao";
+import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { LinhaItem } from "../../src/comum/LinhaItem";
 import { Secao } from "../../src/comum/Secao";
 import { useMes } from "../../src/dados/calendario";
@@ -13,7 +13,7 @@ import { useOnline } from "../../src/dados/leitura";
 import { usePreferencias } from "../../src/dados/preferencias";
 import { useCorDoSetor, useTodosSetores } from "../../src/dados/setores";
 import { useConclusao, useFilaPendente } from "../../src/dados/tarefas";
-import { RAIO, useTema } from "../../src/tema";
+import { RAIO, sombraCartao, useTema } from "../../src/tema";
 
 const INICIAIS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const MAX_PONTOS = 3;
@@ -30,7 +30,6 @@ function mesTitulo(ano: number, mes: number): string {
 export default function Calendario() {
   const espacoAbas = useEspacoAbas();
   const t = useTema();
-  const insets = useSafeAreaInsets();
   const prefs = usePreferencias();
   const fuso = prefs.data?.dados.fuso;
   const hoje = fuso ? hojeNoFuso(fuso) : null;
@@ -42,7 +41,8 @@ export default function Calendario() {
   const corDoSetor = useCorDoSetor();
   const online = useOnline();
   const pendentes = useFilaPendente();
-  const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
+  const conclusao = useConclusao();
+  const { marcar, falha } = conclusao;
 
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
 
@@ -71,29 +71,27 @@ export default function Calendario() {
       accessibilityState={{ disabled: !periodo }}
       disabled={!periodo}
       onPress={() => navegar(delta)}
-      hitSlop={8}
-      style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.14)", alignItems: "center", justifyContent: "center" }}
+      style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }}
     >
-      <Text style={{ color: t.textoTopo, fontSize: 22, lineHeight: 26 }}>{glifo}</Text>
+      <Text style={{ color: t.texto, fontSize: 24, lineHeight: 28 }}>{glifo}</Text>
     </Pressable>
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.fundo }}>
-      <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16 }}>
+    <View style={{ flex: 1, backgroundColor: t.fundo2 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: espacoAbas }}>
+        <View style={{ marginHorizontal: -16 }}>
+          <Cabecalho titulo="Calendário" subtitulo="toque num dia para ver as tarefas" />
+        </View>
+        <View style={[{ backgroundColor: t.fundo, borderRadius: RAIO, padding: 8, marginBottom: 8 }, sombraCartao(t)]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           {seta("Mês anterior", "‹", -1)}
-          <View style={{ alignItems: "center" }}>
-            <Text accessibilityRole="header" style={{ color: t.textoTopo, fontSize: 20, fontWeight: "700" }}>
-              {titulo}
-            </Text>
-            <Text style={{ color: t.textoTopo2, fontSize: 12 }}>toque num dia para ver as tarefas</Text>
-          </View>
+          <Text accessibilityRole="header" style={{ color: t.texto, fontSize: 17, fontWeight: "700" }}>
+            {titulo}
+          </Text>
           {seta("Próximo mês", "›", 1)}
         </View>
-        {leitura?.desatualizado && <Text style={{ color: t.textoTopo2, fontSize: 12, marginTop: 8, textAlign: "center" }}>Sem conexão: dados salvos</Text>}
-      </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: espacoAbas }}>
+        {leitura?.desatualizado && <Text style={{ color: t.texto2, fontSize: 12, marginTop: 4, textAlign: "center" }}>Sem conexão: dados salvos</Text>}
         <AvisoOffline />
         {erro && (
           <Text accessibilityRole="alert" style={{ color: t.atrasada, paddingVertical: 12 }}>
@@ -119,7 +117,7 @@ export default function Calendario() {
               const ehHoje = data === hoje;
               const sel = data === selecionado;
               return (
-                <View key={data} style={{ width: "14.2857%", padding: 2 }}>
+                <View key={data} style={{ width: "14.2857%", padding: 2, alignItems: "center" }}>
                   <Pressable
                     testID={ehHoje ? "hoje" : undefined}
                     accessibilityRole="button"
@@ -127,18 +125,18 @@ export default function Calendario() {
                     accessibilityState={{ selected: sel }}
                     onPress={() => setEscolhido(data)}
                     style={{
-                      alignItems: "center", justifyContent: "center", height: 46, borderRadius: RAIO,
-                      backgroundColor: sel ? t.primaria : "transparent",
+                      alignItems: "center", justifyContent: "center", width: 44, height: 44, borderRadius: 22,
+                      backgroundColor: sel ? t.primariaTexto : "transparent",
                       borderWidth: ehHoje && !sel ? 1.5 : 0, borderColor: t.primaria,
                       opacity: doMes ? 1 : 0.4,
                     }}
                   >
-                    <Text style={{ color: sel ? t.textoTopo : t.texto, fontSize: 14, fontWeight: ehHoje ? "700" : "400" }}>{Number(data.slice(8))}</Text>
+                    <Text style={{ color: sel ? t.sobrePrimaria : t.texto, fontSize: 14, fontWeight: ehHoje ? "700" : "400" }}>{Number(data.slice(8))}</Text>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 2, height: 8, marginTop: 2 }}>
                       {cores.slice(0, MAX_PONTOS).map((c) => (
                         <View key={c} testID="ponto" style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: c }} />
                       ))}
-                      {cores.length > MAX_PONTOS && <Text importantForAccessibility="no" style={{ color: sel ? t.textoTopo : t.texto2, fontSize: 9, lineHeight: 9 }}>+</Text>}
+                      {cores.length > MAX_PONTOS && <Text importantForAccessibility="no" style={{ color: sel ? t.sobrePrimaria : t.texto2, fontSize: 9, lineHeight: 9 }}>+</Text>}
                     </View>
                   </Pressable>
                 </View>
@@ -146,6 +144,7 @@ export default function Calendario() {
             })}
           </View>
         )}
+        </View>
         {falha && (
           <Text accessibilityRole="alert" style={{ color: t.atrasada, marginVertical: 6 }}>
             {falha}
@@ -160,18 +159,11 @@ export default function Calendario() {
             meta={[hora(i), i.caminho[i.caminho.length - 1]].filter(Boolean).join(" · ")}
             pendente={pendentes.has(`${i.tarefa_id}|${selecionado}`)}
             offline={!online}
-            onMarcar={() => void marcar(i, selecionado)}
+            onMarcar={() => marcar(i, selecionado)}
           />
         ))}
       </ScrollView>
-      {pedido && (
-        <Confirmacao
-          titulo={`Concluir ${pedido.item.codigo} mesmo assim?`}
-          itens={[`${pedido.quantidade} ${pedido.quantidade === 1 ? "subtarefa aberta" : "subtarefas abertas"}`]}
-          onConfirmar={() => void confirmar()}
-          onCancelar={cancelar}
-        />
-      )}
+      <DialogosConclusao c={conclusao} />
     </View>
   );
 }

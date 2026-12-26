@@ -19,9 +19,9 @@ export function Opcoes({ titulo, opcoes, valor, onMudar, desabilitado }: { titul
               accessibilityState={{ checked: marcado, disabled: !!desabilitado }}
               disabled={desabilitado}
               onPress={() => onMudar(o.valor)}
-              style={{ borderRadius: RAIO, borderWidth: 1, borderColor: marcado ? t.primaria : t.divisoria, backgroundColor: marcado ? t.primaria : t.fundo, paddingHorizontal: 10, paddingVertical: 6, opacity: desabilitado ? 0.6 : 1 }}
+              style={{ borderRadius: RAIO, borderWidth: 1, borderColor: marcado ? t.primariaTexto : t.divisoria, backgroundColor: marcado ? t.primariaTexto : t.fundo, paddingHorizontal: 12, minHeight: 44, justifyContent: "center", opacity: desabilitado ? 0.6 : 1 }}
             >
-              <Text style={{ color: marcado ? "#FFFFFF" : t.texto }}>{o.rotulo}</Text>
+              <Text style={{ color: marcado ? t.sobrePrimaria : t.texto }}>{o.rotulo}</Text>
             </Pressable>
           );
         })}

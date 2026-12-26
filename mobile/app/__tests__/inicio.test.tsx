@@ -81,12 +81,10 @@ describe("Inicio", () => {
   it("SecaoAtrasadas: atrasadas antes de para hoje, com contagem e 'venceu ontem'", async () => {
     const { chamadas } = servidor();
     await montar();
-    const atrasadas = await screen.findByRole("header", { name: "Atrasadas" });
+    const atrasadas = await screen.findByRole("header", { name: "Atrasadas (2)" });
     expect(atrasadas).toBeTruthy();
     const titulos = screen.getAllByRole("header").map((h) => h.props.children);
-    expect(titulos.indexOf("Atrasadas")).toBeLessThan(titulos.indexOf("Para hoje"));
-    expect(within(await screen.findByTestId("secao-Atrasadas")).getByText("2")).toBeTruthy();
-    expect(within(screen.getByTestId("secao-Para hoje")).getByText("3")).toBeTruthy();
+    expect(titulos.indexOf("Atrasadas (2)")).toBeLessThan(titulos.indexOf("Hoje (3)"));
     expect(within(await linhaDe("a1")).getByText("venceu ontem")).toBeTruthy();
     expect(within(await linhaDe("a2")).getByText("venceu há 3 dias")).toBeTruthy();
     const dia = await linhaDe("d1");
@@ -97,13 +95,29 @@ describe("Inicio", () => {
     expect(chamadas.some((c) => /\/tarefas\/\w+$/.test(c.url) && c.metodo === "GET")).toBe(false);
   });
 
-  it("Em aberto é recolhível", async () => {
+  it("SemEmAberto: o Início não tem mais a seção Em aberto", async () => {
     servidor();
     await montar();
     await screen.findByText("Revisar migração");
+    expect(screen.queryByText(/Em aberto/)).toBeNull();
     expect(screen.queryByText("Folha solta")).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Em aberto (1)" }));
-    expect(await screen.findByText("Folha solta")).toBeTruthy();
+  });
+
+  it("SecoesRecolhiveis: Hoje recolhe e reabre", async () => {
+    servidor();
+    await montar();
+    await screen.findByText("Revisar migração");
+    await fireEvent.press(screen.getByRole("button", { name: "Hoje, 3" }));
+    expect(screen.queryByText("Revisar migração")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Hoje, 3" }));
+    expect(screen.getByText("Revisar migração")).toBeTruthy();
+  });
+
+  it("SemCodigo: códigos de tarefa e prefixos de Área não aparecem", async () => {
+    servidor();
+    await montar();
+    await screen.findByText("Revisar migração");
+    for (const c of ["ACT-42", "SYS-7", "ACT", "SYS"]) expect(screen.queryByText(c)).toBeNull();
   });
 
   it("OfflineLeCache: remount offline mostra os mesmos itens e o aviso", async () => {
@@ -238,14 +252,14 @@ describe("Inicio", () => {
   it("SecoesColoridasPorArea: cor da seção e itens agrupados por área", async () => {
     servidor();
     await montar();
-    const atrasadas = await screen.findByRole("header", { name: "Atrasadas" });
+    const atrasadas = await screen.findByRole("header", { name: "Atrasadas (2)" });
     expect(atrasadas.props.style).toMatchObject({ color: "#DC2626" });
-    expect(screen.getByRole("header", { name: "Para hoje" }).props.style).toMatchObject({ color: "#1F4FE0" });
-    const s1 = screen.getByTestId("grupo-Para hoje-s1");
+    expect(screen.getByRole("header", { name: "Hoje (3)" }).props.style).toMatchObject({ color: "#1F4FE0" });
+    const s1 = screen.getByTestId("grupo-Hoje-s1");
     expect(within(s1).getByText("Revisar migração")).toBeTruthy();
     expect(within(s1).getByText("Rotina de estudo")).toBeTruthy();
     expect(within(s1).queryByText("Conferir cobrança")).toBeNull();
-    const s2 = screen.getByTestId("grupo-Para hoje-s2");
+    const s2 = screen.getByTestId("grupo-Hoje-s2");
     expect(within(s2).getByText("B")).toBeTruthy();
     expect(within(s2).getByText("Conferir cobrança")).toBeTruthy();
   });
@@ -262,9 +276,9 @@ describe("Inicio", () => {
     await montar();
     const concluir = () => chamadas.filter((c) => c.metodo === "POST" && c.url.includes("/concluir"));
     await fireEvent.press(within(await linhaDe("d2")).getByRole("button", { name: /^concluir/i }));
-    expect(await screen.findByText("Concluir SYS-7?")).toBeTruthy();
+    expect(await screen.findByText("Concluir Conferir cobrança?")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
-    expect(screen.queryByText("Concluir SYS-7?")).toBeNull();
+    expect(screen.queryByText("Concluir Conferir cobrança?")).toBeNull();
     expect(concluir()).toHaveLength(0);
     await fireEvent.press(within(await linhaDe("d2")).getByRole("button", { name: /^concluir/i }));
     await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));

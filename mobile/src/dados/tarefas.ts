@@ -94,19 +94,29 @@ export function useAcoesTarefa() {
   return { concluir, marcarOcorrencia };
 }
 
+export type Marcacao = { item: Item; data: string; atrasada: boolean };
+
 export function useConclusao() {
   const { concluir, marcarOcorrencia } = useAcoesTarefa();
+  const [aConfirmar, setAConfirmar] = useState<Marcacao | null>(null);
   const [pedido, setPedido] = useState<{ item: Item; quantidade: number } | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const mensagem = "Não foi possível concluir. Tente de novo.";
 
-  const marcar = async (item: Item, dataOcorrencia: string, atrasada = false) => {
+  const marcar = (item: Item, data: string, atrasada = false) => {
     setFalha(null);
+    setAConfirmar({ item, data, atrasada });
+  };
+
+  const confirmarMarcacao = async () => {
+    const m = aConfirmar;
+    setAConfirmar(null);
+    if (!m) return;
     try {
-      if (!atrasada && item.ocorrencia != null) await marcarOcorrencia(item.tarefa_id, dataOcorrencia);
+      if (!m.atrasada && m.item.ocorrencia != null) await marcarOcorrencia(m.item.tarefa_id, m.data);
       else {
-        const r = await concluir(item.tarefa_id);
-        if (!r.ok) setPedido({ item, quantidade: r.filhosAbertos });
+        const r = await concluir(m.item.tarefa_id);
+        if (!r.ok) setPedido({ item: m.item, quantidade: r.filhosAbertos });
       }
     } catch {
       setFalha(mensagem);
@@ -124,7 +134,10 @@ export function useConclusao() {
     }
   };
 
-  return { marcar, pedido, confirmar, cancelar: () => setPedido(null), falha };
+  return {
+    marcar, aConfirmar, confirmarMarcacao, cancelarMarcacao: () => setAConfirmar(null),
+    pedido, confirmar, cancelar: () => setPedido(null), falha,
+  };
 }
 
 export function useTarefa(id: string | undefined) {
@@ -208,7 +221,7 @@ function periodoCurto(p: Periodo | undefined, fuso: string, sep: string): string
 export function afetadasDoConflito(e: unknown, fuso: string): string[] | null {
   if (!(e instanceof ErroApi) || e.codigo !== "conflito_periodo") return null;
   const afetadas = (e.detalhes as { afetadas?: Ajuste[] } | undefined)?.afetadas ?? [];
-  return afetadas.map((a) => `${a.codigo} · ${a.nome}: ${periodoCurto(a.atual, fuso, "–")} → ${periodoCurto(a.ajustado, fuso, "–")}`);
+  return afetadas.map((a) => `${a.nome}: ${periodoCurto(a.atual, fuso, "–")} → ${periodoCurto(a.ajustado, fuso, "–")}`);
 }
 
 export function mensagemErroTarefa(e: unknown, fuso: string): string {

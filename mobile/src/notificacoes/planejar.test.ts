@@ -58,7 +58,7 @@ describe("planejar", () => {
         ],
       }),
     );
-    expect(p).toEqual([{ id: "lembrete:t1", quando: new Date("2026-12-25T21:30:00Z"), titulo: "Lembrete: SA-1", corpo: "Dentista" }]);
+    expect(p).toEqual([{ id: "lembrete:t1", quando: new Date("2026-12-25T21:30:00Z"), titulo: "Lembrete", corpo: "Dentista" }]);
   });
 });
 

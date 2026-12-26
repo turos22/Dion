@@ -23,8 +23,11 @@ describe("Tarefa", () => {
       "GET /origens": () => json(200, [{ id: "o1", nome: "Reunião" }]),
     });
     await abrir("/tarefa/t1");
-    expect(await screen.findByText("ACT-1")).toBeTruthy();
-    expect(await screen.findByText("Activit › ACT-0 Pai")).toBeTruthy();
+    expect(await screen.findByText("Activit › Pai")).toBeTruthy();
+    expect(screen.queryByText("ACT-1")).toBeNull();
+    expect(screen.getByTestId("cartao-nome")).toBeTruthy();
+    expect(screen.getByTestId("cartao-detalhes")).toBeTruthy();
+    expect(screen.getByTestId("cartao-textos")).toBeTruthy();
     expect(screen.getByText("Período efetivo: 01/12 – 31/12")).toBeTruthy();
     expect(screen.getByText("Metas 1/2")).toBeTruthy();
     expect(screen.queryByDisplayValue("Porque sim")).toBeNull();
@@ -73,7 +76,7 @@ describe("Tarefa", () => {
     await fireEvent.changeText(screen.getByLabelText("Data de fim"), "15122026");
     await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
     expect(await screen.findByText("Ajustar o período das subtarefas?")).toBeTruthy();
-    expect(screen.getByText("ACT-2 · Filho: 20/12–25/12 → 15/12–15/12")).toBeTruthy();
+    expect(screen.getByText("Filho: 20/12–25/12 → 15/12–15/12")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(patches(chamadas)).toHaveLength(2));
     const [p1, p2] = patches(chamadas);
@@ -133,7 +136,7 @@ describe("Tarefa", () => {
     });
     await abrir("/tarefa/t1");
     await fireEvent.press(await screen.findByRole("button", { name: "Concluir" }));
-    expect(await screen.findByText("Concluir ACT-1 mesmo assim?")).toBeTruthy();
+    expect(await screen.findByText("Concluir Tarefa mesmo assim?")).toBeTruthy();
     expect(screen.getByText("2 subtarefas abertas")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(chamadas.some((c) => c.url.includes("/concluir?confirmar=true"))).toBe(true));
@@ -211,7 +214,7 @@ describe("Tarefa", () => {
     await abrir("/tarefa/t1");
     const deletes = () => chamadas.filter((c) => c.metodo === "DELETE");
     await fireEvent.press(await screen.findByRole("button", { name: "Excluir" }));
-    expect(await screen.findByText("Excluir ACT-1?")).toBeTruthy();
+    expect(await screen.findByText("Excluir Tarefa?")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
     expect(deletes()).toHaveLength(0);
     await fireEvent.press(screen.getByRole("button", { name: "Excluir" }));

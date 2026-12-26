@@ -110,7 +110,9 @@ describe("Detalhe da área", () => {
     expect(within(raiz).getByTestId("topico-t2")).toBeTruthy();
     expect(within(raiz).getByTestId("topico-t3")).toBeTruthy();
     expect(within(raiz).getByTestId("topico-t4")).toBeTruthy();
-    expect(within(raiz).getAllByText("•").length).toBe(3);
+    expect(within(raiz).getByText("⊑ 0/3")).toBeTruthy();
+    for (const c of ["ACT-30", "ACT-42", "ACT-43", "ACT-44"]) expect(within(raiz).queryByText(c)).toBeNull();
+    expect(screen.queryByText(/› ACT/)).toBeNull();
     const recuos = ["topico-t2", "topico-t3"].map((id) => screen.getByTestId(id).props.style.marginLeft);
     expect(recuos).toEqual([0, 16]);
     expect(screen.getByTestId("cartao-t5")).toBeTruthy();
@@ -136,9 +138,9 @@ describe("Detalhe da área", () => {
     const chamadas = servidor();
     await abrir("/setor/s1");
     await fireEvent.press(await screen.findByRole("button", { name: "Concluir Tela de prontuário" }));
-    expect(await screen.findByText("Concluir ACT-43?")).toBeTruthy();
+    expect(await screen.findByText("Concluir Tela de prontuário?")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
-    expect(screen.queryByText("Concluir ACT-43?")).toBeNull();
+    expect(screen.queryByText("Concluir Tela de prontuário?")).toBeNull();
     expect(posts(chamadas, "/concluir")).toHaveLength(0);
     await fireEvent.press(screen.getByRole("button", { name: "Concluir Tela de prontuário" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
@@ -151,7 +153,7 @@ describe("Detalhe da área", () => {
     await screen.findByTestId("cartao-t1");
     expect(screen.queryByRole("button", { name: "Concluir Migração Paeeon Web" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Concluir Tarefa solta" }));
-    expect(await screen.findByText("Concluir ACT-50?")).toBeTruthy();
+    expect(await screen.findByText("Concluir Tarefa solta?")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(posts(chamadas, "/tarefas/t5/concluir")).toHaveLength(1));
   });
@@ -328,11 +330,19 @@ describe("Áreas", () => {
     expect(screen.getByRole("button", { name: "Criar área" }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("EmAberto: lista as tarefas em aberto", async () => {
-    const item = { tarefa_id: "e1", codigo: "ACT-5", nome: "Folha solta", caminho: [], setor_id: "s1", setor_nome: "Activit", setor_cor: null, prioridade: "media", dia_inteiro: true, dia_do_prazo: true, atrasada: false, progresso: 0 };
-    servidor({ "GET /em-aberto": () => json(200, [item]) });
+  it("SemEmAberto: Áreas não tem mais a seção Em aberto", async () => {
+    servidor();
     await abrir("/setores");
-    await fireEvent.press(await screen.findByRole("button", { name: /Em aberto \(1\)/ }));
-    expect(screen.getByText("Folha solta")).toBeTruthy();
+    await screen.findByRole("button", { name: "Nova área" });
+    expect(screen.queryByText(/Em aberto/)).toBeNull();
+    expect(screen.queryByText("+ Nova área")).toBeNull();
+  });
+
+  it("FabNovaArea: o FAB + abre o formulário de área", async () => {
+    servidor();
+    await abrir("/setores");
+    expect(screen.queryByRole("button", { name: "Criar área" })).toBeNull();
+    await fireEvent.press(await screen.findByRole("button", { name: "Nova área" }));
+    expect(await screen.findByRole("button", { name: "Criar área" })).toBeTruthy();
   });
 });

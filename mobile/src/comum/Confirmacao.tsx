@@ -18,15 +18,15 @@ export function Confirmacao({ titulo, itens, onConfirmar, onCancelar, textoConfi
             </Text>
           ))}
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 12, marginTop: 8 }}>
-            <Pressable accessibilityRole="button" onPress={onCancelar} style={{ paddingVertical: 10, paddingHorizontal: 14 }}>
+            <Pressable accessibilityRole="button" onPress={onCancelar} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14 }}>
               <Text style={{ color: t.texto2, fontWeight: "600" }}>Cancelar</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={onConfirmar}
-              style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: RAIO, backgroundColor: t.primaria }}
+              style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: RAIO, backgroundColor: t.primariaTexto }}
             >
-              <Text style={{ color: "#FFFFFF", fontWeight: "600" }}>{textoConfirmar}</Text>
+              <Text style={{ color: t.sobrePrimaria, fontWeight: "600" }}>{textoConfirmar}</Text>
             </Pressable>
           </View>
         </View>

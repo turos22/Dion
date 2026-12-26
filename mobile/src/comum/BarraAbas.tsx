@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Tabs } from "expo-router";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,18 +15,25 @@ export const ICONES_ABAS: Record<string, NomeIcone> = {
   configuracoes: "cog-outline",
 };
 
-const ALTURA = 60;
+const ALTURA = 64;
 const MARGEM = 12;
-// Espaço que o conteúdo das abas deixa livre no rodapé para não ficar atrás da pílula.
+const FAB = 56;
+const VAO_FAB = 12;
+// Espaço que o conteúdo das abas deixa livre no rodapé para não ficar atrás da barra nem do FAB.
 export function useEspacoAbas(): number {
-  return useSafeAreaInsets().bottom + ALTURA + MARGEM + 16;
+  return useSafeAreaInsets().bottom + ALTURA + MARGEM + 16 + FAB + VAO_FAB;
+}
+
+// Distância do FAB até a base da tela: logo acima da barra flutuante, sem sobrepor.
+export function useBaseFab(): number {
+  return useSafeAreaInsets().bottom + MARGEM + ALTURA + VAO_FAB;
 }
 
 export function BarraAbas({ state, descriptors, emitter, navigateToTab, insets }: PropsBarra) {
   const t = useTema();
   return (
     <View pointerEvents="box-none" style={[estilos.camada, { bottom: Math.max(insets.bottom, 0) + MARGEM }]}>
-      <View style={[estilos.pilula, { backgroundColor: t.fundo, borderColor: t.divisoria }]}>
+      <View style={[estilos.pilula, { backgroundColor: t.fundo, borderColor: t.divisoria, shadowColor: t.sombra }]}>
         {state.routes.map((rota, i) => {
           const ativa = state.index === i;
           const opcoes = descriptors[rota.key]!.options;
@@ -42,9 +49,12 @@ export function BarraAbas({ state, descriptors, emitter, navigateToTab, insets }
                 const evento = emitter.emit({ type: "tabPress", target: rota.key, canPreventDefault: true });
                 if (!ativa && !evento.defaultPrevented) navigateToTab(rota.key);
               }}
-              style={[estilos.botao, ativa && { backgroundColor: t.superficieSuave }]}
+              style={estilos.botao}
             >
-              <MaterialCommunityIcons name={ICONES_ABAS[rota.name] ?? "circle-outline"} size={26} color={ativa ? t.primaria : t.texto2} />
+              <MaterialCommunityIcons name={ICONES_ABAS[rota.name] ?? "circle-outline"} size={24} color={ativa ? t.primaria : t.texto2} />
+              <Text numberOfLines={1} style={{ fontSize: 11, marginTop: 2, fontWeight: ativa ? "700" : "500", color: ativa ? t.primariaTexto : t.texto2 }}>
+                {rotulo}
+              </Text>
             </Pressable>
           );
         })}
@@ -57,17 +67,16 @@ const estilos = StyleSheet.create({
   camada: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   pilula: {
     flexDirection: "row",
+    width: "90%",
     height: ALTURA,
-    paddingHorizontal: 8,
-    gap: 8,
+    paddingHorizontal: 6,
     alignItems: "center",
-    borderRadius: ALTURA / 2,
+    borderRadius: 24,
     borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: "#0F172A",
     shadowOpacity: 0.12,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
-  botao: { width: 56, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  botao: { flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center" },
 });
