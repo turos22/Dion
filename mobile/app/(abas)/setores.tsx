@@ -1,92 +1,51 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Button, Card } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { hojeNoFuso } from "@dion/nucleo";
+import { useEspacoAbas } from "../../src/comum/BarraAbas";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
-import { Botao, MensagemErro } from "../../src/comum/Botao";
-import { Campo } from "../../src/comum/Campo";
 import { Confirmacao } from "../../src/comum/Confirmacao";
+import { FormularioArea } from "../../src/comum/FormularioArea";
 import { LinhaItem } from "../../src/comum/LinhaItem";
+import { Tela } from "../../src/comum/Tela";
 import { useEmAberto, type Item } from "../../src/dados/emAberto";
 import { useOnline } from "../../src/dados/leitura";
 import { usePreferencias } from "../../src/dados/preferencias";
-import { contarFolhas, mensagemErroSetor, useAcoesSetor, useArvoresEmCache, useCorDoSetor, useTodosSetores, type Setor } from "../../src/dados/setores";
+import { contarFolhas, useAcoesSetor, useArvoresEmCache, useCorDoSetor, useTodosSetores, type Setor } from "../../src/dados/setores";
 import { useConclusao, useFilaPendente } from "../../src/dados/tarefas";
-import { PALETA, RAIO, useTema } from "../../src/tema";
-
-const PREFIXO = /^[A-Za-z]{2,5}$/;
-
-function FormularioSetor({ onCriado }: { onCriado: () => void }) {
-  const t = useTema();
-  const online = useOnline();
-  const { criar } = useAcoesSetor();
-  const [nome, setNome] = useState("");
-  const [prefixo, setPrefixo] = useState("");
-  const [cor, setCor] = useState<string | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-
-  const enviar = async () => {
-    setErro(null);
-    if (!nome.trim()) return setErro("Informe o nome do setor.");
-    if (!PREFIXO.test(prefixo)) return setErro("O prefixo deve ter de 2 a 5 letras.");
-    setEnviando(true);
-    try {
-      await criar({ nome: nome.trim(), prefixo: prefixo.toUpperCase(), ...(cor ? { cor } : {}) });
-      onCriado();
-    } catch (x) {
-      setErro(mensagemErroSetor(x));
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  return (
-    <View style={{ gap: 10, marginTop: 12, padding: 12, borderRadius: RAIO, backgroundColor: t.superficieSuave }}>
-      <Campo rotulo="Nome" value={nome} onChangeText={setNome} />
-      <Campo rotulo="Prefixo" value={prefixo} onChangeText={setPrefixo} maxLength={5} autoCapitalize="characters" />
-      <View accessibilityRole="radiogroup" accessibilityLabel="Cor" style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        {PALETA.map((c) => (
-          <Pressable
-            key={c}
-            accessibilityRole="radio"
-            accessibilityLabel={`Cor ${c}`}
-            accessibilityState={{ checked: cor === c }}
-            onPress={() => setCor(c)}
-            hitSlop={6}
-            style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c, borderWidth: cor === c ? 3 : 0, borderColor: t.texto }}
-          />
-        ))}
-      </View>
-      {erro && <MensagemErro texto={erro} />}
-      <Botao texto="Criar setor" aoTocar={() => void enviar()} desabilitado={enviando || !online} />
-    </View>
-  );
-}
+import { useTema } from "../../src/tema";
 
 function textoContagem(abertas: number, atrasadas: number): string {
   const a = `${abertas} ${abertas === 1 ? "aberta" : "abertas"}`;
   return atrasadas > 0 ? `${a} · ${atrasadas} ${atrasadas === 1 ? "atrasada" : "atrasadas"}` : a;
 }
 
-function BotaoSuave({ texto, aoTocar, expandido, desabilitado }: { texto: string; aoTocar: () => void; expandido?: boolean; desabilitado?: boolean }) {
+const COLUNA = { width: "48%", flexGrow: 0 } as const;
+
+function CartaoArea({ setor, cor, contagem, onAbrir }: { setor: Setor; cor: string; contagem: string; onAbrir: () => void }) {
   const t = useTema();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!desabilitado, ...(expandido === undefined ? {} : { expanded: expandido }) }}
-      accessibilityHint={desabilitado ? "Indisponível sem conexão" : undefined}
-      disabled={desabilitado}
-      onPress={aoTocar}
-      style={{ marginTop: 12, paddingVertical: 10, borderRadius: RAIO, backgroundColor: t.superficieSuave, alignItems: "center", opacity: desabilitado ? 0.5 : 1 }}
-    >
-      <Text style={{ color: t.texto, fontWeight: "600" }}>{texto}</Text>
+    <Pressable style={COLUNA} onPress={onAbrir} accessibilityRole="link" accessibilityLabel={`Abrir área ${setor.nome}`}>
+    <Card mode="outlined">
+      <View style={{ height: 6, backgroundColor: cor }} />
+      <Card.Content style={{ paddingTop: 10, paddingBottom: 12, gap: 4 }}>
+        <Text style={{ color: t.texto, fontSize: 15, fontWeight: "700" }}>{setor.nome}</Text>
+        {!!setor.descricao && (
+          <Text numberOfLines={3} style={{ color: t.texto2, fontSize: 12 }}>
+            {setor.descricao}
+          </Text>
+        )}
+        {contagem !== "" && <Text style={{ color: t.texto2, fontSize: 11 }}>{contagem}</Text>}
+      </Card.Content>
+    </Card>
     </Pressable>
   );
 }
 
-export default function Setores() {
+export default function Areas() {
+  const espacoAbas = useEspacoAbas();
   const t = useTema();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -98,14 +57,13 @@ export default function Setores() {
   const corDoSetor = useCorDoSetor();
   const lista = todos.data?.dados ?? [];
   const arvores = useArvoresEmCache(lista.map((s) => s.id));
-  const { arquivar, desarquivar } = useAcoesSetor();
+  const { criar } = useAcoesSetor();
   const emAberto = useEmAberto();
   const pendentes = useFilaPendente();
   const { marcar, pedido, confirmar, cancelar, falha } = useConclusao();
   const [novo, setNovo] = useState(false);
-  const [verArquivados, setVerArquivados] = useState(false);
+  const [verArquivadas, setVerArquivadas] = useState(false);
   const [verEmAberto, setVerEmAberto] = useState(false);
-  const [erroAcao, setErroAcao] = useState<string | null>(null);
 
   if (todos.isPending) {
     return (
@@ -119,14 +77,14 @@ export default function Setores() {
     return (
       <View style={{ flex: 1, backgroundColor: t.fundo, alignItems: "center", justifyContent: "center", padding: 24 }}>
         <Text accessibilityRole="alert" style={{ color: t.atrasada }}>
-          Não foi possível carregar os setores.
+          Não foi possível carregar as áreas.
         </Text>
       </View>
     );
   }
 
-  const ativos = lista.filter((s) => !s.arquivado);
-  const arquivados = lista.filter((s) => s.arquivado);
+  const ativas = lista.filter((s) => !s.arquivado);
+  const arquivadas = lista.filter((s) => s.arquivado);
   const abertos = emAberto.data?.dados ?? [];
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
 
@@ -136,65 +94,54 @@ export default function Setores() {
     const c = contarFolhas(arvore, hoje, fuso);
     return textoContagem(c.abertas, c.atrasadas);
   };
-  const alternar = async (s: Setor) => {
-    setErroAcao(null);
-    try {
-      await (s.arquivado ? desarquivar(s.id) : arquivar(s.id));
-    } catch {
-      setErroAcao("Não foi possível alterar o setor. Tente de novo.");
-    }
-  };
-  const linha = (s: Setor) => {
-    const rotulo = `${s.arquivado ? "Desarquivar" : "Arquivar"} ${s.nome}`;
-    const c = contagem(s);
-    return (
-      <View key={s.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divisoria }}>
-        <Text style={{ color: "#FFFFFF", backgroundColor: corDoSetor(s.id, s.cor), borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, fontFamily: "monospace", fontSize: 11, overflow: "hidden" }}>{s.prefixo}</Text>
-        <Pressable accessibilityRole="link" onPress={() => router.push(`/setor/${s.id}`)} style={{ flex: 1 }}>
-          <Text style={{ color: t.texto, fontSize: 15, fontWeight: "600" }}>{s.nome}</Text>
-          {c !== "" && <Text style={{ color: t.texto2, fontSize: 11, marginTop: 2 }}>{c}</Text>}
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={rotulo}
-          accessibilityHint={online ? undefined : "Indisponível sem conexão"}
-          accessibilityState={{ disabled: !online }}
-          disabled={!online}
-          onPress={() => void alternar(s)}
-          hitSlop={6}
-          style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: RAIO, backgroundColor: t.superficieSuave, opacity: online ? 1 : 0.5 }}
-        >
-          <Text style={{ color: t.texto2, fontSize: 12 }}>{s.arquivado ? "Desarquivar" : "Arquivar"}</Text>
-        </Pressable>
-      </View>
-    );
-  };
+  const cartao = (s: Setor) => <CartaoArea key={s.id} setor={s} cor={corDoSetor(s.id, s.cor)} contagem={contagem(s)} onAbrir={() => router.push(`/setor/${s.id}`)} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.fundo }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <Tela testID="tela-areas" bordas={[]} estiloConteudo={{ paddingBottom: espacoAbas, backgroundColor: t.fundo }}>
         <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16 }}>
           <Text accessibilityRole="header" style={{ color: t.textoTopo, fontSize: 20, fontWeight: "700" }}>
-            Setores
+            Áreas
           </Text>
-          <Text style={{ color: t.textoTopo2, fontSize: 12 }}>{`${ativos.length} ${ativos.length === 1 ? "setor" : "setores"}`}</Text>
+          <Text style={{ color: t.textoTopo2, fontSize: 12 }}>{`${ativas.length} ${ativas.length === 1 ? "área" : "áreas"}`}</Text>
         </View>
-        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 12 }}>
           <AvisoOffline />
-          {(erroAcao || falha) && (
-            <Text accessibilityRole="alert" style={{ color: t.atrasada, marginBottom: 6 }}>
-              {erroAcao ?? falha}
+          {falha && (
+            <Text accessibilityRole="alert" style={{ color: t.atrasada }}>
+              {falha}
             </Text>
           )}
-          {ativos.map(linha)}
-          {novo ? <FormularioSetor onCriado={() => setNovo(false)} /> : <BotaoSuave texto="Novo setor" aoTocar={() => setNovo(true)} desabilitado={!online} />}
-          {arquivados.length > 0 && (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 }}>
+            {ativas.map(cartao)}
+            <Pressable
+              style={{ ...COLUNA, opacity: online ? 1 : 0.5 }}
+              disabled={!online || novo}
+              onPress={() => setNovo(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Nova área"
+              accessibilityState={{ disabled: !online || novo }}
+              accessibilityHint={online ? undefined : "Indisponível sem conexão"}
+            >
+              <Card mode="outlined" style={{ borderStyle: "dashed" }}>
+                <Card.Content style={{ minHeight: 80, alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ color: t.primaria, fontWeight: "700" }}>+ Nova área</Text>
+                </Card.Content>
+              </Card>
+            </Pressable>
+          </View>
+          {novo && <FormularioArea modo="criar" online={online} onEnviar={async (c) => { await criar(c); setNovo(false); }} onCancelar={() => setNovo(false)} />}
+          {arquivadas.length > 0 && (
             <>
-              <BotaoSuave texto={`Arquivados (${arquivados.length})`} expandido={verArquivados} aoTocar={() => setVerArquivados((v) => !v)} />
-              {verArquivados && arquivados.map(linha)}
+              <Button mode="contained-tonal" accessibilityState={{ expanded: verArquivadas }} onPress={() => setVerArquivadas((v) => !v)}>
+                {`Arquivadas (${arquivadas.length})`}
+              </Button>
+              {verArquivadas && <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 }}>{arquivadas.map(cartao)}</View>}
             </>
           )}
-          <BotaoSuave texto={`Em aberto (${abertos.length})`} expandido={verEmAberto} aoTocar={() => setVerEmAberto((v) => !v)} />
+          <Button mode="contained-tonal" accessibilityState={{ expanded: verEmAberto }} onPress={() => setVerEmAberto((v) => !v)}>
+            {`Em aberto (${abertos.length})`}
+          </Button>
           {verEmAberto &&
             abertos.map((i) => (
               <LinhaItem
@@ -204,11 +151,12 @@ export default function Setores() {
                 meta={i.caminho[i.caminho.length - 1] ?? ""}
                 pendente={hoje ? pendentes.has(`${i.tarefa_id}|${hoje}`) : false}
                 offline={!online}
+                onAbrir={() => router.push(`/tarefa/${i.tarefa_id}`)}
                 onMarcar={() => hoje && void marcar(i, hoje)}
               />
             ))}
         </View>
-      </ScrollView>
+      </Tela>
       {pedido && (
         <Confirmacao
           titulo={`Concluir ${pedido.item.codigo} mesmo assim?`}

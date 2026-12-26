@@ -1,6 +1,7 @@
 import { abrirArmazemSqlite, type ArmazemSqlite } from "./adaptadores/sqlite";
 
 const CHAVE_URL = "config:url-servidor";
+export const SERVIDOR_PADRAO = "https://dion.arthuroroscodev.online";
 const HOSTS_DESENVOLVIMENTO = ["localhost", "127.0.0.1", "10.0.2.2"];
 
 let padrao: Promise<ArmazemSqlite> | null = null;
@@ -23,8 +24,8 @@ export function validarUrlServidor(texto: string): string {
   return `${protocolo}://${host!.toLowerCase()}${porta}${caminho}`.replace(/\/+$/, "");
 }
 
-export async function lerUrlServidor(armazem?: ArmazemSqlite): Promise<string | null> {
-  return (await (armazem ?? (await armazemPadrao())).lerConfig<string>(CHAVE_URL)) ?? null;
+export async function lerUrlServidor(armazem?: ArmazemSqlite): Promise<string> {
+  return (await (armazem ?? (await armazemPadrao())).lerConfig<string>(CHAVE_URL)) ?? SERVIDOR_PADRAO;
 }
 
 export async function gravarUrlServidor(url: string, armazem?: ArmazemSqlite): Promise<string> {

@@ -40,10 +40,10 @@ describe("PainelFila", () => {
     await fila.esvaziar();
     const botao = await screen.findByRole("button", { name: /1 com erro/ });
     fireEvent.click(botao);
-    expect(await screen.findByText("Este setor está arquivado.")).toBeTruthy();
+    expect(await screen.findByText("Esta área está arquivada.")).toBeTruthy();
     expect(screen.getByText(/Comprar pão/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
-    await waitFor(() => expect(screen.queryByText("Este setor está arquivado.")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Esta área está arquivada.")).toBeNull());
     expect(await fila.listar()).toEqual([]);
   });
 

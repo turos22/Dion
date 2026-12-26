@@ -244,3 +244,33 @@ func TestMesTrazInicioELembrete(t *testing.T) {
 		t.Fatalf("Inteiro: %v", i)
 	}
 }
+
+func TestSetorDescricaoHTTP(t *testing.T) {
+	c := novoCenario(t)
+	a := c.entrarComConta()
+	st, m := c.chamar("POST", "/setores", a, map[string]any{"nome": "A", "prefixo": "ACT", "descricao": "Trabalho"})
+	if st != 201 || m["descricao"] != "Trabalho" {
+		t.Fatalf("criar: %d %v", st, m)
+	}
+	id := m["id"].(string)
+	st, m = c.chamar("PATCH", "/setores/"+id, a, map[string]any{"nome": "B"})
+	if st != 200 || m["descricao"] != "Trabalho" {
+		t.Fatalf("ausente mantém: %d %v", st, m)
+	}
+	st, m = c.chamar("PATCH", "/setores/"+id, a, map[string]any{"descricao": "Novo"})
+	if st != 200 || m["descricao"] != "Novo" || m["nome"] != "B" {
+		t.Fatalf("editar: %d %v", st, m)
+	}
+	st, m = c.chamar("PATCH", "/setores/"+id, a, map[string]any{"descricao": nil})
+	if st != 200 || m["descricao"] != nil {
+		t.Fatalf("limpar: %d %v", st, m)
+	}
+	st, _ = c.chamar("PATCH", "/setores/"+id, a, map[string]any{"descricao": strings.Repeat("x", 281)})
+	if st != 400 {
+		t.Fatalf("281 deveria ser 400, veio %d", st)
+	}
+	st, m = c.chamar("POST", "/setores", a, map[string]any{"nome": "S", "prefixo": "SEM"})
+	if st != 201 || m["descricao"] != nil {
+		t.Fatalf("sem descrição: %d %v", st, m)
+	}
+}

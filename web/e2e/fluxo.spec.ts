@@ -36,11 +36,11 @@ test("fluxo completo do Dion no navegador", async ({ page, context }) => {
   await expect(page.locator(".secao", { hasText: "Para hoje" }).locator(".n")).toHaveText("0");
   await expect(page.locator(".lista .linha")).toHaveCount(0);
 
-  await menu(page, "Setores").click();
-  await page.getByRole("button", { name: "Novo setor" }).click();
+  await menu(page, "Áreas").click();
+  await page.getByRole("button", { name: "Nova área" }).click();
   await campo(page, "Nome").fill("ACT");
   await campo(page, "Prefixo").fill("ACT");
-  await page.getByRole("button", { name: "Criar setor" }).click();
+  await page.getByRole("button", { name: "Criar área" }).click();
   await expect(page.locator(".setor .tag", { hasText: "ACT" })).toBeVisible();
 
   await menu(page, "Início").click();
@@ -82,7 +82,7 @@ test("fluxo completo do Dion no navegador", async ({ page, context }) => {
   await page.getByRole("link", { name: "Nova tarefa" }).click();
   await novaTarefa(page, "Tarefa de hoje", hoje, false);
   await expect(page.getByRole("heading", { name: "Hoje", level: 1 })).toBeVisible();
-  const paraHoje = page.locator(".secao", { hasText: "Para hoje" }).locator("+ ul.lista");
+  const paraHoje = page.getByRole("group", { name: /^Para hoje: / });
   const linhaHoje = paraHoje.locator(".linha", { hasText: "Tarefa de hoje" });
   await expect(linhaHoje).toBeVisible();
   await expect(linhaHoje).toContainText(/ACT-\d+/);

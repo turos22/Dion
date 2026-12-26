@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from "react-native-paper";
 import { Appearance, useColorScheme } from "react-native";
 import { PALETA } from "@dion/nucleo";
 
@@ -70,4 +71,36 @@ export function useTema(): Tokens {
   if (escolhido === "claro") return CLARO;
   if (escolhido === "escuro") return ESCURO;
   return sistema === "dark" ? ESCURO : CLARO;
+}
+
+export function temaPaper(t: Tokens): MD3Theme {
+  const base = t === ESCURO ? MD3DarkTheme : MD3LightTheme;
+  return {
+    ...base,
+    roundness: RAIO / 4,
+    colors: {
+      ...base.colors,
+      primary: t.primaria,
+      onPrimary: t.textoTopo,
+      primaryContainer: t.superficieSuave,
+      onPrimaryContainer: t.primaria,
+      secondaryContainer: t.superficieSuave,
+      onSecondaryContainer: t.primaria,
+      background: t.fundo2,
+      onBackground: t.texto,
+      surface: t.fundo,
+      onSurface: t.texto,
+      surfaceVariant: t.superficieSuave,
+      onSurfaceVariant: t.texto2,
+      outline: t.texto2,
+      outlineVariant: t.divisoria,
+      error: t.atrasada,
+      errorContainer: t.contagemAtrasada,
+    },
+  };
+}
+
+export function useTemaPaper(): MD3Theme {
+  const t = useTema();
+  return useMemo(() => temaPaper(t), [t]);
 }

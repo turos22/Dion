@@ -23,11 +23,12 @@ const ARVORE = [
       { tarefa: tarefa({ id: "t4", codigo: "ACT-43", nome: "Tela de prontuário" }), filhos: [] },
     ],
   },
+  { tarefa: tarefa({ id: "t5", codigo: "ACT-50", nome: "Tarefa solta" }), filhos: [] },
 ];
 
 const SETORES = [
-  { id: "s1", nome: "Activit", prefixo: "ACT", cor: null, arquivado: false },
-  { id: "s2", nome: "Antigo", prefixo: "ANT", cor: null, arquivado: true },
+  { id: "s1", nome: "Activit", prefixo: "ACT", cor: null, descricao: "Sistemas da clínica", arquivado: false },
+  { id: "s2", nome: "Antigo", prefixo: "ANT", cor: null, descricao: null, arquivado: true },
 ];
 
 const json = (status: number, corpo?: unknown) =>
@@ -49,6 +50,7 @@ function servidor(extras: Record<string, Rota> = {}) {
     if (caminho === "/eu") return json(200, { id: "u1", email: "a@b.com" });
     if (caminho === "/setores") return json(200, SETORES);
     if (caminho === "/setores/s1/arvore") return json(200, ARVORE);
+    if (caminho === "/tarefas/t2/concluir" || caminho === "/tarefas/t4/concluir") return json(200, { id: "t4" });
     if (caminho === "/preferencias") return json(200, { fuso: "America/Sao_Paulo", resumo_ativo: false, resumo_horario: "08:00", tema: "sistema" });
     if (caminho === "/em-aberto") return json(200, []);
     return json(404, { codigo: "nao_encontrado", mensagem: "x" });
@@ -89,33 +91,38 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-async function preencher(nome: string, prefixo: string) {
-  await fireEvent.press(await screen.findByRole("button", { name: "Novo setor" }));
+async function preencher(nome: string, prefixo: string, descricao?: string) {
+  await fireEvent.press(await screen.findByRole("button", { name: "Nova área" }));
   await fireEvent.changeText(screen.getByLabelText("Nome"), nome);
   await fireEvent.changeText(screen.getByLabelText("Prefixo"), prefixo);
+  if (descricao) await fireEvent.changeText(screen.getByLabelText("Descrição"), descricao);
 }
 
-describe("Setores", () => {
-  it("ArvoreIndentada: 3 níveis, progresso do pai, período no fuso e contagem de subtarefas", async () => {
+const posts = (chamadas: { metodo: string; url: string; corpo: string }[], fim: string) =>
+  chamadas.filter((c) => c.metodo === "POST" && c.url.endsWith(fim));
+
+describe("Detalhe da área", () => {
+  it("CartaoPorRaiz: cada raiz é um cartão e as subtarefas são tópicos dentro do cartão da raiz", async () => {
     servidor();
     await abrir("/setor/s1");
-    const raiz = await screen.findByTestId("no-t1");
-    const recuos = ["no-t1", "no-t2", "no-t3"].map((id) => screen.getByTestId(id).props.style.marginLeft);
-    expect(recuos).toEqual([0, 16, 32]);
+    const raiz = await screen.findByTestId("cartao-t1");
+    expect(within(raiz).getByText("Migração Paeeon Web")).toBeTruthy();
+    expect(within(raiz).getByTestId("topico-t2")).toBeTruthy();
+    expect(within(raiz).getByTestId("topico-t3")).toBeTruthy();
+    expect(within(raiz).getByTestId("topico-t4")).toBeTruthy();
+    expect(within(raiz).getAllByText("•").length).toBe(3);
+    const recuos = ["topico-t2", "topico-t3"].map((id) => screen.getByTestId(id).props.style.marginLeft);
+    expect(recuos).toEqual([0, 16]);
+    expect(screen.getByTestId("cartao-t5")).toBeTruthy();
+    expect(within(screen.getByTestId("cartao-t5")).queryByTestId(/topico-/)).toBeNull();
     expect(within(raiz).getAllByRole("progressbar")[0]!.props.accessibilityValue).toMatchObject({ now: 45 });
-    expect(within(raiz).getByText(/2 subtarefas/)).toBeTruthy();
     expect(within(raiz).getByText(/01\/12 – 31\/12/)).toBeTruthy();
-    expect(within(raiz).queryByText(/01\/01/)).toBeNull();
   });
 
-  it("RecolheEExpande: recolher esconde os filhos e expandir os traz de volta", async () => {
+  it("CabecalhoDescricao: mostra nome e descrição da área", async () => {
     servidor();
     await abrir("/setor/s1");
-    await screen.findByText("Tela de agenda");
-    await fireEvent.press(screen.getByRole("button", { name: "Recolher Migração Paeeon Web" }));
-    expect(screen.queryByText("Tela de agenda")).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Expandir Migração Paeeon Web" }));
-    expect(screen.getByText("Tela de agenda")).toBeTruthy();
+    expect(await screen.findByText("Sistemas da clínica")).toBeTruthy();
   });
 
   it("NomeAbreTarefa: tocar no nome navega para /tarefa/:id", async () => {
@@ -125,27 +132,124 @@ describe("Setores", () => {
     await waitFor(() => expect(screen).toHavePathname("/tarefa/t2"));
   });
 
-  it("CriarSetorDuplicado: 409 duplicado mostra a mensagem em pt-BR", async () => {
-    servidor({ "POST /setores": () => json(409, { codigo: "duplicado", mensagem: "x" }) });
-    await abrir("/setores");
-    await screen.findByText("Activit");
-    await preencher("Outro", "ACT");
-    await fireEvent.press(screen.getByRole("button", { name: "Criar setor" }));
-    expect((await screen.findByRole("alert")).props.children).toBe("Já existe um setor com esse prefixo.");
+  it("CheckboxPedeConfirmacao: cancelar não chama a API e confirmar conclui", async () => {
+    const chamadas = servidor();
+    await abrir("/setor/s1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Concluir Tela de prontuário" }));
+    expect(await screen.findByText("Concluir ACT-43?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByText("Concluir ACT-43?")).toBeNull();
+    expect(posts(chamadas, "/concluir")).toHaveLength(0);
+    await fireEvent.press(screen.getByRole("button", { name: "Concluir Tela de prontuário" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(posts(chamadas, "/tarefas/t4/concluir")).toHaveLength(1));
   });
 
-  it("CriarSetor: envia nome, prefixo maiúsculo e cor e recarrega a lista", async () => {
-    const chamadas = servidor({ "POST /setores": () => json(201, { id: "s9", nome: "Novo", prefixo: "NOV", cor: "#EA580C", arquivado: false }) });
+  it("RaizSemFilhosTemCheckbox: raiz sem filhos conclui com confirmação; raiz com filhos não tem checkbox", async () => {
+    const chamadas = servidor({ "POST /tarefas/t5/concluir": () => json(200, { id: "t5" }) });
+    await abrir("/setor/s1");
+    await screen.findByTestId("cartao-t1");
+    expect(screen.queryByRole("button", { name: "Concluir Migração Paeeon Web" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Concluir Tarefa solta" }));
+    expect(await screen.findByText("Concluir ACT-50?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(posts(chamadas, "/tarefas/t5/concluir")).toHaveLength(1));
+  });
+
+  it("EditarAreaSoCamposAlterados: PATCH só com o que mudou e descrição apagada vira null", async () => {
+    const chamadas = servidor({ "PATCH /setores/s1": () => json(200, SETORES[0]) });
+    await abrir("/setor/s1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Editar área" }));
+    await fireEvent.changeText(screen.getByLabelText("Descrição"), "");
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar área" }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "PATCH")).toBe(true));
+    expect(JSON.parse(chamadas.find((c) => c.metodo === "PATCH")!.corpo)).toEqual({ descricao: null });
+  });
+
+  it("EditarAreaNome: muda só o nome", async () => {
+    const chamadas = servidor({ "PATCH /setores/s1": () => json(200, SETORES[0]) });
+    await abrir("/setor/s1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Editar área" }));
+    await fireEvent.changeText(screen.getByLabelText("Nome"), "Activit 2");
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar área" }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "PATCH")).toBe(true));
+    expect(JSON.parse(chamadas.find((c) => c.metodo === "PATCH")!.corpo)).toEqual({ nome: "Activit 2" });
+  });
+
+  it("ArquivarArea: POST em /arquivar", async () => {
+    const chamadas = servidor({ "POST /setores/s1/arquivar": () => json(204) });
+    await abrir("/setor/s1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Arquivar área" }));
+    await waitFor(() => expect(posts(chamadas, "/setores/s1/arquivar")).toHaveLength(1));
+  });
+
+  it("DetalheOffline: árvore do cache; editar e arquivar ficam desabilitados", async () => {
+    servidor();
+    await abrir("/setor/s1");
+    await screen.findByText("Tela de agenda");
+    await cacheGravado("arvore:s1");
+    await cacheGravado("setores-todos");
+    await cleanup();
+    semRede();
+    await abrir("/setor/s1");
+    expect(await screen.findByText("Migração Paeeon Web")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Arquivar área" }).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByRole("button", { name: "Editar área" }).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getAllByText(/sem conexão/i).length).toBeGreaterThan(0);
+  });
+});
+
+describe("Áreas", () => {
+  it("GradeComDescricao: cartão mostra nome e descrição e abre o detalhe", async () => {
+    servidor();
+    await abrir("/setores");
+    expect(await screen.findByText("Activit")).toBeTruthy();
+    expect(screen.getByText("Sistemas da clínica")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Activit"));
+    await waitFor(() => expect(screen).toHavePathname("/setor/s1"));
+  });
+
+  it("ContagemDoCache: 'N abertas · M atrasadas' vem da árvore em cache", async () => {
+    servidor();
+    await abrir("/setor/s1");
+    await screen.findByText("Tela de agenda");
+    await cacheGravado("arvore:s1");
+    await cleanup();
+    servidor();
+    await abrir("/setores");
+    expect(await screen.findByText("3 abertas · 1 atrasada")).toBeTruthy();
+  });
+
+  it("CriarAreaComDescricao: envia nome, prefixo maiúsculo, cor e descrição e recarrega a lista", async () => {
+    const chamadas = servidor({ "POST /setores": () => json(201, { id: "s9", nome: "Novo", prefixo: "NOV", cor: "#EA580C", descricao: "Nova desc", arquivado: false }) });
     await abrir("/setores");
     await screen.findByText("Activit");
     const gets = () => chamadas.filter((c) => c.metodo === "GET" && c.url.includes("/setores?")).length;
     const antes = gets();
-    await preencher("Novo", "nov");
+    await preencher("Novo", "nov", "Nova desc");
     await fireEvent.press(screen.getByRole("radio", { name: "Cor #EA580C" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Criar setor" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Criar área" }));
     await waitFor(() => expect(gets()).toBeGreaterThan(antes));
-    const post = chamadas.find((c) => c.metodo === "POST" && c.url.endsWith("/setores"))!;
-    expect(JSON.parse(post.corpo)).toEqual({ nome: "Novo", prefixo: "NOV", cor: "#EA580C" });
+    expect(JSON.parse(posts(chamadas, "/setores")[0]!.corpo)).toEqual({ nome: "Novo", prefixo: "NOV", cor: "#EA580C", descricao: "Nova desc" });
+  });
+
+  it("CriarAreaSemDescricao: não envia o campo", async () => {
+    const chamadas = servidor({ "POST /setores": () => json(201, { id: "s9", nome: "N", prefixo: "NO", cor: null, descricao: null, arquivado: false }) });
+    await abrir("/setores");
+    await screen.findByText("Activit");
+    await preencher("N", "NO");
+    await fireEvent.press(screen.getByRole("button", { name: "Criar área" }));
+    await waitFor(() => expect(posts(chamadas, "/setores")).toHaveLength(1));
+    expect(JSON.parse(posts(chamadas, "/setores")[0]!.corpo)).toEqual({ nome: "N", prefixo: "NO" });
+  });
+
+  it("CriarAreaDuplicada: 409 duplicado mostra a mensagem em pt-BR", async () => {
+    servidor({ "POST /setores": () => json(409, { codigo: "duplicado", mensagem: "x" }) });
+    await abrir("/setores");
+    await screen.findByText("Activit");
+    await preencher("Outro", "ACT");
+    await fireEvent.press(screen.getByRole("button", { name: "Criar área" }));
+    expect((await screen.findByRole("alert")).props.children).toBe("Já existe uma área com esse prefixo.");
   });
 
   it("PostOkInvalidacaoFalha: criar com sucesso não mostra erro de salvamento mesmo se o recarregamento falhar", async () => {
@@ -158,8 +262,8 @@ describe("Setores", () => {
     await abrir("/setores");
     await screen.findByText("Activit");
     await preencher("Novo", "NOV");
-    await fireEvent.press(screen.getByRole("button", { name: "Criar setor" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Novo setor" })).toBeTruthy());
+    await fireEvent.press(screen.getByRole("button", { name: "Criar área" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Nova área" })).toBeTruthy());
     expect(screen.queryByText(/Não foi possível salvar/)).toBeNull();
   });
 
@@ -168,54 +272,34 @@ describe("Setores", () => {
     await abrir("/setores");
     await screen.findByText("Activit");
     await preencher("X", "AB");
-    await fireEvent.press(screen.getByRole("button", { name: "Criar setor" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Criar área" }));
     expect((await screen.findByRole("alert")).props.children).toBe("prefixo inválido");
   });
 
-  it("ArquivadosRecolhidos: arquivado só aparece ao expandir 'Arquivados'", async () => {
+  it("FormularioUsaTela: o formulário fica dentro da Tela com teclado", async () => {
+    servidor();
+    await abrir("/setores");
+    await screen.findByText("Activit");
+    expect(screen.getByTestId("tela-areas")).toBeTruthy();
+  });
+
+  it("ArquivadosRecolhidos: arquivada só aparece ao expandir 'Arquivadas'", async () => {
     servidor();
     await abrir("/setores");
     await screen.findByText("Activit");
     expect(screen.queryByText("Antigo")).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: /Arquivados \(1\)/ }));
+    await fireEvent.press(screen.getByRole("button", { name: /Arquivadas \(1\)/ }));
     expect(screen.getByText("Antigo")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Desarquivar Antigo" })).toBeTruthy();
   });
 
-  it("ArquivarSetor: POST em /arquivar", async () => {
-    const chamadas = servidor({ "POST /setores/s1/arquivar": () => json(204) });
-    await abrir("/setores");
-    await screen.findByText("Activit");
-    await fireEvent.press(screen.getByRole("button", { name: "Arquivar Activit" }));
-    await waitFor(() => expect(chamadas.some((c) => c.metodo === "POST" && c.url.endsWith("/setores/s1/arquivar"))).toBe(true));
-  });
-
-  it("ContagemDoCache: 'N abertas · M atrasadas' vem da árvore em cache", async () => {
-    servidor();
-    await abrir("/setor/s1");
-    await screen.findByText("Tela de agenda");
-    await cacheGravado("arvore:s1");
-    await cleanup();
+  it("NovaAreaComFormularioAberto: o cartão fica desabilitado no estado de acessibilidade", async () => {
     servidor();
     await abrir("/setores");
-    expect(await screen.findByText("2 abertas · 1 atrasada")).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: "Nova área" }));
+    expect(screen.getByRole("button", { name: "Nova área" }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("ArvoreOffline: a árvore vem do cache e arquivar fica desabilitado", async () => {
-    servidor();
-    await abrir("/setor/s1");
-    await screen.findByText("Tela de agenda");
-    await cacheGravado("arvore:s1");
-    await cacheGravado("setores-todos");
-    await cleanup();
-    semRede();
-    await abrir("/setor/s1");
-    expect(await screen.findByText("Migração Paeeon Web")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Arquivar setor" }).props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getAllByText(/sem conexão/i).length).toBeGreaterThan(0);
-  });
-
-  it("ListaOffline: criar e arquivar ficam desabilitados", async () => {
+  it("ListaOffline: Nova área fica desabilitada", async () => {
     servidor();
     await abrir("/setores");
     await screen.findByText("Activit");
@@ -224,11 +308,10 @@ describe("Setores", () => {
     semRede();
     await abrir("/setores");
     await screen.findByText("Activit");
-    expect(screen.getByRole("button", { name: "Novo setor" }).props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getByRole("button", { name: "Arquivar Activit" }).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByRole("button", { name: "Nova área" }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("FormularioAberto: ao perder a conexão, Criar setor fica desabilitado", async () => {
+  it("FormularioAberto: ao perder a conexão, Criar área fica desabilitado", async () => {
     servidor();
     const ouvintes: Array<(online: boolean) => void> = [];
     jest.spyOn(RedeNativa.prototype, "aoMudar").mockImplementation((fn) => {
@@ -236,13 +319,13 @@ describe("Setores", () => {
       return () => undefined;
     });
     await abrir("/setores");
-    await fireEvent.press(await screen.findByRole("button", { name: "Novo setor" }));
-    expect(screen.getByRole("button", { name: "Criar setor" }).props.accessibilityState).toMatchObject({ disabled: false });
+    await fireEvent.press(await screen.findByRole("button", { name: "Nova área" }));
+    expect(screen.getByRole("button", { name: "Criar área" }).props.accessibilityState).toMatchObject({ disabled: false });
     jest.spyOn(RedeNativa.prototype, "online").mockReturnValue(false);
     await act(async () => {
       ouvintes.forEach((fn) => fn(false));
     });
-    expect(screen.getByRole("button", { name: "Criar setor" }).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByRole("button", { name: "Criar área" }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it("EmAberto: lista as tarefas em aberto", async () => {

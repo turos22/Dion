@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Button } from "react-native-paper";
+import { Tela } from "../../src/comum/Tela";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
 import { diaMes, diferenca, type Formulario } from "@dion/nucleo";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { BarraProgresso } from "../../src/comum/BarraProgresso";
-import { Botao, MensagemErro } from "../../src/comum/Botao";
-import { Campo } from "../../src/comum/Campo";
 import { Codigo } from "../../src/comum/Codigo";
 import { Confirmacao } from "../../src/comum/Confirmacao";
 import { useOnline } from "../../src/dados/leitura";
@@ -16,14 +16,13 @@ import {
   afetadasDoConflito, mensagemErroTarefa, useAcoesTarefa, useCategorias, useEdicaoTarefa, useOrigens, useTarefa,
   type EdicaoTarefa, type Tarefa as TipoTarefa,
 } from "../../src/dados/tarefas";
-import { deTarefa, juntar, separar, textoJanela, textoRecorrencia, type CamposData } from "../../src/tarefa/formulario";
-import { Opcoes } from "../../src/tarefa/Opcoes";
-import { RAIO, useTema } from "../../src/tema";
+import { deTarefa, textoJanela, textoRecorrencia } from "../../src/tarefa/campos";
+import { Formulario as FormularioTarefa } from "../../src/tarefa/Formulario";
+import { useTema } from "../../src/tema";
 
-const PRIORIDADES = [["baixa", "Baixa"], ["media", "Média"], ["alta", "Alta"], ["urgente", "Urgente"]] as const;
 const EDITE_NO_PC = "Edite no computador";
 
-type Pedido = { tipo: "conflito"; corpo: EdicaoTarefa; itens: string[] } | { tipo: "concluir"; quantidade: number };
+type Pedido = { tipo: "conflito"; corpo: EdicaoTarefa; itens: string[] } | { tipo: "concluir"; quantidade: number } | { tipo: "excluir" } | { tipo: "pendente"; acao: () => void };
 
 function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   const t = useTema();
@@ -57,17 +56,33 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
   const pai = useTarefa(tarefa.pai_id ?? undefined).data?.dados;
   const categorias = useCategorias().data?.dados ?? [];
   const origens = useOrigens().data?.dados ?? [];
-  const { editar, cancelar, reabrir } = useEdicaoTarefa();
+  const { editar, cancelar, reabrir, excluir } = useEdicaoTarefa();
   const { concluir } = useAcoesTarefa();
   const [original] = useState(() => deTarefa(tarefa, fuso));
-  const [form, setForm] = useState(original);
-  const [inicio, setInicio] = useState<CamposData>(() => separar(original.inicio));
-  const [fim, setFim] = useState<CamposData>(() => separar(original.fim));
   const [erro, setErro] = useState<string | null>(null);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const mudar = (p: Partial<Formulario>) => setForm((f) => ({ ...f, ...p }));
   const editavel = online && !ocupado;
+  // null = campo inválido no formulário, que também conta como alteração.
+  const [atual, setAtual] = useState<Formulario | null>(original);
+  const [saindo, setSaindo] = useState<{ continuar: () => void } | null>(null);
+  const [descartado, setDescartado] = useState(false);
+  // Ref: a ação que continua logo após "Descartar" roda antes do re-render e não pode ser barrada de novo.
+  const descartadoRef = useRef(false);
+  const descartar = () => {
+    descartadoRef.current = true;
+    setDescartado(true);
+  };
+  const sujo = !descartado && (atual === null || Object.keys(diferenca(original, atual, fuso)).length > 0);
+  const navigation = useNavigation();
+  // Guarda única de saída: com a raiz em Stack, o beforeRemove cobre o voltar do Android e o router.back().
+  usePreventRemove(sujo, ({ data }) => {
+    if (descartadoRef.current) navigation.dispatch(data.action);
+    else setSaindo({ continuar: () => navigation.dispatch(data.action) });
+  });
+  // Navegar para outra tela (push) não remove esta, então o link passa pela mesma pergunta.
+  const sair = (ir: () => void) => (sujo ? setSaindo({ continuar: ir }) : ir());
+  const guardar = (acao: () => void) => () => (sujo ? setPedido({ tipo: "pendente", acao }) : acao());
 
   const executar = async (acao: () => Promise<unknown>) => {
     setErro(null);
@@ -92,27 +107,11 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
       }
     });
 
-  const aoSalvar = () => {
+  const aoSalvar = (atual: Formulario) => {
     setErro(null);
-    const i = juntar(inicio, form.dia_inteiro);
-    const f = juntar(fim, form.dia_inteiro);
-    const falha = "erro" in i ? i.erro : "erro" in f ? f.erro : null;
-    if (falha) return setErro(falha);
-    if (form.lembrete.trim() && !/^\d+$/.test(form.lembrete.trim())) return setErro("Lembrete inválido. Use minutos.");
-    const atual = { ...form, lembrete: form.lembrete.trim(), inicio: "valor" in i ? i.valor : "", fim: "valor" in f ? f.valor : "" };
     const corpo = diferenca(original, atual, fuso);
     if (Object.keys(corpo).length > 0) void salvar(corpo);
   };
-
-  const trocarModo = (diaInteiro: boolean) => {
-    const hora = (c: CamposData) => (diaInteiro ? "" : c.data ? c.hora || "09:00" : "");
-    setInicio((c) => ({ ...c, hora: hora(c) }));
-    setFim((c) => ({ ...c, hora: hora(c) }));
-    mudar({ dia_inteiro: diaInteiro });
-  };
-
-  const marcarMeta = (i: number) =>
-    void executar(() => editar(tarefa.id, { metas: original.metas.map((m, k) => (k === i ? { ...m, feita: !m.feita } : m)) }));
 
   const aoConcluir = () =>
     void executar(async () => {
@@ -125,6 +124,17 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
     setPedido(null);
     if (p?.tipo === "conflito") void salvar(p.corpo, true);
     if (p?.tipo === "concluir") void executar(() => concluir(tarefa.id, true));
+    if (p?.tipo === "pendente") {
+      descartar();
+      p.acao();
+    }
+    if (p?.tipo === "excluir")
+      void executar(async () => {
+        await excluir(tarefa.id);
+        descartar();
+        if (router.canGoBack()) router.back();
+        else router.replace("/inicio");
+      });
   };
 
   const aberta = tarefa.estado === "aberta";
@@ -133,12 +143,11 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
   const temPeriodo = !!(tarefa.periodo_efetivo.inicio || tarefa.periodo_efetivo.fim);
   const nomesCategorias = categorias.filter((c) => tarefa.categoria_ids.includes(c.id)).map((c) => c.nome);
   const origem = origens.find((o) => o.id === tarefa.origem_id);
-  const feitas = tarefa.metas.filter((m) => m.feita).length;
-  const caminho = [setor?.nome ?? "Setor", pai ? `${pai.codigo} ${pai.nome}` : null].filter(Boolean).join(" › ");
+  const caminho = [setor?.nome ?? "Área", pai ? `${pai.codigo} ${pai.nome}` : null].filter(Boolean).join(" › ");
 
   return (
     <View testID="tarefa" style={{ flex: 1, backgroundColor: t.fundo }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+      <Tela bordas={[]} estiloConteudo={{ paddingBottom: 32, backgroundColor: t.fundo }}>
         <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16, gap: 6 }}>
           <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
             <Codigo codigo={tarefa.codigo} cor={corDoSetor(tarefa.setor_id)} />
@@ -150,7 +159,7 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
           <Pressable
             accessibilityRole="link"
             hitSlop={8}
-            onPress={() => router.push(tarefa.pai_id ? `/tarefa/${tarefa.pai_id}` : `/setor/${tarefa.setor_id}`)}
+            onPress={() => sair(() => router.push(tarefa.pai_id ? `/tarefa/${tarefa.pai_id}` : `/setor/${tarefa.setor_id}`))}
           >
             <Text style={{ color: t.textoTopo2, fontSize: 12 }}>{caminho}</Text>
           </Pressable>
@@ -159,106 +168,71 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
         <View style={{ padding: 16, gap: 14 }}>
           <AvisoOffline />
           {!online && <Text style={{ color: t.texto2, fontSize: 12 }}>Indisponível offline. Edite quando a conexão voltar.</Text>}
-          {erro && <MensagemErro texto={erro} />}
-          <View style={{ gap: 8 }}>
-            {aberta ? (
+          {nomesCategorias.length > 0 && <Text style={{ color: t.texto2 }}>{`Categorias: ${nomesCategorias.join(", ")}`}</Text>}
+          {origem && <Text style={{ color: t.texto2 }}>{`Origem: ${origem.nome}`}</Text>}
+          <FormularioTarefa
+            inicial={original}
+            editavel={editavel}
+            fuso={fuso}
+            erro={erro}
+            datasEditaveis={!calculado}
+            infoDatas={
               <>
-                <Botao texto="Concluir" aoTocar={aoConcluir} desabilitado={!editavel} />
-                <Botao secundario texto="Cancelar tarefa" aoTocar={() => void executar(() => cancelar(tarefa.id))} desabilitado={!editavel} />
+                {temPeriodo && <Text style={{ color: t.texto2 }}>{`Período efetivo: ${efetivo}`}</Text>}
+                {tarefa.tem_filhos && (
+                  <SomenteLeitura texto={`Datas fixas: ${tarefa.datas_fixas ? "período definido por você" : "calculado pelas subtarefas"}`} />
+                )}
               </>
-            ) : (
-              <Botao texto="Reabrir" aoTocar={() => void executar(() => reabrir(tarefa.id))} desabilitado={!editavel} />
-            )}
-          </View>
-
-          <Grupo titulo="Reflexão">
-            <Campo rotulo="Motivo" value={form.motivo} onChangeText={(v) => mudar({ motivo: v })} editable={editavel} multiline />
-            <Campo rotulo="Como" value={form.como} onChangeText={(v) => mudar({ como: v })} editable={editavel} multiline />
-            <Campo rotulo="Porque" value={form.porque} onChangeText={(v) => mudar({ porque: v })} editable={editavel} multiline />
-          </Grupo>
-
-          <Grupo titulo="Geral">
-            <Campo rotulo="Nome" value={form.nome} onChangeText={(v) => mudar({ nome: v })} editable={editavel} />
-            <Campo rotulo="Descrição" value={form.descricao} onChangeText={(v) => mudar({ descricao: v })} editable={editavel} multiline />
-            <Opcoes
-              titulo="Prioridade"
-              valor={form.prioridade}
-              onMudar={(v) => mudar({ prioridade: v as Formulario["prioridade"] })}
-              opcoes={PRIORIDADES.map(([valor, rotulo]) => ({ valor, rotulo }))}
-              desabilitado={!editavel}
-            />
-            <Campo rotulo="Lembrete (minutos antes)" value={form.lembrete} onChangeText={(v) => mudar({ lembrete: v })} editable={editavel} keyboardType="number-pad" />
-            {nomesCategorias.length > 0 && <Text style={{ color: t.texto2 }}>{`Categorias: ${nomesCategorias.join(", ")}`}</Text>}
-            {origem && <Text style={{ color: t.texto2 }}>{`Origem: ${origem.nome}`}</Text>}
-          </Grupo>
-
-          <Grupo titulo="Datas">
-            {temPeriodo && <Text style={{ color: t.texto2 }}>{`Período efetivo: ${efetivo}`}</Text>}
-            {tarefa.tem_filhos && (
-              <SomenteLeitura texto={`Datas fixas: ${tarefa.datas_fixas ? "período definido por você" : "calculado pelas subtarefas"}`} />
-            )}
-            {!calculado && (
+            }
+            extras={
               <>
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                  <Text style={{ color: t.texto }}>Dia inteiro</Text>
-                  <Switch accessibilityLabel="Dia inteiro" value={form.dia_inteiro} onValueChange={trocarModo} disabled={!editavel} />
-                </View>
-                <Campo rotulo="Data de início" placeholder="AAAA-MM-DD" value={inicio.data} onChangeText={(v) => setInicio((c) => ({ ...c, data: v }))} editable={editavel} />
-                {!form.dia_inteiro && (
-                  <Campo rotulo="Hora de início" placeholder="HH:MM" value={inicio.hora} onChangeText={(v) => setInicio((c) => ({ ...c, hora: v }))} editable={editavel} />
+                {tarefa.recorrencia && (
+                  <Grupo titulo="Recorrência">
+                    <SomenteLeitura texto={textoRecorrencia(tarefa.recorrencia)} />
+                  </Grupo>
                 )}
-                <Campo rotulo="Data de fim" placeholder="AAAA-MM-DD" value={fim.data} onChangeText={(v) => setFim((c) => ({ ...c, data: v }))} editable={editavel} />
-                {!form.dia_inteiro && (
-                  <Campo rotulo="Hora de fim" placeholder="HH:MM" value={fim.hora} onChangeText={(v) => setFim((c) => ({ ...c, hora: v }))} editable={editavel} />
+                {tarefa.janelas.length > 0 && (
+                  <Grupo titulo="Janelas">
+                    {tarefa.janelas.map((j, i) => (
+                      <Text key={i} style={{ color: t.texto }}>
+                        {textoJanela(j)}
+                      </Text>
+                    ))}
+                    <Text style={{ color: t.texto2, fontSize: 12 }}>{EDITE_NO_PC}</Text>
+                  </Grupo>
                 )}
-                <Text style={{ color: t.texto2, fontSize: 12 }}>{`Horários no fuso ${fuso}.`}</Text>
+                <Grupo titulo="Mover">
+                  <SomenteLeitura texto="Mover para outra área ou pai" />
+                </Grupo>
               </>
-            )}
-          </Grupo>
-
-          {tarefa.recorrencia && (
-            <Grupo titulo="Recorrência">
-              <SomenteLeitura texto={textoRecorrencia(tarefa.recorrencia)} />
-            </Grupo>
-          )}
-          {tarefa.janelas.length > 0 && (
-            <Grupo titulo="Janelas">
-              {tarefa.janelas.map((j, i) => (
-                <Text key={i} style={{ color: t.texto }}>
-                  {textoJanela(j)}
-                </Text>
-              ))}
-              <Text style={{ color: t.texto2, fontSize: 12 }}>{EDITE_NO_PC}</Text>
-            </Grupo>
-          )}
-
-          <Grupo titulo={tarefa.metas.length > 0 ? `Metas ${feitas}/${tarefa.metas.length}` : "Metas"}>
-            {tarefa.metas.length === 0 && <Text style={{ color: t.texto2 }}>Nenhuma meta.</Text>}
-            {original.metas.map((m, i) => (
-              <Pressable
-                key={m.id ?? i}
-                accessibilityRole="checkbox"
-                accessibilityLabel={m.texto}
-                accessibilityState={{ checked: m.feita, disabled: !editavel }}
-                disabled={!editavel}
-                onPress={() => marcarMeta(i)}
-                style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 }}
-              >
-                <View style={{ width: 18, height: 18, borderRadius: 4, borderWidth: 1, borderColor: t.primaria, backgroundColor: m.feita ? t.primaria : "transparent" }} />
-                <Text style={{ color: t.texto, textDecorationLine: m.feita ? "line-through" : "none" }}>{m.texto}</Text>
-              </Pressable>
-            ))}
-          </Grupo>
-
-          <Grupo titulo="Mover">
-            <SomenteLeitura texto="Mover para outro setor ou pai" />
-          </Grupo>
-
-          <View style={{ marginTop: 4, borderRadius: RAIO }}>
-            <Botao texto="Salvar" aoTocar={aoSalvar} desabilitado={!editavel} />
-          </View>
+            }
+            aoAlterar={setAtual}
+            botoes={[{ texto: "Salvar", aoSalvar }]}
+          />
         </View>
-      </ScrollView>
+      </Tela>
+      <View
+        testID="barra-acoes"
+        style={{ flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10 + insets.bottom, borderTopWidth: 1, borderTopColor: t.divisoria, backgroundColor: t.fundo }}
+      >
+        {aberta ? (
+          <>
+            <Button style={{ flex: 1 }} mode="contained" icon="check" accessibilityLabel="Concluir" disabled={!editavel} onPress={guardar(aoConcluir)}>
+              Concluir
+            </Button>
+            <Button style={{ flex: 1 }} mode="outlined" accessibilityLabel="Cancelar tarefa" disabled={!editavel} onPress={guardar(() => void executar(() => cancelar(tarefa.id)))}>
+              Cancelar
+            </Button>
+          </>
+        ) : (
+          <Button style={{ flex: 1 }} mode="contained" icon="restore" accessibilityLabel="Reabrir" disabled={!editavel} onPress={guardar(() => void executar(() => reabrir(tarefa.id)))}>
+            Reabrir
+          </Button>
+        )}
+        <Button mode="text" icon="delete-outline" textColor={t.atrasada} accessibilityLabel="Excluir" disabled={!editavel} onPress={guardar(() => setPedido({ tipo: "excluir" }))}>
+          Excluir
+        </Button>
+      </View>
       {pedido?.tipo === "conflito" && (
         <Confirmacao titulo="Ajustar o período das subtarefas?" itens={pedido.itens} onConfirmar={confirmarPedido} onCancelar={() => setPedido(null)} />
       )}
@@ -269,6 +243,32 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
           onConfirmar={confirmarPedido}
           onCancelar={() => setPedido(null)}
         />
+      )}
+      {pedido?.tipo === "pendente" && (
+        <Confirmacao
+          titulo="Há alterações não salvas"
+          itens={["Salve antes ou descarte as alterações para continuar."]}
+          textoConfirmar="Descartar"
+          onConfirmar={confirmarPedido}
+          onCancelar={() => setPedido(null)}
+        />
+      )}
+      {saindo && (
+        <Confirmacao
+          titulo="Descartar alterações?"
+          itens={["As alterações não salvas serão perdidas."]}
+          textoConfirmar="Descartar"
+          onConfirmar={() => {
+            const s = saindo;
+            setSaindo(null);
+            descartar();
+            s.continuar();
+          }}
+          onCancelar={() => setSaindo(null)}
+        />
+      )}
+      {pedido?.tipo === "excluir" && (
+        <Confirmacao titulo={`Excluir ${tarefa.codigo}?`} itens={["Esta ação não pode ser desfeita."]} onConfirmar={confirmarPedido} onCancelar={() => setPedido(null)} />
       )}
     </View>
   );

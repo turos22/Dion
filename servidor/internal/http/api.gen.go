@@ -204,11 +204,12 @@ type EdicaoOrigem struct {
 	Nome *string `json:"nome,omitempty"`
 }
 
-// EdicaoSetor Campos ausentes ficam como estão; cor null remove a cor.
+// EdicaoSetor Campos ausentes ficam como estão; cor ou descricao null removem o valor.
 type EdicaoSetor struct {
-	Cor     *string `json:"cor"`
-	Nome    *string `json:"nome,omitempty"`
-	Prefixo *string `json:"prefixo,omitempty"`
+	Cor       *string `json:"cor"`
+	Descricao *string `json:"descricao"`
+	Nome      *string `json:"nome,omitempty"`
+	Prefixo   *string `json:"prefixo,omitempty"`
 }
 
 // EdicaoTarefa Campos ausentes ficam como estão. Para apagar um campo opcional, liste-o em "limpar" (um campo não pode vir preenchido e em "limpar" ao mesmo tempo).
@@ -299,9 +300,10 @@ type EntradaRenovacao struct {
 
 // EntradaSetor defines model for EntradaSetor.
 type EntradaSetor struct {
-	Cor     *string `json:"cor"`
-	Nome    string  `json:"nome"`
-	Prefixo string  `json:"prefixo"`
+	Cor       *string `json:"cor"`
+	Descricao *string `json:"descricao"`
+	Nome      string  `json:"nome"`
+	Prefixo   string  `json:"prefixo"`
 }
 
 // EntradaTarefa Tarefa raiz exige setor_id; filha herda o setor do pai.
@@ -485,6 +487,7 @@ type Sessao struct {
 type Setor struct {
 	Arquivado bool               `json:"arquivado"`
 	Cor       *string            `json:"cor"`
+	Descricao *string            `json:"descricao"`
 	Id        openapi_types.UUID `json:"id"`
 	Nome      string             `json:"nome"`
 	Prefixo   string             `json:"prefixo"`

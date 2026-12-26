@@ -1,9 +1,9 @@
 import { Modal, Pressable, Text, View } from "react-native";
 import { RAIO, useTema } from "../tema";
 
-type Props = { titulo: string; itens: string[]; onConfirmar: () => void; onCancelar: () => void };
+type Props = { titulo: string; itens: string[]; onConfirmar: () => void; onCancelar: () => void; textoConfirmar?: string };
 
-export function Confirmacao({ titulo, itens, onConfirmar, onCancelar }: Props) {
+export function Confirmacao({ titulo, itens, onConfirmar, onCancelar, textoConfirmar = "Confirmar" }: Props) {
   const t = useTema();
   return (
     <Modal transparent animationType="fade" onRequestClose={onCancelar}>
@@ -26,7 +26,7 @@ export function Confirmacao({ titulo, itens, onConfirmar, onCancelar }: Props) {
               onPress={onConfirmar}
               style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: RAIO, backgroundColor: t.primaria }}
             >
-              <Text style={{ color: "#FFFFFF", fontWeight: "600" }}>Confirmar</Text>
+              <Text style={{ color: "#FFFFFF", fontWeight: "600" }}>{textoConfirmar}</Text>
             </Pressable>
           </View>
         </View>

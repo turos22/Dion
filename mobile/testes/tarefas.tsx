@@ -57,8 +57,10 @@ export async function abrir(url: string) {
   await SecureStore.setItemAsync("dion.renovacao", "r0");
   const todas = {
     ...rotas(),
+    "tarefa/_layout": require("../app/tarefa/_layout"),
     "tarefa/nova": require("../app/tarefa/nova"),
     "tarefa/[id]": require("../app/tarefa/[id]"),
+    "setor/[id]": () => null,
   };
   return renderRouter(todas, { initialUrl: url });
 }

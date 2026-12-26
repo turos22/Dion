@@ -18,17 +18,18 @@ function FormularioSetor({ onCriado }: { onCriado: () => void }) {
   const [nome, setNome] = useState("");
   const [prefixo, setPrefixo] = useState("");
   const [cor, setCor] = useState<string | null>(null);
+  const [descricao, setDescricao] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     setErro(null);
-    if (!nome.trim()) return setErro("Informe o nome do setor.");
+    if (!nome.trim()) return setErro("Informe o nome da área.");
     if (!PREFIXO.test(prefixo)) return setErro("O prefixo deve ter de 2 a 5 letras.");
     setEnviando(true);
     try {
-      await criar({ nome: nome.trim(), prefixo: prefixo.toUpperCase(), ...(cor ? { cor } : {}) });
+      await criar({ nome: nome.trim(), prefixo: prefixo.toUpperCase(), ...(cor ? { cor } : {}), ...(descricao.trim() ? { descricao: descricao.trim() } : {}) });
       onCriado();
     } catch (x) {
       setErro(mensagemErroSetor(x));
@@ -47,6 +48,10 @@ function FormularioSetor({ onCriado }: { onCriado: () => void }) {
         Prefixo
         <input value={prefixo} maxLength={5} onChange={(e) => setPrefixo(e.target.value)} />
       </label>
+      <label className="campo">
+        Descrição
+        <textarea value={descricao} maxLength={280} rows={2} onChange={(e) => setDescricao(e.target.value)} />
+      </label>
       <div role="radiogroup" aria-label="Cor" className="cores">
         {PALETA.map((c) => (
           <label key={c} className={cor === c ? "cor sel" : "cor"} style={{ background: c }}>
@@ -56,7 +61,7 @@ function FormularioSetor({ onCriado }: { onCriado: () => void }) {
       </div>
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="acoes">
-        <button type="submit" className="botao" disabled={enviando}>Criar setor</button>
+        <button type="submit" className="botao" disabled={enviando}>Criar área</button>
       </div>
     </form>
   );
@@ -69,6 +74,7 @@ function LinhaSetor({ setor, cor, contagem, online, onAlternar }: { setor: Setor
       <span className="tag" style={{ background: cor }}>{setor.prefixo}</span>
       <div className="setor-corpo">
         <Link to={`/setores/${setor.id}`}><b>{setor.nome}</b></Link>
+        {setor.descricao && <div className="setor-desc">{setor.descricao}</div>}
         {contagem && <div className="meta">{contagem}</div>}
       </div>
       <button type="button" className="botao secundario" aria-label={rotulo} title={online ? undefined : "Indisponível sem conexão"} disabled={!online} onClick={onAlternar}>
@@ -102,9 +108,9 @@ export function Setores() {
   const [erroAcao, setErroAcao] = useState<string | null>(null);
 
   if (todos.isPending) return <div className="carregando" role="status">Carregando…</div>;
-  if (!todos.data) return <div className="carregando" role="alert">Não foi possível carregar os setores.</div>;
+  if (!todos.data) return <div className="carregando" role="alert">Não foi possível carregar as áreas.</div>;
 
-    const ativos = lista.filter((s) => !s.arquivado);
+  const ativos = lista.filter((s) => !s.arquivado);
   const arquivados = lista.filter((s) => s.arquivado);
   const abertos = emAberto.data?.dados ?? [];
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
@@ -120,7 +126,7 @@ export function Setores() {
     try {
       await (s.arquivado ? desarquivar(s.id) : arquivar(s.id));
     } catch {
-      setErroAcao("Não foi possível alterar o setor. Tente de novo.");
+      setErroAcao("Não foi possível alterar a área. Tente de novo.");
     }
   };
   const linha = (s: Setor) => (
@@ -130,8 +136,8 @@ export function Setores() {
   return (
     <>
       <header className="topo">
-        <h1>Setores</h1>
-        <div className="sub">{ativos.length} {ativos.length === 1 ? "setor" : "setores"}</div>
+        <h1>Áreas</h1>
+        <div className="sub">{ativos.length} {ativos.length === 1 ? "área" : "áreas"}</div>
       </header>
       <AvisoOffline />
       <div className="corpo">
@@ -141,7 +147,7 @@ export function Setores() {
           <FormularioSetor onCriado={() => setNovo(false)} />
         ) : (
           <button type="button" className="botao secundario em-aberto" disabled={!online} title={online ? undefined : "Indisponível sem conexão"} onClick={() => setNovo(true)}>
-            Novo setor
+            Nova área
           </button>
         )}
         {arquivados.length > 0 && (

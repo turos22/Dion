@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import { Slot } from "expo-router";
+import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { DionProvider, criarDependencias } from "../src/contexto";
 import { armazemPadrao, lerUrlServidor } from "../src/config";
@@ -8,7 +8,8 @@ import { ContextoServidor } from "../src/servidor";
 import type { ArmazemSqlite } from "../src/adaptadores/sqlite";
 import { configurarExibicao } from "../src/notificacoes/agendar";
 import { Botao } from "../src/comum/Botao";
-import { useTema } from "../src/tema";
+import { PaperProvider } from "react-native-paper";
+import { useTema, useTemaPaper } from "../src/tema";
 
 configurarExibicao();
 
@@ -30,7 +31,7 @@ function ErroAbertura({ aoTentar }: { aoTentar: () => void }) {
 }
 
 export default function RaizLayout() {
-  const [inicio, setInicio] = useState<{ armazem: ArmazemSqlite; url: string | null } | null>(null);
+  const [inicio, setInicio] = useState<{ armazem: ArmazemSqlite; url: string } | null>(null);
 
   const [falhou, setFalhou] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -52,6 +53,7 @@ export default function RaizLayout() {
     };
   }, [tentativa]);
 
+  const temaPaper = useTemaPaper();
   const servidor = useMemo(
     () => ({ url: inicio?.url ?? null, definir: (url: string) => setInicio((i) => (i ? { ...i, url } : i)) }),
     [inicio],
@@ -68,15 +70,13 @@ export default function RaizLayout() {
     ) : null;
   }
   return (
-    <ContextoServidor.Provider value={servidor}>
-      <StatusBar style="auto" />
-      {inicio.url ? (
+    <PaperProvider theme={temaPaper}>
+      <ContextoServidor.Provider value={servidor}>
+        <StatusBar style="auto" />
         <ComDependencias url={inicio.url} armazem={inicio.armazem}>
-          <Slot />
+          <Stack screenOptions={{ headerShown: false }} />
         </ComDependencias>
-      ) : (
-        <Slot />
-      )}
-    </ContextoServidor.Provider>
+      </ContextoServidor.Provider>
+    </PaperProvider>
   );
 }

@@ -578,18 +578,21 @@ export interface components {
             nome: string;
             prefixo: string;
             cor?: string | null;
+            descricao?: string | null;
             arquivado: boolean;
         };
         EntradaSetor: {
             nome: string;
             prefixo: string;
             cor?: string | null;
+            descricao?: string | null;
         };
-        /** @description Campos ausentes ficam como estão; cor null remove a cor. */
+        /** @description Campos ausentes ficam como estão; cor ou descricao null removem o valor. */
         EdicaoSetor: {
             nome?: string;
             prefixo?: string;
             cor?: string | null;
+            descricao?: string | null;
         };
         Categoria: {
             /** Format: uuid */

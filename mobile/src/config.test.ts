@@ -15,7 +15,7 @@ describe("UrlServidor", () => {
   });
   it("grava https sem a barra final", async () => {
     const a = await abrirArmazemSqlite("config-1.db");
-    expect(await lerUrlServidor(a)).toBeNull();
+    expect(await lerUrlServidor(a)).toBe("https://dion.arthuroroscodev.online");
     await gravarUrlServidor("https://dion.exemplo.com/", a);
     expect(await lerUrlServidor(a)).toBe("https://dion.exemplo.com");
   });

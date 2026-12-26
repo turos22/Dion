@@ -11,7 +11,7 @@ describe("Casca", () => {
     await montar("/calendario", renovacaoOk(), armazenamentoFalso("r1"));
     const abas = await screen.findByRole("navigation", { name: "Abas" });
     const links = within(abas).getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["Início", "Calendário", "Setores", "Configurações"]);
+    expect(links.map((l) => l.textContent)).toEqual(["Início", "Calendário", "Áreas", "Configurações"]);
     expect(within(abas).getByRole("link", { name: "Calendário" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("navigation", { name: "Barra lateral" })).toBeNull();
   });

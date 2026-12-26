@@ -193,6 +193,10 @@ export function useEdicaoTarefa() {
       exigir(await cliente.POST("/tarefas/{id}/reabrir", caminho(id)));
       await atualizar();
     },
+    excluir: async (id: string) => {
+      exigir(await cliente.DELETE("/tarefas/{id}", caminho(id)));
+      await atualizar();
+    },
   };
 }
 

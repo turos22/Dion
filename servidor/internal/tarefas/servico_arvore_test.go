@@ -33,11 +33,11 @@ func novoAmbiente(t *testing.T) ambiente {
 		t.Fatal(err)
 	}
 	setores := cadastros.NovoRepositorio(pool)
-	act, err := setores.CriarSetor(ctx, u, "Activit", "ACT", nil)
+	act, err := setores.CriarSetor(ctx, u, "Activit", "ACT", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fac, err := setores.CriarSetor(ctx, u, "Faculdade", "FAC", nil)
+	fac, err := setores.CriarSetor(ctx, u, "Faculdade", "FAC", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestCodigoImutavelAoEditarPrefixo(t *testing.T) {
 	a := novoAmbiente(t)
 	ctx := context.Background()
 	t1 := a.criar(t, EntradaTarefa{SetorID: &a.act})
-	if _, err := a.setores.EditarSetor(ctx, a.u, a.act, "Activit", "ACX", nil); err != nil {
+	if _, err := a.setores.EditarSetor(ctx, a.u, a.act, "Activit", "ACX", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	t2 := a.criar(t, EntradaTarefa{SetorID: &a.act})
@@ -362,10 +362,10 @@ func TestPrefixoReusadoContinuaNumeracao(t *testing.T) {
 	a := novoAmbiente(t)
 	ctx := context.Background()
 	a.criar(t, EntradaTarefa{SetorID: &a.act})
-	if _, err := a.setores.EditarSetor(ctx, a.u, a.act, "Activit", "XYZ", nil); err != nil {
+	if _, err := a.setores.EditarSetor(ctx, a.u, a.act, "Activit", "XYZ", nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	b, err := a.setores.CriarSetor(ctx, a.u, "Outro", "ACT", nil)
+	b, err := a.setores.CriarSetor(ctx, a.u, "Outro", "ACT", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

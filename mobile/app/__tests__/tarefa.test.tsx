@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "expo-router/testing-library";
+import { router } from "expo-router";
 import { abrir, cacheGravado, json, semRede, servidor, tarefa, type Chamada } from "../../testes/tarefas";
 
 afterEach(async () => {
@@ -26,6 +27,8 @@ describe("Tarefa", () => {
     expect(await screen.findByText("Activit › ACT-0 Pai")).toBeTruthy();
     expect(screen.getByText("Período efetivo: 01/12 – 31/12")).toBeTruthy();
     expect(screen.getByText("Metas 1/2")).toBeTruthy();
+    expect(screen.queryByDisplayValue("Porque sim")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Reflexão" }));
     expect(screen.getByDisplayValue("Porque sim")).toBeTruthy();
     expect(await screen.findByText("Categorias: Estudo")).toBeTruthy();
     expect(await screen.findByText("Origem: Reunião")).toBeTruthy();
@@ -66,7 +69,8 @@ describe("Tarefa", () => {
             }),
     });
     await abrir("/tarefa/t1");
-    await fireEvent.changeText(await screen.findByLabelText("Data de fim"), "2026-12-15");
+    expect(await screen.findByDisplayValue("31/12/2026")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Data de fim"), "15122026");
     await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
     expect(await screen.findByText("Ajustar o período das subtarefas?")).toBeTruthy();
     expect(screen.getByText("ACT-2 · Filho: 20/12–25/12 → 15/12–15/12")).toBeTruthy();
@@ -147,13 +151,15 @@ describe("Tarefa", () => {
     await waitFor(() => expect(chamadas.some((c) => c.metodo === "POST" && c.url.endsWith("/reabrir"))).toBe(true));
   });
 
-  it("MarcarMeta: tocar a meta envia as metas com ela feita", async () => {
+  it("MarcarMeta: marcar a meta e salvar envia as metas com ela feita", async () => {
     const chamadas = servidor({
       "GET /tarefas/t1": () => json(200, tarefa({ metas: [{ id: "m1", texto: "Ler", feita: false, ordem: 0 }] })),
       "PATCH /tarefas/t1": () => json(200, tarefa()),
     });
     await abrir("/tarefa/t1");
     await fireEvent.press(await screen.findByRole("checkbox", { name: "Ler" }));
+    expect(patches(chamadas)).toHaveLength(0);
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
     expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ metas: [{ id: "m1", texto: "Ler", feita: true }] });
   });
@@ -172,5 +178,114 @@ describe("Tarefa", () => {
       expect(screen.getByRole("button", { name: nome }).props.accessibilityState).toMatchObject({ disabled: true });
     }
     expect(within(screen.getByTestId("tarefa")).getByText("Indisponível offline. Edite quando a conexão voltar.")).toBeTruthy();
+  });
+
+  it("AdicionarMeta: meta nova vai na lista inteira do PATCH", async () => {
+    const chamadas = servidor({
+      "GET /tarefas/t1": () => json(200, tarefa({ metas: [{ id: "m1", texto: "Ler", feita: true, ordem: 0 }] })),
+      "PATCH /tarefas/t1": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Nova meta"), "Resumir");
+    await fireEvent.press(screen.getByRole("button", { name: "Adicionar meta" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ metas: [{ id: "m1", texto: "Ler", feita: true }, { texto: "Resumir", feita: false }] });
+  });
+
+  it("RemoverMeta: remover e salvar manda a lista sem ela", async () => {
+    const chamadas = servidor({
+      "GET /tarefas/t1": () => json(200, tarefa({ metas: [{ id: "m1", texto: "Ler", feita: false }, { id: "m2", texto: "Resumir", feita: false }] })),
+      "PATCH /tarefas/t1": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Remover meta Ler" }));
+    expect(screen.queryByRole("checkbox", { name: "Ler" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ metas: [{ id: "m2", texto: "Resumir", feita: false }] });
+  });
+
+  it("ExcluirConfirma: cancelar não apaga, confirmar chama DELETE", async () => {
+    const chamadas = servidor({ "DELETE /tarefas/t1": () => json(204) });
+    await abrir("/tarefa/t1");
+    const deletes = () => chamadas.filter((c) => c.metodo === "DELETE");
+    await fireEvent.press(await screen.findByRole("button", { name: "Excluir" }));
+    expect(await screen.findByText("Excluir ACT-1?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(deletes()).toHaveLength(0);
+    await fireEvent.press(screen.getByRole("button", { name: "Excluir" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(deletes()).toHaveLength(1));
+  });
+
+  it("SairComAlteracoes: sair com edição pendente pergunta antes de descartar", async () => {
+    servidor();
+    await abrir("/tarefa/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Nome"), "Mudou");
+    await fireEvent.press(screen.getByRole("link"));
+    expect(await screen.findByText("Descartar alterações?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen).toHavePathname("/tarefa/t1");
+    await fireEvent.press(screen.getByRole("link"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Descartar" }));
+    await waitFor(() => expect(screen).toHavePathname("/setor/s1"));
+  });
+
+  it("VoltarAndroidComAlteracoes: voltar do aparelho pergunta uma vez e Descartar sai de primeira", async () => {
+    const { BackHandler } = require("react-native");
+    const ouvintes: (() => boolean)[] = [];
+    const original = BackHandler.addEventListener;
+    jest.spyOn(BackHandler, "addEventListener").mockImplementation((...args: unknown[]) => {
+      const f = args[1] as () => boolean;
+      ouvintes.push(f);
+      const sub = original.apply(BackHandler, args);
+      return { remove: () => { ouvintes.splice(ouvintes.indexOf(f), 1); sub.remove(); } };
+    });
+    const voltarDoAparelho = () => act(() => { for (const f of [...ouvintes].reverse()) if (f()) return; });
+    servidor();
+    await abrir("/setor/s1");
+    await act(() => router.push("/tarefa/t1"));
+    await fireEvent.changeText(await screen.findByLabelText("Nome"), "Mudou");
+    await voltarDoAparelho();
+    expect(await screen.findAllByText("Descartar alterações?")).toHaveLength(1);
+    await fireEvent.press(await screen.findByRole("button", { name: "Descartar" }));
+    await waitFor(() => expect(screen).toHavePathname("/setor/s1"));
+    expect(screen.queryByText("Descartar alterações?")).toBeNull();
+  });
+
+  it("SairSemAlteracoes: sem edição sai direto", async () => {
+    servidor();
+    await abrir("/tarefa/t1");
+    await screen.findByLabelText("Nome");
+    await fireEvent.press(screen.getByRole("link"));
+    await waitFor(() => expect(screen).toHavePathname("/setor/s1"));
+    expect(screen.queryByText("Descartar alterações?")).toBeNull();
+  });
+
+  it("AcaoComAlteracoes: concluir com edição pendente pede salvar ou descartar", async () => {
+    const chamadas = servidor({ "POST /tarefas/t1/concluir": () => json(200, tarefa({ estado: "concluida" })) });
+    await abrir("/tarefa/t1");
+    await fireEvent.changeText(await screen.findByLabelText("Nome"), "Mudou");
+    await fireEvent.press(screen.getByRole("button", { name: "Concluir" }));
+    expect(await screen.findByText("Há alterações não salvas")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(chamadas.some((c) => c.url.includes("/concluir"))).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "Concluir" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Descartar" }));
+    await waitFor(() => expect(chamadas.some((c) => c.url.includes("/concluir"))).toBe(true));
+  });
+
+  it("ExcluirSemFlash: sai da tela antes de recarregar e não mostra erro de carregamento", async () => {
+    let apagada = false;
+    servidor({
+      "DELETE /tarefas/t1": () => ((apagada = true), json(204)),
+      "GET /tarefas/t1": () => (apagada ? json(404, { codigo: "nao_encontrado", mensagem: "x" }) : json(200, tarefa())),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Excluir" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(screen).toHavePathname("/inicio"));
+    expect(screen.queryByText("Não foi possível carregar a tarefa.")).toBeNull();
   });
 });
