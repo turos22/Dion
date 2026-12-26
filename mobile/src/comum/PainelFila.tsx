@@ -10,6 +10,10 @@ function nomeDoItem(i: ItemFila): string {
     const nome = (i.corpo as { nome?: string } | null)?.nome;
     return nome ? `Criar tarefa: ${nome}` : "Criar tarefa";
   }
+  if (i.tipo === "marcar_rotina" || i.tipo === "desmarcar_rotina") {
+    const nome = (i.corpo as { nome?: string } | null)?.nome ?? "rotina";
+    return `${i.tipo === "marcar_rotina" ? "Marcar" : "Desmarcar"} ${nome} em ${i.alvo?.data ?? ""}`.trim();
+  }
   return `Marcar ocorrência de ${i.alvo?.data ?? ""}`.trim();
 }
 

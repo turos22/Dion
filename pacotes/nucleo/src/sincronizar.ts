@@ -10,13 +10,19 @@ export function criarEnviar(cliente: Cliente) {
   return async (item: ItemFila): Promise<ResultadoEnvio> => {
     try {
       const header = { "Idempotency-Key": item.chave };
+      const alvo = item.alvo ?? { data: "" };
+      const marca = { params: { header, path: { id: alvo.rotinaId ?? "", data: alvo.data } } };
       const r =
         item.tipo === "criar_tarefa"
           ? await cliente.POST("/tarefas", { params: { header }, body: item.corpo as never })
-          : await cliente.PUT("/tarefas/{id}/ocorrencias/{data}", {
-              params: { header, path: { id: item.alvo!.tarefaId, data: item.alvo!.data } },
-              body: item.corpo as never,
-            });
+          : item.tipo === "marcar_rotina"
+            ? await cliente.PUT("/rotinas/{id}/marcas/{data}", marca)
+            : item.tipo === "desmarcar_rotina"
+              ? await cliente.DELETE("/rotinas/{id}/marcas/{data}", marca)
+              : await cliente.PUT("/tarefas/{id}/ocorrencias/{data}", {
+                  params: { header, path: { id: alvo.tarefaId ?? "", data: alvo.data } },
+                  body: item.corpo as never,
+                });
       if (r.response.status === 401) return "repetir";
       return mapearResposta(r.response.status, r.error);
     } catch (e) {
