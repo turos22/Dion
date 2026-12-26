@@ -148,6 +148,61 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Preferencias" }
         default: { $ref: "#/components/responses/Erro" }
+  /integracoes/google:
+    get:
+      operationId: SituacaoGoogle
+      responses:
+        "200":
+          description: Situação da integração com o Google Agenda.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SituacaoGoogle" }
+        default: { $ref: "#/components/responses/Erro" }
+    delete:
+      operationId: DesconectarGoogle
+      responses:
+        "204": { description: Integração desconectada; a agenda no Google fica. }
+        default: { $ref: "#/components/responses/Erro" }
+  /integracoes/google/conectar:
+    post:
+      operationId: ConectarGoogle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaConectarGoogle" }
+      responses:
+        "200":
+          description: URL de autorização do Google.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UrlAutorizacao" }
+        default:
+          description: "Erro; integracao_nao_configurada (503) quando o servidor não tem as credenciais."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Erro" }
+  /integracoes/google/retorno:
+    get:
+      operationId: RetornoGoogle
+      security: []
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "302":
+          description: Volta ao Dion com ?google=conectado, negado ou erro.
+          headers:
+            Location:
+              required: true
+              schema: { type: string }
+        "400":
+          description: Estado OAuth inválido ou expirado.
+          content:
+            text/html:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Erro" }
   /setores:
     get:
       operationId: ListarSetores
@@ -580,6 +635,27 @@ components:
           description: >-
             conflito_periodo traz {afetadas: Ajuste[]}; filhos_abertos traz {quantidade: integer};
             fora_do_periodo traz {limite: Periodo}.
+    SituacaoGoogle:
+      type: object
+      required: [configurada, conectada, revogada]
+      properties:
+        configurada: { type: boolean }
+        conectada: { type: boolean }
+        revogada: { type: boolean }
+        ultimo_envio: { type: string, format: date-time, nullable: true }
+        ultimo_erro: { type: string, nullable: true }
+    EntradaConectarGoogle:
+      type: object
+      required: [volta]
+      properties:
+        volta:
+          type: string
+          description: '"<URL pública>/configuracoes" ou "dion://integracoes".'
+    UrlAutorizacao:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string }
     Saude:
       type: object
       required: [status]

@@ -152,7 +152,9 @@ func TestExcluir410(t *testing.T) {
 }
 
 func TestAcessoRevogado(t *testing.T) {
-	g := &googleFalso{token: func() (int, string) { return 400, `{"error":"invalid_grant","error_description":"Token has been expired or revoked."}` }}
+	g := &googleFalso{token: func() (int, string) {
+		return 400, `{"error":"invalid_grant","error_description":"Token has been expired or revoked."}`
+	}}
 	srv, cfg := g.servidor(t)
 	_, err := NovoClienteGoogle(cfg, srv.URL).CriarAgenda(context.Background(), tokenTeste(), "Dion", "UTC")
 	if !errors.Is(err, ErrAcessoRevogado) {

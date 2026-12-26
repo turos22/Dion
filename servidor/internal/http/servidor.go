@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/turos22/Dion/servidor/internal/agenda"
 	"github.com/turos22/Dion/servidor/internal/cadastros"
 	"github.com/turos22/Dion/servidor/internal/calendario"
 	"github.com/turos22/Dion/servidor/internal/contas"
@@ -24,6 +25,7 @@ type Dependencias struct {
 	Tarefas    *tarefas.Servico
 	Calendario *calendario.Consulta
 	Pool       *pgxpool.Pool
+	Integracao *agenda.Integracao
 
 	AtrasDeProxy      bool
 	OrigensPermitidas []string

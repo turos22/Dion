@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -271,6 +272,12 @@ type EntradaCategoria struct {
 	Nome string  `json:"nome"`
 }
 
+// EntradaConectarGoogle defines model for EntradaConectarGoogle.
+type EntradaConectarGoogle struct {
+	// Volta "<URL pública>/configuracoes" ou "dion://integracoes".
+	Volta string `json:"volta"`
+}
+
 // EntradaDefinirSenha defines model for EntradaDefinirSenha.
 type EntradaDefinirSenha struct {
 	Senha string `json:"senha"`
@@ -520,6 +527,15 @@ type Setor struct {
 	Prefixo   string             `json:"prefixo"`
 }
 
+// SituacaoGoogle defines model for SituacaoGoogle.
+type SituacaoGoogle struct {
+	Conectada   bool       `json:"conectada"`
+	Configurada bool       `json:"configurada"`
+	Revogada    bool       `json:"revogada"`
+	UltimoEnvio *time.Time `json:"ultimo_envio"`
+	UltimoErro  *string    `json:"ultimo_erro"`
+}
+
 // Tarefa defines model for Tarefa.
 type Tarefa struct {
 	AlteradaEm   time.Time            `json:"alterada_em"`
@@ -557,6 +573,11 @@ type Tarefa struct {
 	TemFilhos            bool                `json:"tem_filhos"`
 }
 
+// UrlAutorizacao defines model for UrlAutorizacao.
+type UrlAutorizacao struct {
+	Url string `json:"url"`
+}
+
 // Confirmar defines model for Confirmar.
 type Confirmar = bool
 
@@ -571,6 +592,13 @@ type IdempotenciaDivergente = Erro
 
 // IdempotenciaEmAndamento Códigos de idempotência: idempotencia_em_andamento (409, reenviar mais tarde) e idempotencia_divergente (422, não reenviar).
 type IdempotenciaEmAndamento = Erro
+
+// RetornoGoogleParams defines parameters for RetornoGoogle.
+type RetornoGoogleParams struct {
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
 
 // ListarSetoresParams defines parameters for ListarSetores.
 type ListarSetoresParams struct {
@@ -625,6 +653,9 @@ type CriarCategoriaJSONRequestBody = EntradaCategoria
 
 // EditarCategoriaJSONRequestBody defines body for EditarCategoria for application/json ContentType.
 type EditarCategoriaJSONRequestBody = EdicaoCategoria
+
+// ConectarGoogleJSONRequestBody defines body for ConectarGoogle for application/json ContentType.
+type ConectarGoogleJSONRequestBody = EntradaConectarGoogle
 
 // CriarOrigemJSONRequestBody defines body for CriarOrigem for application/json ContentType.
 type CriarOrigemJSONRequestBody = EntradaOrigem
@@ -703,6 +734,18 @@ type ServerInterface interface {
 
 	// (GET /hoje)
 	ObterHoje(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /integracoes/google)
+	DesconectarGoogle(w http.ResponseWriter, r *http.Request)
+
+	// (GET /integracoes/google)
+	SituacaoGoogle(w http.ResponseWriter, r *http.Request)
+
+	// (POST /integracoes/google/conectar)
+	ConectarGoogle(w http.ResponseWriter, r *http.Request)
+
+	// (GET /integracoes/google/retorno)
+	RetornoGoogle(w http.ResponseWriter, r *http.Request, params RetornoGoogleParams)
 
 	// (GET /origens)
 	ListarOrigens(w http.ResponseWriter, r *http.Request)
@@ -1052,6 +1095,107 @@ func (siw *ServerInterfaceWrapper) ObterHoje(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ObterHoje(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DesconectarGoogle operation middleware
+func (siw *ServerInterfaceWrapper) DesconectarGoogle(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DesconectarGoogle(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SituacaoGoogle operation middleware
+func (siw *ServerInterfaceWrapper) SituacaoGoogle(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SituacaoGoogle(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConectarGoogle operation middleware
+func (siw *ServerInterfaceWrapper) ConectarGoogle(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConectarGoogle(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetornoGoogle operation middleware
+func (siw *ServerInterfaceWrapper) RetornoGoogle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RetornoGoogleParams
+
+	// ------------- Optional query parameter "code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code", r.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "error" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "error", r.URL.Query(), &params.Error, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "error"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "error", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetornoGoogle(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1779,6 +1923,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/eu", wrapper.ObterEu)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/preferencias", wrapper.ObterPreferencias)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/preferencias", wrapper.SalvarPreferencias)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/integracoes/google", wrapper.DesconectarGoogle)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/integracoes/google", wrapper.SituacaoGoogle)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/integracoes/google/conectar", wrapper.ConectarGoogle)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/integracoes/google/retorno", wrapper.RetornoGoogle)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/setores", wrapper.ListarSetores)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/setores", wrapper.CriarSetor)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/setores/{id}", wrapper.EditarSetor)
@@ -2397,6 +2545,180 @@ type ObterHojedefaultJSONResponse struct {
 }
 
 func (response ObterHojedefaultJSONResponse) VisitObterHojeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DesconectarGoogleRequestObject struct {
+}
+
+type DesconectarGoogleResponseObject interface {
+	VisitDesconectarGoogleResponse(w http.ResponseWriter) error
+}
+
+type DesconectarGoogle204Response struct {
+}
+
+func (response DesconectarGoogle204Response) VisitDesconectarGoogleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DesconectarGoogledefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response DesconectarGoogledefaultJSONResponse) VisitDesconectarGoogleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SituacaoGoogleRequestObject struct {
+}
+
+type SituacaoGoogleResponseObject interface {
+	VisitSituacaoGoogleResponse(w http.ResponseWriter) error
+}
+
+type SituacaoGoogle200JSONResponse SituacaoGoogle
+
+func (response SituacaoGoogle200JSONResponse) VisitSituacaoGoogleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SituacaoGoogledefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response SituacaoGoogledefaultJSONResponse) VisitSituacaoGoogleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConectarGoogleRequestObject struct {
+	Body *ConectarGoogleJSONRequestBody
+}
+
+type ConectarGoogleResponseObject interface {
+	VisitConectarGoogleResponse(w http.ResponseWriter) error
+}
+
+type ConectarGoogle200JSONResponse UrlAutorizacao
+
+func (response ConectarGoogle200JSONResponse) VisitConectarGoogleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConectarGoogledefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response ConectarGoogledefaultJSONResponse) VisitConectarGoogleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetornoGoogleRequestObject struct {
+	Params RetornoGoogleParams
+}
+
+type RetornoGoogleResponseObject interface {
+	VisitRetornoGoogleResponse(w http.ResponseWriter) error
+}
+
+type RetornoGoogle302ResponseHeaders struct {
+	Location string
+}
+
+type RetornoGoogle302Response struct {
+	Headers RetornoGoogle302ResponseHeaders
+}
+
+func (response RetornoGoogle302Response) VisitRetornoGoogleResponse(w http.ResponseWriter) error {
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type RetornoGoogle400TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response RetornoGoogle400TexthtmlResponse) VisitRetornoGoogleResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(400)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type RetornoGoogledefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response RetornoGoogledefaultJSONResponse) VisitRetornoGoogleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3358,6 +3680,18 @@ type StrictServerInterface interface {
 	// (GET /hoje)
 	ObterHoje(ctx context.Context, request ObterHojeRequestObject) (ObterHojeResponseObject, error)
 
+	// (DELETE /integracoes/google)
+	DesconectarGoogle(ctx context.Context, request DesconectarGoogleRequestObject) (DesconectarGoogleResponseObject, error)
+
+	// (GET /integracoes/google)
+	SituacaoGoogle(ctx context.Context, request SituacaoGoogleRequestObject) (SituacaoGoogleResponseObject, error)
+
+	// (POST /integracoes/google/conectar)
+	ConectarGoogle(ctx context.Context, request ConectarGoogleRequestObject) (ConectarGoogleResponseObject, error)
+
+	// (GET /integracoes/google/retorno)
+	RetornoGoogle(ctx context.Context, request RetornoGoogleRequestObject) (RetornoGoogleResponseObject, error)
+
 	// (GET /origens)
 	ListarOrigens(ctx context.Context, request ListarOrigensRequestObject) (ListarOrigensResponseObject, error)
 
@@ -3916,6 +4250,111 @@ func (sh *strictHandler) ObterHoje(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ObterHojeResponseObject); ok {
 		if err := validResponse.VisitObterHojeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DesconectarGoogle operation middleware
+func (sh *strictHandler) DesconectarGoogle(w http.ResponseWriter, r *http.Request) {
+	var request DesconectarGoogleRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DesconectarGoogle(ctx, request.(DesconectarGoogleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DesconectarGoogle")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DesconectarGoogleResponseObject); ok {
+		if err := validResponse.VisitDesconectarGoogleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SituacaoGoogle operation middleware
+func (sh *strictHandler) SituacaoGoogle(w http.ResponseWriter, r *http.Request) {
+	var request SituacaoGoogleRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SituacaoGoogle(ctx, request.(SituacaoGoogleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SituacaoGoogle")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SituacaoGoogleResponseObject); ok {
+		if err := validResponse.VisitSituacaoGoogleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConectarGoogle operation middleware
+func (sh *strictHandler) ConectarGoogle(w http.ResponseWriter, r *http.Request) {
+	var request ConectarGoogleRequestObject
+
+	var body ConectarGoogleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConectarGoogle(ctx, request.(ConectarGoogleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConectarGoogle")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConectarGoogleResponseObject); ok {
+		if err := validResponse.VisitConectarGoogleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RetornoGoogle operation middleware
+func (sh *strictHandler) RetornoGoogle(w http.ResponseWriter, r *http.Request, params RetornoGoogleParams) {
+	var request RetornoGoogleRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RetornoGoogle(ctx, request.(RetornoGoogleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RetornoGoogle")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RetornoGoogleResponseObject); ok {
+		if err := validResponse.VisitRetornoGoogleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

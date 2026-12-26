@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/turos22/Dion/servidor/internal/agenda"
 	"github.com/turos22/Dion/servidor/internal/cadastros"
 	"github.com/turos22/Dion/servidor/internal/contas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
@@ -42,7 +43,7 @@ func mapearErro(err error) erroHTTP {
 	var fora tarefas.ErrForaDoPeriodo
 	switch {
 	case emQualquer(err, errValidacao, tarefas.ErrValidacao, contas.ErrSenhaFraca, cadastros.ErrPrefixoInvalido, cadastros.ErrValidacao,
-		tarefas.ErrRegraInvalida, tarefas.ErrPeriodoInvertido, contas.ErrPreferenciaInvalida):
+		tarefas.ErrRegraInvalida, tarefas.ErrPeriodoInvertido, contas.ErrPreferenciaInvalida, agenda.ErrVoltaInvalida):
 		return erroHTTP{status: http.StatusBadRequest, codigo: "validacao", mensagem: err.Error()}
 	case emQualquer(err, errNaoAutenticado, contas.ErrCredenciais, contas.ErrSessaoInvalida, contas.ErrTokenInvalido):
 		return erroHTTP{status: http.StatusUnauthorized, codigo: "nao_autenticado", mensagem: err.Error()}
@@ -73,6 +74,8 @@ func mapearErro(err error) erroHTTP {
 	case emQualquer(err, tarefas.ErrSetorObrigatorio, tarefas.ErrSetorDivergente, tarefas.ErrRecorrenteSemFilhos,
 		tarefas.ErrNaoRecorrente, tarefas.ErrOcorrenciaInexistente):
 		return erroHTTP{status: http.StatusUnprocessableEntity, codigo: "regra_violada", mensagem: err.Error()}
+	case errors.Is(err, agenda.ErrNaoConfigurada):
+		return erroHTTP{status: http.StatusServiceUnavailable, codigo: "integracao_nao_configurada", mensagem: err.Error()}
 	case errors.Is(err, contas.ErrLimiteTentativas):
 		return erroHTTP{status: http.StatusTooManyRequests, codigo: "limite_tentativas", mensagem: err.Error()}
 	}

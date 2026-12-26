@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/turos22/Dion/servidor/internal/agenda"
 	"github.com/turos22/Dion/servidor/internal/banco"
 	"github.com/turos22/Dion/servidor/internal/cadastros"
 	"github.com/turos22/Dion/servidor/internal/calendario"
@@ -183,6 +184,11 @@ func servir(ctx context.Context, cfg config.Config, _ io.Writer) error {
 	dep.Cadastros = cadastros.NovoRepositorio(pool)
 	dep.Tarefas = tarefas.NovoServico(pool, dep.Cadastros, time.Now)
 	dep.Calendario = calendario.NovaConsulta(pool, dep.Tarefas, time.Now)
+	var clienteAgenda agenda.ClienteAgenda
+	if cfg.GoogleAgenda != nil {
+		clienteAgenda = agenda.NovoClienteGoogle(agenda.ConfigOAuth(cfg.GoogleAgenda, cfg.URLPublica), agenda.BaseGoogle)
+	}
+	dep.Integracao = agenda.NovaIntegracao(pool, cfg.GoogleAgenda, cfg.URLPublica, clienteAgenda, time.Now)
 
 	srv := &nethttp.Server{
 		Addr:              cfg.Endereco,
