@@ -154,4 +154,34 @@ describe("Tarefa", () => {
     expect(pilula.textContent).toBe("Média");
     expect(pilula.style.background).toBe("rgb(31, 79, 224)");
   });
+
+  it("DestinoLembreteDesconectado: Google desabilitado com dica quando a integração não está conectada", async () => {
+    const { fetchFn } = servidorTarefas();
+    await abrir(fetchFn);
+    const grupo = await screen.findByRole("radiogroup", { name: "Avisar no" });
+    expect((within(grupo).getByRole("radio", { name: "App" }) as HTMLInputElement).checked).toBe(true);
+    await waitFor(() => expect((within(grupo).getByRole("radio", { name: "Google" }) as HTMLInputElement).disabled).toBe(true));
+    expect(screen.getByText("Conecte o Google Agenda nas Configurações.")).toBeTruthy();
+  });
+
+  it("DestinoLembreteEnvia: conectado, escolher Ambos manda lembrete_destino", async () => {
+    const { fetchFn, chamadas } = servidorTarefas({
+      "GET /integracoes/google": () => resposta(200, { configurada: true, conectada: true, revogada: false }),
+      "PATCH /tarefas/t1": () => resposta(200, tarefaBase({ lembrete_destino: "ambos" })),
+    });
+    await abrir(fetchFn);
+    const grupo = await screen.findByRole("radiogroup", { name: "Avisar no" });
+    await waitFor(() => expect((within(grupo).getByRole("radio", { name: "Ambos" }) as HTMLInputElement).disabled).toBe(false));
+    fireEvent.click(within(grupo).getByRole("radio", { name: "Ambos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ lembrete_destino: "ambos" });
+  });
+
+  it("DestinoSemLembrete: sem lembrete o seletor some", async () => {
+    const { fetchFn } = servidorTarefas();
+    await abrir(fetchFn);
+    fireEvent.change(await screen.findByLabelText("Lembrete (minutos antes)"), { target: { value: "" } });
+    expect(screen.queryByRole("radiogroup", { name: "Avisar no" })).toBeNull();
+  });
 });

@@ -14,7 +14,10 @@ export type Dependencias = {
   fila: Fila;
   rede: FonteRede;
   queryClient: QueryClient;
+  externo?: Externo;
 };
+
+export type Externo = { volta: string; abrir: (url: string) => void | Promise<void> };
 
 export type EstadoSessao = "verificando" | "autenticado" | "anonimo";
 

@@ -5,7 +5,7 @@ export const tarefaBase = (o: Record<string, unknown> = {}) => ({
   id: "t1", codigo: "ACT-1", setor_id: "s1", pai_id: null, nome: "Pai", descricao: "Texto antigo", prioridade: "media",
   origem_id: null, categoria_ids: [], motivo: "", como: "", porque: "", inicio: null, fim: null,
   inicio_dia: "2026-12-15", fim_dia: "2026-12-31", dia_inteiro: true, datas_fixas: true, janelas: [], recorrencia: null,
-  metas: [], progresso_manual: null, lembrete_minutos_antes: 30, estado: "aberta",
+  metas: [], progresso_manual: null, lembrete_minutos_antes: 30, lembrete_destino: "app", estado: "aberta",
   periodo_efetivo: { inicio: "2026-12-15T03:00:00Z", fim: "2026-12-31T03:00:00Z" }, progresso: 0, tem_filhos: true,
   criada_em: "2026-12-01T00:00:00Z", alterada_em: "2026-12-01T00:00:00Z", ...o,
 });
@@ -31,6 +31,7 @@ export function servidorTarefas(rotas: Record<string, Rota> = {}, tarefa = taref
     if (chave === `GET /tarefas/${tarefa.id}`) return resposta(200, tarefa);
     if (/^GET \/setores\/\w+\/arvore$/.test(chave)) return resposta(200, [{ tarefa, filhos: [] }]);
     if (chave === "GET /hoje") return resposta(200, { data: "2026-12-24", atrasadas: [], do_dia: [] });
+    if (chave === "GET /integracoes/google") return resposta(200, { configurada: true, conectada: false, revogada: false });
     if (chave === "GET /em-aberto") return resposta(200, []);
     return resposta(404, { codigo: "nao_encontrado", mensagem: "x" });
   });

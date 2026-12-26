@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ehDesktop } from "./desktop";
+import { ehDesktop, voltaGoogle } from "./desktop";
 import { criarArmazenamentoDesktop } from "./armazenamentoDesktop";
 
 describe("desktop", () => {
@@ -25,5 +25,10 @@ describe("desktop", () => {
     await a.limpar();
     expect(await a.lerRenovacao()).toBeNull();
     expect(chamar).toHaveBeenCalledWith("main.SessaoServico.GravarRenovacao", "r1");
+  });
+
+  it("voltaGoogle usa a URL do servidor sem barra final", () => {
+    expect(voltaGoogle("https://dion.exemplo.com/")).toBe("https://dion.exemplo.com/configuracoes");
+    expect(voltaGoogle("")).toBe(`${window.location.origin}/configuracoes`);
   });
 });

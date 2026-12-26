@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { abrirArmazemIdb, Fila } from "@dion/offline";
 import { armazenamentoFalso, montar, resposta, simularLargura } from "../testes/montar";
 
@@ -20,6 +20,7 @@ function servidor(rotas: Record<string, Rota> = {}) {
     if (chave === "PUT /preferencias") return resposta(200, PREFS);
     if (chave === "GET /categorias") return resposta(200, [{ id: "c1", nome: "Reunião" }]);
     if (chave === "GET /origens") return resposta(200, [{ id: "o1", nome: "E-mail" }]);
+    if (chave === "GET /integracoes/google") return resposta(200, { configurada: true, conectada: false, revogada: false });
     if (chave === "POST /auth/sair") return resposta(204);
     return resposta(404, { codigo: "nao_encontrado", mensagem: "x" });
   });
@@ -200,5 +201,80 @@ describe("Configuracoes", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sair" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/entrar"));
     expect((await screen.findByRole("alert")).textContent).toMatch(/Não foi possível apagar os dados locais deste aparelho/);
+  });
+
+  describe("Integrações", () => {
+    const situacao = (s: Record<string, unknown>): Rota => () => resposta(200, { configurada: true, conectada: false, revogada: false, ...s });
+    const secao = async () => within(await screen.findByRole("region", { name: "Integrações" }));
+
+    it("NaoConfigurada: configurada=false mostra o aviso e nenhum botão", async () => {
+      const { fetchFn } = servidor({ "GET /integracoes/google": situacao({ configurada: false }) });
+      await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"));
+      const s = await secao();
+      expect(await s.findByText("Não configurada no servidor")).toBeTruthy();
+      expect(s.queryByRole("button", { name: "Conectar Google Agenda" })).toBeNull();
+    });
+
+    it("Conectar: manda volta e abre a URL devolvida", async () => {
+      const abrir = vi.fn();
+      const { fetchFn, chamadas } = servidor({ "POST /integracoes/google/conectar": () => resposta(200, { url: "https://accounts.google.com/x" }) });
+      await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"), undefined, undefined, { externo: { volta: "https://dion.exemplo/configuracoes", abrir } });
+      fireEvent.click(await (await secao()).findByRole("button", { name: "Conectar Google Agenda" }));
+      await waitFor(() => expect(abrir).toHaveBeenCalledWith("https://accounts.google.com/x"));
+      const post = chamadas.find((c) => c.caminho === "POST /integracoes/google/conectar");
+      expect(JSON.parse(post!.corpo)).toEqual({ volta: "https://dion.exemplo/configuracoes" });
+    });
+
+    it("ConectarNaoConfigurada: 503 integracao_nao_configurada mostra o aviso", async () => {
+      const { fetchFn } = servidor({ "POST /integracoes/google/conectar": () => resposta(503, { codigo: "integracao_nao_configurada", mensagem: "x" }) });
+      await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"), undefined, undefined, { externo: { volta: "v", abrir: vi.fn() } });
+      const s = await secao();
+      fireEvent.click(await s.findByRole("button", { name: "Conectar Google Agenda" }));
+      expect(await s.findByText("Não configurada no servidor")).toBeTruthy();
+    });
+
+    it("Conectada: mostra o último envio e desconecta com confirmação", async () => {
+      let conectada = true;
+      const { fetchFn, chamadas } = servidor({
+        "GET /integracoes/google": () => resposta(200, { configurada: true, conectada, revogada: false, ultimo_envio: conectada ? "2026-12-26T13:05:00Z" : null }),
+        "DELETE /integracoes/google": () => { conectada = false; return resposta(204); },
+      });
+      await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"));
+      const s = await secao();
+      expect(await s.findByText("Conectado · último envio 26/12 10:05")).toBeTruthy();
+      fireEvent.click(s.getByRole("button", { name: "Desconectar" }));
+      expect(chamadas.some((c) => c.caminho === "DELETE /integracoes/google")).toBe(false);
+      fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Confirmar" }));
+      await waitFor(() => expect(chamadas.some((c) => c.caminho === "DELETE /integracoes/google")).toBe(true));
+      expect(await s.findByRole("button", { name: "Conectar Google Agenda" })).toBeTruthy();
+    });
+
+    it("Revogada: pede para reconectar", async () => {
+      const { fetchFn } = servidor({ "GET /integracoes/google": situacao({ revogada: true }) });
+      await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"));
+      const s = await secao();
+      expect(await s.findByText("Acesso revogado — reconecte")).toBeTruthy();
+      expect(s.getByRole("button", { name: "Conectar Google Agenda" })).toBeTruthy();
+    });
+
+    it.each([
+      ["conectado", "status", "Google Agenda conectada."],
+      ["negado", "status", "Conexão com o Google cancelada."],
+      ["erro", "alert", "Não foi possível conectar. Tente de novo."],
+    ])("Retorno ?google=%s mostra o aviso", async (valor, papel, texto) => {
+      const { fetchFn } = servidor();
+      await montar(`/configuracoes?google=${valor}`, fetchFn, armazenamentoFalso("r0"));
+      const s = await secao();
+      expect((await s.findByRole(papel)).textContent).toBe(texto);
+    });
+
+    it("Foco: ganhar foco re-consulta a situação", async () => {
+      const { fetchFn, chamadas } = servidor();
+      await montar("/configuracoes", fetchFn, armazenamentoFalso("r0"));
+      await secao();
+      const antes = chamadas.filter((c) => c.caminho === "GET /integracoes/google").length;
+      window.dispatchEvent(new Event("focus"));
+      await waitFor(() => expect(chamadas.filter((c) => c.caminho === "GET /integracoes/google").length).toBeGreaterThan(antes));
+    });
   });
 });
