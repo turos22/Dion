@@ -189,3 +189,36 @@ func TestRevogar(t *testing.T) {
 		t.Fatalf("%+v", g.chamadas)
 	}
 }
+
+func TestErroDoGoogleIncluiMotivo(t *testing.T) {
+	g := &googleFalso{responde: func(*http.Request) (int, string) {
+		return 403, `{"error":{"code":403,"message":"The caller does not have permission","errors":[{"reason":"forbidden"}]}}`
+	}}
+	srv, cfg := g.servidor(t)
+	_, err := NovoClienteGoogle(cfg, srv.URL).CriarAgenda(context.Background(), tokenTeste(), "Dion", "UTC")
+	if err == nil {
+		t.Fatal("esperava erro")
+	}
+	msg := err.Error()
+	for _, trecho := range []string{"403", "The caller does not have permission", "forbidden"} {
+		if !strings.Contains(msg, trecho) {
+			t.Fatalf("erro sem %q: %s", trecho, msg)
+		}
+	}
+	if status(err) != 403 {
+		t.Fatalf("status %d", status(err))
+	}
+}
+
+func TestErroDoGoogleTruncaMotivo(t *testing.T) {
+	longa := strings.Repeat("x", 500)
+	g := &googleFalso{responde: func(*http.Request) (int, string) { return 400, `{"error":{"message":"` + longa + `"}}` }}
+	srv, cfg := g.servidor(t)
+	_, err := NovoClienteGoogle(cfg, srv.URL).CriarAgenda(context.Background(), tokenTeste(), "Dion", "UTC")
+	if err == nil || strings.Contains(err.Error(), strings.Repeat("x", 201)) || !strings.Contains(err.Error(), strings.Repeat("x", 100)) {
+		t.Fatalf("veio %v", err)
+	}
+	if strings.Contains(err.Error(), "acesso") {
+		t.Fatalf("vazou token: %v", err)
+	}
+}
