@@ -12,6 +12,7 @@ export function deTarefa(t: Tarefa, fuso: string): Formulario {
   return {
     nome: t.nome, descricao: t.descricao, prioridade: t.prioridade, origem_id: t.origem_id ?? "", categoria_ids: [...t.categoria_ids],
     lembrete: t.lembrete_minutos_antes == null ? "" : String(t.lembrete_minutos_antes),
+    lembrete_destino: t.lembrete_destino ?? "app",
     motivo: t.motivo, como: t.como, porque: t.porque,
     dia_inteiro: t.dia_inteiro, datas_fixas: t.datas_fixas,
     inicio: t.dia_inteiro ? (t.inicio_dia ?? "") : hora(t.inicio),
@@ -77,7 +78,7 @@ export function juntar(c: CamposData, diaInteiro: boolean): { valor: string } | 
 
 export function formularioVazio(): Formulario {
   return {
-    nome: "", descricao: "", prioridade: "media", origem_id: "", categoria_ids: [], lembrete: "", motivo: "", como: "", porque: "",
+    nome: "", descricao: "", prioridade: "media", origem_id: "", categoria_ids: [], lembrete: "", lembrete_destino: "app", motivo: "", como: "", porque: "",
     dia_inteiro: true, datas_fixas: false, inicio: "", fim: "", recorrencia: null, janelas: [], metas: [],
   };
 }
@@ -89,7 +90,10 @@ export function entradaDe(f: Formulario, setorId: string, fuso: string): Entrada
   if (f.prioridade !== "media") e.prioridade = f.prioridade;
   for (const k of ["motivo", "como", "porque"] as const) if (f[k].trim()) e[k] = f[k];
   if (f.metas.length > 0) e.metas = f.metas;
-  if (f.lembrete.trim()) e.lembrete_minutos_antes = Number(f.lembrete.trim());
+  if (f.lembrete.trim()) {
+    e.lembrete_minutos_antes = Number(f.lembrete.trim());
+    if (f.lembrete_destino !== "app") e.lembrete_destino = f.lembrete_destino;
+  }
   if (f.dia_inteiro) {
     const inicio = f.inicio || f.fim;
     const fim = f.fim || f.inicio;

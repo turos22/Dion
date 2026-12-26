@@ -71,7 +71,7 @@ export async function coletarEntrada(cache: Cache, agora: Date): Promise<Entrada
   for (const [dia, itens] of Object.entries(diasDoMes).sort(([x], [y]) => x.localeCompare(y))) {
     if (dia < hoje || dia > ultimo) continue;
     for (const i of itens) {
-      if (!i.inicio || i.lembrete_minutos_antes == null || i.atrasada || (i.ocorrencia != null && i.ocorrencia !== "pendente")) continue;
+      if (!i.inicio || i.lembrete_minutos_antes == null || i.lembrete_destino === "google" || i.atrasada || (i.ocorrencia != null && i.ocorrencia !== "pendente")) continue;
       const id = i.ocorrencia != null ? `${i.tarefa_id}:${dia}` : i.tarefa_id;
       lembretes.set(id, { id, nome: i.nome, codigo: i.codigo, inicio: i.inicio, lembrete_minutos_antes: i.lembrete_minutos_antes });
     }

@@ -148,6 +148,61 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Preferencias" }
         default: { $ref: "#/components/responses/Erro" }
+  /integracoes/google:
+    get:
+      operationId: SituacaoGoogle
+      responses:
+        "200":
+          description: Situação da integração com o Google Agenda.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SituacaoGoogle" }
+        default: { $ref: "#/components/responses/Erro" }
+    delete:
+      operationId: DesconectarGoogle
+      responses:
+        "204": { description: Integração desconectada; a agenda no Google fica. }
+        default: { $ref: "#/components/responses/Erro" }
+  /integracoes/google/conectar:
+    post:
+      operationId: ConectarGoogle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaConectarGoogle" }
+      responses:
+        "200":
+          description: URL de autorização do Google.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UrlAutorizacao" }
+        default:
+          description: "Erro; integracao_nao_configurada (503) quando o servidor não tem as credenciais."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Erro" }
+  /integracoes/google/retorno:
+    get:
+      operationId: RetornoGoogle
+      security: []
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "302":
+          description: Volta ao Dion com ?google=conectado, negado ou erro.
+          headers:
+            Location:
+              required: true
+              schema: { type: string }
+        "400":
+          description: Estado OAuth inválido ou expirado.
+          content:
+            text/html:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Erro" }
   /setores:
     get:
       operationId: ListarSetores
@@ -580,6 +635,27 @@ components:
           description: >-
             conflito_periodo traz {afetadas: Ajuste[]}; filhos_abertos traz {quantidade: integer};
             fora_do_periodo traz {limite: Periodo}.
+    SituacaoGoogle:
+      type: object
+      required: [configurada, conectada, revogada]
+      properties:
+        configurada: { type: boolean }
+        conectada: { type: boolean }
+        revogada: { type: boolean }
+        ultimo_envio: { type: string, format: date-time, nullable: true }
+        ultimo_erro: { type: string, nullable: true }
+    EntradaConectarGoogle:
+      type: object
+      required: [volta]
+      properties:
+        volta:
+          type: string
+          description: '"<URL pública>/configuracoes" ou "dion://integracoes".'
+    UrlAutorizacao:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string }
     Saude:
       type: object
       required: [status]
@@ -707,6 +783,9 @@ components:
     Prioridade:
       type: string
       enum: [baixa, media, alta, urgente]
+    DestinoLembrete:
+      type: string
+      enum: [app, google, ambos]
     EstadoTarefa:
       type: string
       enum: [aberta, concluida, cancelada]
@@ -777,6 +856,7 @@ components:
     Tarefa:
       type: object
       required:
+        - lembrete_destino
         - id
         - codigo
         - setor_id
@@ -827,6 +907,7 @@ components:
           items: { $ref: "#/components/schemas/Meta" }
         progresso_manual: { type: integer, minimum: 0, maximum: 100, nullable: true }
         lembrete_minutos_antes: { type: integer, minimum: 0, nullable: true }
+        lembrete_destino: { $ref: "#/components/schemas/DestinoLembrete" }
         estado: { $ref: "#/components/schemas/EstadoTarefa" }
         periodo_efetivo: { $ref: "#/components/schemas/Periodo" }
         progresso: { type: integer, minimum: 0, maximum: 100 }
@@ -866,6 +947,7 @@ components:
           items: { $ref: "#/components/schemas/EntradaMeta" }
         progresso_manual: { type: integer, minimum: 0, maximum: 100 }
         lembrete_minutos_antes: { type: integer, minimum: 0 }
+        lembrete_destino: { $ref: "#/components/schemas/DestinoLembrete" }
     CampoLimpavel:
       type: string
       enum:
@@ -908,6 +990,7 @@ components:
           items: { $ref: "#/components/schemas/EntradaMeta" }
         progresso_manual: { type: integer, minimum: 0, maximum: 100 }
         lembrete_minutos_antes: { type: integer, minimum: 0 }
+        lembrete_destino: { $ref: "#/components/schemas/DestinoLembrete" }
         limpar:
           type: array
           items: { $ref: "#/components/schemas/CampoLimpavel" }
@@ -932,7 +1015,7 @@ components:
           items: { $ref: "#/components/schemas/NoArvore" }
     Item:
       type: object
-      required: [tarefa_id, codigo, nome, caminho, setor_id, setor_nome, prioridade, dia_inteiro, dia_do_prazo, atrasada, progresso]
+      required: [tarefa_id, codigo, nome, caminho, setor_id, setor_nome, prioridade, dia_inteiro, dia_do_prazo, atrasada, progresso, lembrete_destino]
       properties:
         tarefa_id: { type: string, format: uuid }
         codigo: { type: string }
@@ -958,6 +1041,7 @@ components:
           nullable: true
           description: Início com hora; na recorrência, o da ocorrência do dia (null se a regra não tem hora ou é dia inteiro).
         lembrete_minutos_antes: { type: integer, minimum: 0, nullable: true }
+        lembrete_destino: { $ref: "#/components/schemas/DestinoLembrete" }
     Hoje:
       type: object
       required: [data, atrasadas, do_dia]

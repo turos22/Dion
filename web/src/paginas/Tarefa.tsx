@@ -7,6 +7,7 @@ import { Prioridade } from "../comum/Prioridade";
 import { Confirmacao } from "../comum/Confirmacao";
 import { hojeNoFuso } from "@dion/nucleo";
 import { useOnline } from "../dados/leitura";
+import { useSituacaoGoogle } from "../dados/integracoes";
 import { usePreferencias } from "../dados/preferencias";
 import { useCorDoSetor, useSetores } from "../dados/setores";
 import {
@@ -20,6 +21,8 @@ import { deTarefa, diferenca, type Formulario } from "../tarefa/formulario";
 import { Metas } from "../tarefa/Metas";
 import { Reflexao } from "../tarefa/Reflexao";
 import { SeletorPai } from "../tarefa/SeletorPai";
+
+const DESTINOS = [["app", "App"], ["google", "Google"], ["ambos", "Ambos"]] as const;
 
 const PRIORIDADES = [["baixa", "Baixa"], ["media", "Média"], ["alta", "Alta"], ["urgente", "Urgente"]] as const;
 
@@ -63,6 +66,7 @@ function Edicao({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
   const origens = useOrigens().data?.dados ?? [];
   const { editar, mover, cancelar, reabrir, excluir } = useEdicaoTarefa();
   const { concluir } = useAcoesTarefa();
+  const googleConectado = useSituacaoGoogle().data?.conectada ?? false;
   const [original] = useState(() => deTarefa(tarefa, fuso));
   const [form, setForm] = useState(original);
   const [erro, setErro] = useState<string | null>(null);
@@ -185,6 +189,20 @@ function Edicao({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
                   Lembrete (minutos antes)
                   <input type="number" min={0} value={form.lembrete} onChange={(e) => mudar({ lembrete: e.target.value })} />
                 </label>
+                {form.lembrete.trim() !== "" && (
+                  <div role="radiogroup" aria-label="Avisar no" className="campo">
+                    Avisar no
+                    <div className="acoes">
+                      {DESTINOS.map(([valor, rotulo]) => (
+                        <label key={valor}>
+                          <input type="radio" name="lembrete_destino" aria-label={rotulo} disabled={valor !== "app" && !googleConectado} checked={form.lembrete_destino === valor} onChange={() => mudar({ lembrete_destino: valor })} />
+                          {" "}{rotulo}
+                        </label>
+                      ))}
+                    </div>
+                    {!googleConectado && <span className="meta">Conecte o Google Agenda nas Configurações.</span>}
+                  </div>
+                )}
               </div>
               {categorias.length > 0 && (
                 <div className="campo" role="group" aria-label="Categorias">

@@ -89,12 +89,12 @@ func inserirTarefa(ctx context.Context, tx pgx.Tx, usuarioID, setorID uuid.UUID,
 	err = tx.QueryRow(ctx, `INSERT INTO tarefas (
 		usuario_id, setor_id, pai_id, codigo, nome, descricao, prioridade, origem_id, motivo, como, porque,
 		inicio, fim, inicio_dia, fim_dia, dia_inteiro, datas_fixas, progresso_manual, lembrete_minutos_antes,
-		recorrencia, criada_em, alterada_em)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$21)
+		recorrencia, criada_em, alterada_em, lembrete_destino)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$21,$22)
 		RETURNING id`,
 		usuarioID, setorID, e.PaiID, codigo, e.Nome, e.Descricao, string(e.Prioridade), e.OrigemID, e.Motivo, e.Como, e.Porque,
 		e.Inicio, e.Fim, dataParaTempo(e.InicioDia), dataParaTempo(e.FimDia), e.DiaInteiro, e.DatasFixas,
-		e.ProgressoManual, e.LembreteMinutosAntes, rec, agora).Scan(&id)
+		e.ProgressoManual, e.LembreteMinutosAntes, rec, agora, string(e.LembreteDestino)).Scan(&id)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -141,7 +141,7 @@ func trocarSetorDaSubarvore(ctx context.Context, tx pgx.Tx, usuarioID, id, setor
 
 const colunasTarefa = `t.id, t.codigo, t.setor_id, t.pai_id, t.nome, t.descricao, t.prioridade, t.origem_id,
 	t.motivo, t.como, t.porque, t.inicio, t.fim, t.inicio_dia, t.fim_dia, t.dia_inteiro, t.datas_fixas,
-	t.progresso_manual, t.lembrete_minutos_antes, t.estado, t.recorrencia, t.criada_em, t.alterada_em, t.concluida_em`
+	t.progresso_manual, t.lembrete_minutos_antes, t.lembrete_destino, t.estado, t.recorrencia, t.criada_em, t.alterada_em, t.concluida_em`
 
 // carregarSubarvores lê as tarefas que satisfazem o filtro e todos os seus descendentes,
 // em ordem de criação, com metas, janelas e categorias.
@@ -247,7 +247,7 @@ func lerTarefa(l pgx.Row) (*Tarefa, error) {
 	var rec []byte
 	if err := l.Scan(&t.ID, &t.Codigo, &t.SetorID, &t.PaiID, &t.Nome, &t.Descricao, &prioridade, &t.OrigemID,
 		&t.Motivo, &t.Como, &t.Porque, &t.Inicio, &t.Fim, &inicioDia, &fimDia, &t.DiaInteiro, &t.DatasFixas,
-		&t.ProgressoManual, &t.LembreteMinutosAntes, &estado, &rec, &t.CriadaEm, &t.AlteradaEm, &t.ConcluidaEm); err != nil {
+		&t.ProgressoManual, &t.LembreteMinutosAntes, &t.LembreteDestino, &estado, &rec, &t.CriadaEm, &t.AlteradaEm, &t.ConcluidaEm); err != nil {
 		return nil, err
 	}
 	t.Prioridade, t.Estado = Prioridade(prioridade), Estado(estado)
@@ -316,11 +316,11 @@ func atualizarTarefa(ctx context.Context, tx pgx.Tx, usuarioID, id uuid.UUID, e 
 	_, err = tx.Exec(ctx, `UPDATE tarefas SET nome = $3, descricao = $4, prioridade = $5, origem_id = $6,
 		motivo = $7, como = $8, porque = $9, inicio = $10, fim = $11, inicio_dia = $12, fim_dia = $13,
 		dia_inteiro = $14, datas_fixas = $15, progresso_manual = $16, lembrete_minutos_antes = $17,
-		recorrencia = $18, alterada_em = $19
+		recorrencia = $18, alterada_em = $19, lembrete_destino = $20
 		WHERE id = $1 AND usuario_id = $2`,
 		id, usuarioID, e.Nome, e.Descricao, string(e.Prioridade), e.OrigemID, e.Motivo, e.Como, e.Porque,
 		e.Inicio, e.Fim, dataParaTempo(e.InicioDia), dataParaTempo(e.FimDia), e.DiaInteiro, e.DatasFixas,
-		e.ProgressoManual, e.LembreteMinutosAntes, rec, agora)
+		e.ProgressoManual, e.LembreteMinutosAntes, rec, agora, string(e.LembreteDestino))
 	return err
 }
 

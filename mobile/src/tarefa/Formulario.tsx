@@ -5,6 +5,7 @@ import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { COR_PRIORIDADE, ROTULO_PRIORIDADE, type Formulario as Dados, type Prioridade } from "@dion/nucleo";
 import { MensagemErro } from "../comum/Botao";
 import { useTema } from "../tema";
+import { useSituacaoGoogle } from "../dados/integracoes";
 import { deDataBr, juntar, mascaraData, mascaraHora, separarBr, type CamposData } from "./campos";
 
 const PRIORIDADES = Object.keys(COR_PRIORIDADE) as Prioridade[];
@@ -91,6 +92,7 @@ function CampoData({ rotulo, valor, onMudar, comHora, editavel }: { rotulo: "in�
 
 export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasEditaveis = true, infoDatas, depoisDaArea, extras, aoAlterar }: Props) {
   const t = useTema();
+  const googleConectado = useSituacaoGoogle().data?.conectada ?? false;
   const [form, setForm] = useState(inicial);
   const [inicio, setInicio] = useState<CamposData>(() => separarBr(inicial.inicio));
   const [fim, setFim] = useState<CamposData>(() => separarBr(inicial.fim));
@@ -258,6 +260,21 @@ export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasE
         editable={editavel}
         onChangeText={(v) => mudar({ lembrete: v })}
       />
+      {form.lembrete.trim() !== "" && (
+        <>
+          <Text style={{ color: t.texto2, fontSize: 12 }}>Avisar no</Text>
+          <SegmentedButtons
+            value={form.lembrete_destino}
+            onValueChange={(v) => mudar({ lembrete_destino: v as Dados["lembrete_destino"] })}
+            buttons={[
+              { value: "app", label: "App", accessibilityLabel: "App", disabled: !editavel },
+              { value: "google", label: "Google", accessibilityLabel: "Google", disabled: !editavel || !googleConectado },
+              { value: "ambos", label: "Ambos", accessibilityLabel: "Ambos", disabled: !editavel || !googleConectado },
+            ]}
+          />
+          {!googleConectado && <Text style={{ color: t.texto2, fontSize: 12 }}>Conecte o Google Agenda nas Configurações.</Text>}
+        </>
+      )}
 
       <Button
         mode="text"

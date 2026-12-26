@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { localNoFuso } from "@dion/nucleo";
 import { ErroApi } from "@dion/api";
 import { useDion } from "../contexto";
 import { AvisoOffline } from "../comum/AvisoOffline";
@@ -7,6 +8,7 @@ import { Confirmacao } from "../comum/Confirmacao";
 import { useOnline } from "../dados/leitura";
 import { usePreferencias, useSalvarPreferencias, type Preferencias } from "../dados/preferencias";
 import { useCategorias, useOrigens } from "../dados/tarefas";
+import { useAcoesGoogle, useSituacaoGoogle } from "../dados/integracoes";
 import { useAcoesCadastro, useEu, type Cadastro } from "../dados/cadastros";
 import { aplicarTema, type Tema } from "../tema/aplicar";
 
@@ -214,6 +216,80 @@ function Cadastros({ tipo, titulo, singular, itens, online }: { tipo: Cadastro; 
   );
 }
 
+const RETORNOS: Record<string, { papel: "status" | "alert"; texto: string }> = {
+  conectado: { papel: "status", texto: "Google Agenda conectada." },
+  negado: { papel: "status", texto: "Conexão com o Google cancelada." },
+  erro: { papel: "alert", texto: "Não foi possível conectar. Tente de novo." },
+};
+
+function dataHora(iso: string, fuso: string) {
+  const [data, hora] = localNoFuso(iso, fuso).split("T") as [string, string];
+  const [, mes, dia] = data.split("-");
+  return `${dia}/${mes} ${hora}`;
+}
+
+function Integracoes({ online, fuso }: { online: boolean; fuso: string }) {
+  const [params, setParams] = useSearchParams();
+  const [retorno] = useState(() => RETORNOS[params.get("google") ?? ""] ?? null);
+  const situacao = useSituacaoGoogle();
+  const { conectar, desconectar } = useAcoesGoogle();
+  const [naoConfigurada, setNaoConfigurada] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    if (params.has("google")) setParams((p) => { p.delete("google"); return p; }, { replace: true });
+  }, [params, setParams]);
+
+  const executar = async (fn: () => Promise<void>) => {
+    setErro(null);
+    setOcupado(true);
+    try {
+      await fn();
+    } catch (x) {
+      if (x instanceof ErroApi && x.codigo === "integracao_nao_configurada") setNaoConfigurada(true);
+      else setErro(mensagem(x, "Não foi possível concluir. Tente de novo."));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const s = situacao.data;
+  const configurada = s?.configurada && !naoConfigurada;
+  return (
+    <section className="cartao-setor" aria-label="Integrações">
+      <h2>Integrações</h2>
+      <p><b>Google Agenda</b></p>
+      {retorno && <p className={retorno.papel === "alert" ? "erro" : "ok"} role={retorno.papel}>{retorno.texto}</p>}
+      {s && !configurada && <p className="meta">Não configurada no servidor</p>}
+      {s && configurada && (
+        <>
+          {s.conectada && <p className="meta">{s.ultimo_envio ? `Conectado · último envio ${dataHora(s.ultimo_envio, fuso)}` : "Conectado · nada enviado ainda"}</p>}
+          {s.revogada && <p className="meta">Acesso revogado — reconecte</p>}
+          {s.conectada && s.ultimo_erro && <p className="meta">Último erro: {s.ultimo_erro}</p>}
+          <div className="acoes">
+            {s.conectada ? (
+              <button type="button" className="botao secundario" disabled={!online || ocupado} onClick={() => setConfirmando(true)}>Desconectar</button>
+            ) : (
+              <button type="button" className="botao" disabled={!online || ocupado} onClick={() => void executar(conectar)}>Conectar Google Agenda</button>
+            )}
+          </div>
+        </>
+      )}
+      {erro && <p className="erro" role="alert">{erro}</p>}
+      {confirmando && (
+        <Confirmacao
+          titulo="Desconectar o Google Agenda? A agenda Dion continua no Google, mas deixa de ser atualizada."
+          itens={[]}
+          onCancelar={() => setConfirmando(false)}
+          onConfirmar={() => { setConfirmando(false); void executar(desconectar); }}
+        />
+      )}
+    </section>
+  );
+}
+
 function Sair() {
   const { sessao, cache, fila, queryClient, marcarAnonimo, encerrarSincronizacao } = useDion();
   const navegar = useNavigate();
@@ -273,6 +349,7 @@ export function Configuracoes() {
         <Perfil />
         <TrocarSenha online={online} />
         {prefs.data && <PreferenciasForm inicial={prefs.data.dados} online={online} />}
+        <Integracoes online={online} fuso={prefs.data?.dados.fuso ?? "UTC"} />
         <Cadastros tipo="categorias" titulo="Categorias" singular="categoria" itens={categorias.data?.dados ?? []} online={online} />
         <Cadastros tipo="origens" titulo="Origens" singular="origem" itens={origens.data?.dados ?? []} online={online} />
         <Sair />

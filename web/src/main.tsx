@@ -7,7 +7,8 @@ import { DionProvider } from "./contexto";
 import { criarEnviar } from "@dion/nucleo";
 import { armazenamentoWeb } from "./armazenamentoWeb";
 import type { ArmazenamentoSessao } from "@dion/api";
-import { carregarChamar, ehDesktop } from "./desktop";
+import { carregarAbrirExterno, carregarChamar, ehDesktop, voltaGoogle } from "./desktop";
+import type { Externo } from "./contexto";
 import { criarArmazenamentoDesktop } from "./armazenamentoDesktop";
 import { ConfigurarServidor } from "./paginas/ConfigurarServidor";
 import { aplicarTemaDoCache } from "./tema/aplicar";
@@ -19,6 +20,7 @@ async function iniciar() {
   const raiz = createRoot(document.getElementById("raiz")!);
   let origemApi = import.meta.env.VITE_API_URL ?? "";
   let armazenamento: ArmazenamentoSessao = armazenamentoWeb;
+  let externo: Externo = { volta: voltaGoogle(origemApi), abrir: (url) => window.location.assign(url) };
   if (ehDesktop()) {
     const chamar = await carregarChamar();
     origemApi = (await chamar("main.ConfigServico.URLServidor")) as string;
@@ -31,6 +33,7 @@ async function iniciar() {
       return;
     }
     armazenamento = criarArmazenamentoDesktop(chamar);
+    externo = { volta: voltaGoogle(origemApi), abrir: await carregarAbrirExterno() };
   }
   const baseUrl = `${origemApi}/api/v1`;
   const sessao = new Sessao(armazenamento, baseUrl);
@@ -45,6 +48,7 @@ async function iniciar() {
     fila: new Fila(banco, criarEnviar(cliente), () => crypto.randomUUID()),
     rede: new RedeNavegador(),
     queryClient: criarQueryClient(),
+    externo,
   };
   raiz.render(
     <StrictMode>

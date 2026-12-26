@@ -152,7 +152,8 @@ func tarefaAPI(t tarefas.Tarefa) Tarefa {
 			return Meta{Id: m.ID, Texto: m.Texto, Feita: m.Feita}
 		}),
 		ProgressoManual: t.ProgressoManual, LembreteMinutosAntes: t.LembreteMinutosAntes,
-		Estado: EstadoTarefa(t.Estado), PeriodoEfetivo: periodoAPI(t.PeriodoEfetivo), Progresso: t.Progresso,
+		LembreteDestino: DestinoLembrete(t.LembreteDestino),
+		Estado:          EstadoTarefa(t.Estado), PeriodoEfetivo: periodoAPI(t.PeriodoEfetivo), Progresso: t.Progresso,
 		TemFilhos: t.TemFilhos, CriadaEm: t.CriadaEm, AlteradaEm: t.AlteradaEm, ConcluidaEm: t.ConcluidaEm,
 	}
 }
@@ -179,6 +180,7 @@ func entradaDominio(b *EntradaTarefa) (tarefas.EntradaTarefa, error) {
 		Motivo: valor(b.Motivo), Como: valor(b.Como), Porque: valor(b.Porque), Inicio: b.Inicio, Fim: b.Fim,
 		DiaInteiro: valor(b.DiaInteiro), DatasFixas: valor(b.DatasFixas),
 		ProgressoManual: b.ProgressoManual, LembreteMinutosAntes: b.LembreteMinutosAntes,
+		LembreteDestino: tarefas.DestinoLembrete(valor(b.LembreteDestino)),
 	}
 	var err error
 	if e.InicioDia, err = lerData(b.InicioDia, "inicio_dia"); err != nil {
@@ -219,6 +221,10 @@ func edicaoDominio(b *EdicaoTarefa) (tarefas.EdicaoTarefa, error) {
 	}
 	ed.OrigemID, ed.Inicio, ed.Fim = duplo(b.OrigemId), duplo(b.Inicio), duplo(b.Fim)
 	ed.ProgressoManual, ed.LembreteMinutosAntes = duplo(b.ProgressoManual), duplo(b.LembreteMinutosAntes)
+	if b.LembreteDestino != nil {
+		d := tarefas.DestinoLembrete(*b.LembreteDestino)
+		ed.LembreteDestino = &d
+	}
 	ini, err := lerData(b.InicioDia, "inicio_dia")
 	if err != nil {
 		return ed, err

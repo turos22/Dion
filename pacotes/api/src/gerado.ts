@@ -164,6 +164,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integracoes/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SituacaoGoogle"];
+        put?: never;
+        post?: never;
+        delete: operations["DesconectarGoogle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integracoes/google/conectar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConectarGoogle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integracoes/google/retorno": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RetornoGoogle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setores": {
         parameters: {
             query?: never;
@@ -526,6 +574,21 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        SituacaoGoogle: {
+            configurada: boolean;
+            conectada: boolean;
+            revogada: boolean;
+            /** Format: date-time */
+            ultimo_envio?: string | null;
+            ultimo_erro?: string | null;
+        };
+        EntradaConectarGoogle: {
+            /** @description "<URL pública>/configuracoes" ou "dion://integracoes". */
+            volta: string;
+        };
+        UrlAutorizacao: {
+            url: string;
+        };
         Saude: {
             status: string;
         };
@@ -623,6 +686,8 @@ export interface components {
         /** @enum {string} */
         Prioridade: "baixa" | "media" | "alta" | "urgente";
         /** @enum {string} */
+        DestinoLembrete: "app" | "google" | "ambos";
+        /** @enum {string} */
         EstadoTarefa: "aberta" | "concluida" | "cancelada";
         /** @enum {string} */
         EstadoOcorrencia: "feita" | "pulada" | "pendente";
@@ -705,6 +770,7 @@ export interface components {
             metas: components["schemas"]["Meta"][];
             progresso_manual?: number | null;
             lembrete_minutos_antes?: number | null;
+            lembrete_destino: components["schemas"]["DestinoLembrete"];
             estado: components["schemas"]["EstadoTarefa"];
             periodo_efetivo: components["schemas"]["Periodo"];
             progresso: number;
@@ -744,6 +810,7 @@ export interface components {
             metas?: components["schemas"]["EntradaMeta"][];
             progresso_manual?: number;
             lembrete_minutos_antes?: number;
+            lembrete_destino?: components["schemas"]["DestinoLembrete"];
         };
         /** @enum {string} */
         CampoLimpavel: "origem_id" | "inicio" | "fim" | "inicio_dia" | "fim_dia" | "recorrencia" | "progresso_manual" | "lembrete_minutos_antes";
@@ -771,6 +838,7 @@ export interface components {
             metas?: components["schemas"]["EntradaMeta"][];
             progresso_manual?: number;
             lembrete_minutos_antes?: number;
+            lembrete_destino?: components["schemas"]["DestinoLembrete"];
             limpar?: components["schemas"]["CampoLimpavel"][];
         };
         /** @description Informe pai_id para mover para dentro de outra tarefa, ou só setor_id para virar raiz no setor. */
@@ -813,6 +881,7 @@ export interface components {
              */
             inicio?: string | null;
             lembrete_minutos_antes?: number | null;
+            lembrete_destino: components["schemas"]["DestinoLembrete"];
         };
         Hoje: {
             data: components["schemas"]["Data"];
@@ -1115,6 +1184,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Preferencias"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    SituacaoGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Situação da integração com o Google Agenda. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoGoogle"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    DesconectarGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Integração desconectada; a agenda no Google fica. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    ConectarGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntradaConectarGoogle"];
+            };
+        };
+        responses: {
+            /** @description URL de autorização do Google. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UrlAutorizacao"];
+                };
+            };
+            /** @description Erro; integracao_nao_configurada (503) quando o servidor não tem as credenciais. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Erro"];
+                };
+            };
+        };
+    };
+    RetornoGoogle: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Volta ao Dion com ?google=conectado, negado ou erro. */
+            302: {
+                headers: {
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Estado OAuth inválido ou expirado. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
                 };
             };
             default: components["responses"]["Erro"];

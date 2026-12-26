@@ -9,7 +9,7 @@ export type EntradaMeta = components["schemas"]["EntradaMeta"];
 type Limpavel = components["schemas"]["CampoLimpavel"];
 
 export type Formulario = {
-  nome: string; descricao: string; prioridade: Tarefa["prioridade"]; origem_id: string; categoria_ids: string[]; lembrete: string;
+  nome: string; descricao: string; prioridade: Tarefa["prioridade"]; origem_id: string; categoria_ids: string[]; lembrete: string; lembrete_destino: Tarefa["lembrete_destino"];
   motivo: string; como: string; porque: string;
   dia_inteiro: boolean; datas_fixas: boolean; inicio: string; fim: string;
   recorrencia: Regra | null; janelas: Janela[]; metas: EntradaMeta[];
@@ -32,6 +32,7 @@ export function diferenca(orig: Formulario, atual: Formulario, fuso: string): Ed
     if (atual.lembrete === "") limpar.push("lembrete_minutos_antes");
     else e.lembrete_minutos_antes = Number(atual.lembrete);
   }
+  if (orig.lembrete_destino !== atual.lembrete_destino) e.lembrete_destino = atual.lembrete_destino;
   if (orig.datas_fixas !== atual.datas_fixas) e.datas_fixas = atual.datas_fixas;
 
   const chaves = (diaInteiro: boolean) => (diaInteiro ? (["inicio_dia", "fim_dia"] as const) : (["inicio", "fim"] as const));

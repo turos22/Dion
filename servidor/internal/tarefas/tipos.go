@@ -18,6 +18,22 @@ const (
 	PrioridadeUrgente Prioridade = "urgente"
 )
 
+type DestinoLembrete string
+
+const (
+	DestinoApp    DestinoLembrete = "app"
+	DestinoGoogle DestinoLembrete = "google"
+	DestinoAmbos  DestinoLembrete = "ambos"
+)
+
+func (d DestinoLembrete) valido() bool {
+	switch d {
+	case DestinoApp, DestinoGoogle, DestinoAmbos:
+		return true
+	}
+	return false
+}
+
 func (p Prioridade) valida() bool {
 	switch p {
 	case PrioridadeBaixa, PrioridadeMedia, PrioridadeAlta, PrioridadeUrgente:
@@ -66,6 +82,7 @@ type EntradaTarefa struct {
 	Metas                []Meta
 	ProgressoManual      *int
 	LembreteMinutosAntes *int
+	LembreteDestino      DestinoLembrete
 }
 
 type Tarefa struct {
@@ -87,6 +104,7 @@ type Tarefa struct {
 	Metas                []Meta
 	ProgressoManual      *int
 	LembreteMinutosAntes *int
+	LembreteDestino      DestinoLembrete
 	Estado               Estado
 	PeriodoEfetivo       Periodo
 	Progresso            int
@@ -115,6 +133,7 @@ type EdicaoTarefa struct {
 	Metas                *[]Meta
 	ProgressoManual      **int
 	LembreteMinutosAntes **int
+	LembreteDestino      *DestinoLembrete
 }
 
 type Ajuste struct {

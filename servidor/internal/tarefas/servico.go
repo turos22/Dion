@@ -40,6 +40,12 @@ func validarEntrada(e *EntradaTarefa) error {
 	if e.ProgressoManual != nil && (*e.ProgressoManual < 0 || *e.ProgressoManual > 100) {
 		return invalido("progresso manual deve estar entre 0 e 100")
 	}
+	if e.LembreteDestino == "" {
+		e.LembreteDestino = DestinoApp
+	}
+	if !e.LembreteDestino.valido() {
+		return invalido("destino do lembrete inválido")
+	}
 	if e.LembreteMinutosAntes != nil && *e.LembreteMinutosAntes < 0 {
 		return invalido("lembrete não pode ser negativo")
 	}
@@ -560,6 +566,7 @@ func entradaDe(t Tarefa) EntradaTarefa {
 		Inicio: t.Inicio, Fim: t.Fim, InicioDia: t.InicioDia, FimDia: t.FimDia,
 		DiaInteiro: t.DiaInteiro, DatasFixas: t.DatasFixas, Janelas: t.Janelas, Recorrencia: t.Recorrencia,
 		Metas: t.Metas, ProgressoManual: t.ProgressoManual, LembreteMinutosAntes: t.LembreteMinutosAntes,
+		LembreteDestino: t.LembreteDestino,
 	}
 }
 
@@ -583,6 +590,7 @@ func aplicarEdicao(e *EntradaTarefa, ed EdicaoTarefa) {
 	definir(&e.Metas, ed.Metas)
 	definir(&e.ProgressoManual, ed.ProgressoManual)
 	definir(&e.LembreteMinutosAntes, ed.LembreteMinutosAntes)
+	definir(&e.LembreteDestino, ed.LembreteDestino)
 }
 
 func definir[T any](campo *T, valor *T) {

@@ -8,7 +8,9 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/turos22/Dion/servidor/internal/agenda"
 	"github.com/turos22/Dion/servidor/internal/cadastros"
 	"github.com/turos22/Dion/servidor/internal/calendario"
 	"github.com/turos22/Dion/servidor/internal/contas"
@@ -24,6 +26,8 @@ type Dependencias struct {
 	Tarefas    *tarefas.Servico
 	Calendario *calendario.Consulta
 	Pool       *pgxpool.Pool
+	Integracao *agenda.Integracao
+	Cutucar    func(uuid.UUID)
 
 	AtrasDeProxy      bool
 	OrigensPermitidas []string
@@ -45,7 +49,7 @@ func Montar(d Dependencias) http.Handler {
 		BaseURL:          prefixoAPI,
 		ErrorHandlerFunc: erroDeRequisicao,
 	})
-	api := cors(d.OrigensPermitidas, borda(d.Contas, d.AtrasDeProxy, idempotencia(d.Pool, presenca(rotas))))
+	api := cors(d.OrigensPermitidas, borda(d.Contas, d.AtrasDeProxy, cutucao(d.Cutucar, idempotencia(d.Pool, presenca(rotas)))))
 	if d.WebDir == "" {
 		return api
 	}

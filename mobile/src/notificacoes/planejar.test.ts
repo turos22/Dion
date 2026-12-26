@@ -73,6 +73,8 @@ describe("coletarEntrada", () => {
         it("SemLembrete", "t3", { inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: null }),
         it("Atrasada", "t4", { inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 5, atrasada: true }),
         it("Feita", "t5", { inicio: "2026-12-29T11:00:00Z", lembrete_minutos_antes: 5, ocorrencia: "feita" }),
+        it("SoGoogle", "t7", { inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 5, lembrete_destino: "google" }),
+        it("Ambos", "t8", { inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 5, lembrete_destino: "ambos" }),
       ] },
       { data: "2026-12-30", itens: [
         it("A", "t1", { inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 30 }),
@@ -85,6 +87,7 @@ describe("coletarEntrada", () => {
     expect(Object.keys(e!.diasDoMes).sort()).toEqual(["2026-12-29", "2026-12-30", "2027-01-01"]);
     expect(e!.tarefasComLembrete).toEqual([
       { id: "t1", nome: "A", codigo: "C-A", inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 30 },
+      { id: "t8", nome: "Ambos", codigo: "C-Ambos", inicio: "2026-12-29T22:00:00Z", lembrete_minutos_antes: 5 },
       { id: "t6:2026-12-30", nome: "Remédio", codigo: "C-Remédio", inicio: "2026-12-30T11:00:00Z", lembrete_minutos_antes: 5 },
     ]);
   });

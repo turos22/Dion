@@ -97,6 +97,7 @@ describe("Configuracoes", () => {
     expect(screen.getByText("Trocar senha")).toBeTruthy();
     expect(screen.getByText("Preferências")).toBeTruthy();
     expect(screen.getByText("Servidor")).toBeTruthy();
+    expect(screen.getByText("Integrações")).toBeTruthy();
     expect(screen.getByText("Sair")).toHaveStyle({ color: "#DC2626" });
   });
 

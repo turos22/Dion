@@ -288,4 +288,33 @@ describe("Tarefa", () => {
     await waitFor(() => expect(screen).toHavePathname("/inicio"));
     expect(screen.queryByText("Não foi possível carregar a tarefa.")).toBeNull();
   });
+
+  it("DestinoLembreteDesconectado: Google desabilitado com dica", async () => {
+    servidor({ "GET /tarefas/t1": () => json(200, tarefa({ lembrete_minutos_antes: 30, lembrete_destino: "app" })) });
+    await abrir("/tarefa/t1");
+    expect(await screen.findByText("Avisar no")).toBeTruthy();
+    expect(await screen.findByText("Conecte o Google Agenda nas Configurações.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Google" })).toBeDisabled();
+  });
+
+  it("DestinoLembreteEnvia: conectado, Ambos vai no PATCH", async () => {
+    const chamadas = servidor({
+      "GET /tarefas/t1": () => json(200, tarefa({ lembrete_minutos_antes: 30, lembrete_destino: "app" })),
+      "GET /integracoes/google": () => json(200, { configurada: true, conectada: true, revogada: false }),
+      "PATCH /tarefas/t1": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ambos" })).not.toBeDisabled());
+    await fireEvent.press(screen.getByRole("button", { name: "Ambos" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ lembrete_destino: "ambos" });
+  });
+
+  it("DestinoSemLembrete: sem lembrete o seletor some", async () => {
+    servidor();
+    await abrir("/tarefa/t1");
+    await screen.findByLabelText("Lembrete (minutos antes)");
+    expect(screen.queryByText("Avisar no")).toBeNull();
+  });
 });

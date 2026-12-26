@@ -26,7 +26,7 @@ func ipDe(ctx context.Context) string {
 }
 
 func rotaPublica(caminho string) bool {
-	if caminho == prefixoAPI+"/saude" {
+	if caminho == prefixoAPI+"/saude" || caminho == prefixoAPI+"/integracoes/google/retorno" {
 		return true
 	}
 	return strings.HasPrefix(caminho, prefixoAPI+"/auth/") && caminho != prefixoAPI+"/auth/senha/trocar"

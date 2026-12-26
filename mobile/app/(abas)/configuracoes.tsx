@@ -77,6 +77,7 @@ export default function Configuracoes() {
   const itens = [
     { titulo: "Trocar senha", icone: "lock-outline", rota: "/configuracoes/senha" },
     { titulo: "Preferências", icone: "tune-variant", rota: "/configuracoes/preferencias" },
+    { titulo: "Integrações", icone: "calendar-sync-outline", rota: "/configuracoes/integracoes" },
     { titulo: "Servidor", icone: "server-network", rota: "/configuracoes/servidor" },
   ] as const;
   return (

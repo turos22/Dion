@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/turos22/Dion/servidor/internal/agenda"
 	"github.com/turos22/Dion/servidor/internal/banco"
 	"github.com/turos22/Dion/servidor/internal/cadastros"
 	"github.com/turos22/Dion/servidor/internal/calendario"
@@ -183,6 +184,17 @@ func servir(ctx context.Context, cfg config.Config, _ io.Writer) error {
 	dep.Cadastros = cadastros.NovoRepositorio(pool)
 	dep.Tarefas = tarefas.NovoServico(pool, dep.Cadastros, time.Now)
 	dep.Calendario = calendario.NovaConsulta(pool, dep.Tarefas, time.Now)
+	var clienteAgenda agenda.ClienteAgenda
+	if cfg.GoogleAgenda != nil {
+		clienteAgenda = agenda.NovoClienteGoogle(agenda.ConfigOAuth(cfg.GoogleAgenda, cfg.URLPublica), agenda.BaseGoogle)
+	}
+	dep.Integracao = agenda.NovaIntegracao(pool, cfg.GoogleAgenda, cfg.URLPublica, clienteAgenda, time.Now)
+	var rec *agenda.Reconciliador
+	if cfg.GoogleAgenda != nil {
+		rec = agenda.NovoReconciliador(pool, dep.Calendario, dep.Integracao, clienteAgenda, time.Now)
+		dep.Integracao.AoConectar(rec.Cutucar)
+		dep.Cutucar = rec.Cutucar
+	}
 
 	srv := &nethttp.Server{
 		Addr:              cfg.Endereco,
@@ -192,6 +204,9 @@ func servir(ctx context.Context, cfg config.Config, _ io.Writer) error {
 	sinal, parar := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer parar()
 
+	if rec != nil {
+		go rec.Rodar(sinal, 5*time.Minute)
+	}
 	falha := make(chan error, 1)
 	go func() { falha <- srv.ListenAndServe() }()
 	log.Info("servidor iniciado", "endereco", cfg.Endereco)

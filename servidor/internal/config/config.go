@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/hex"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -16,6 +17,12 @@ type Config struct {
 	AtrasDeProxy                   bool
 	OrigensPermitidas              []string
 	WebDir                         string
+	GoogleAgenda                   *GoogleAgenda
+}
+
+type GoogleAgenda struct {
+	ClientID, ClientSecret string
+	Chave                  []byte
 }
 
 func Carregar(getenv func(string) string) (Config, error) {
@@ -64,6 +71,16 @@ func Carregar(getenv func(string) string) (Config, error) {
 	}
 	c.WebDir = getenv("DION_WEB_DIR")
 	c.AtrasDeProxy = getenv("DION_ATRAS_DE_PROXY") == "1"
+	id, segredo, chaveHex := getenv("DION_GOOGLE_AGENDA_CLIENT_ID"), getenv("DION_GOOGLE_AGENDA_CLIENT_SECRET"), getenv("DION_CHAVE_CRIPTO")
+	if chaveHex != "" {
+		chave, err := hex.DecodeString(chaveHex)
+		if err != nil || len(chave) != 32 {
+			return Config{}, fmt.Errorf("DION_CHAVE_CRIPTO deve ter 64 caracteres hexadecimais")
+		}
+		if id != "" && segredo != "" {
+			c.GoogleAgenda = &GoogleAgenda{ClientID: id, ClientSecret: segredo, Chave: chave}
+		}
+	}
 	return c, nil
 }
 
