@@ -1,3 +1,4 @@
+import { ESPACO_ABAS } from "../../src/comum/BarraAbas";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -172,7 +173,7 @@ export default function Setores() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.fundo }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: ESPACO_ABAS }}>
         <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16 }}>
           <Text accessibilityRole="header" style={{ color: t.textoTopo, fontSize: 20, fontWeight: "700" }}>
             Setores

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { Tela } from "../../src/comum/Tela";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
@@ -75,7 +76,7 @@ export default function NovaTarefa() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.fundo }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+      <Tela bordas={[]} estiloConteudo={{ paddingBottom: 32, backgroundColor: t.fundo }}>
         <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16 }}>
           <Text accessibilityRole="header" style={{ color: t.textoTopo, fontSize: 20, fontWeight: "700" }}>
             Nova tarefa
@@ -100,7 +101,7 @@ export default function NovaTarefa() {
           <Botao texto="Criar" aoTocar={() => void enviar(false)} desabilitado={enviando} />
           {online && <Botao secundario texto="Criar e ver detalhes" aoTocar={() => void enviar(true)} desabilitado={enviando} />}
         </View>
-      </ScrollView>
+      </Tela>
     </View>
   );
 }

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Switch, Text, View } from "react-native";
+import { Tela } from "../../src/comum/Tela";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { diaMes, diferenca, type Formulario } from "@dion/nucleo";
@@ -138,7 +139,7 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
 
   return (
     <View testID="tarefa" style={{ flex: 1, backgroundColor: t.fundo }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+      <Tela bordas={[]} estiloConteudo={{ paddingBottom: 32, backgroundColor: t.fundo }}>
         <View style={{ backgroundColor: t.primaria, paddingTop: 20 + insets.top, paddingHorizontal: 16, paddingBottom: 16, gap: 6 }}>
           <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
             <Codigo codigo={tarefa.codigo} cor={corDoSetor(tarefa.setor_id)} />
@@ -258,7 +259,7 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
             <Botao texto="Salvar" aoTocar={aoSalvar} desabilitado={!editavel} />
           </View>
         </View>
-      </ScrollView>
+      </Tela>
       {pedido?.tipo === "conflito" && (
         <Confirmacao titulo="Ajustar o período das subtarefas?" itens={pedido.itens} onConfirmar={confirmarPedido} onCancelar={() => setPedido(null)} />
       )}
