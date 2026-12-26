@@ -42,13 +42,19 @@ function servidor(extra: Record<string, (corpo: unknown) => Promise<Response>> =
   return chamadas;
 }
 
-async function montar() {
+async function montar(url = "/configuracoes", espera: "principal" | "preferencias" | "servidor" | "senha" = "principal") {
   await gravarUrlServidor("https://dion.exemplo.com");
   await SecureStore.setItemAsync("dion.renovacao", "r0");
-  const todas = { ...rotas(), "(abas)/configuracoes": require("../(abas)/configuracoes") };
-  const r = await renderRouter(todas, { initialUrl: "/configuracoes" });
-  await screen.findByText("Arthur");
-  await screen.findByDisplayValue("America/Sao_Paulo");
+  const todas = {
+    ...rotas(),
+    "(abas)/configuracoes": require("../(abas)/configuracoes"),
+    "configuracoes/senha": require("../configuracoes/senha"),
+    "configuracoes/preferencias": require("../configuracoes/preferencias"),
+    "configuracoes/servidor": require("../configuracoes/servidor"),
+  };
+  const r = await renderRouter(todas, { initialUrl: url });
+  if (espera === "principal") await screen.findByText("Arthur");
+  if (espera === "preferencias") await screen.findByDisplayValue("America/Sao_Paulo");
   return r;
 }
 
@@ -66,7 +72,7 @@ describe("Configuracoes", () => {
   it("avisa quando a permissão de notificação foi negada", async () => {
     servidor();
     definirPermissao("negada");
-    await montar();
+    await montar("/configuracoes/preferencias", "preferencias");
     expect(screen.getByText("Notificações desativadas no Android")).toBeTruthy();
   });
 
@@ -80,32 +86,49 @@ describe("Configuracoes", () => {
 
   it("não mostra o aviso com a permissão concedida", async () => {
     servidor();
-    await montar();
+    await montar("/configuracoes/preferencias", "preferencias");
     expect(screen.queryByText("Notificações desativadas no Android")).toBeNull();
   });
 
-  it("mostra perfil e preferências", async () => {
+  it("principal: mostra perfil, os 3 itens e Sair em #DC2626", async () => {
     servidor();
     await montar();
-    expect(await screen.findByText("Arthur")).toBeTruthy();
     expect(screen.getByText("a@b.com")).toBeTruthy();
+    expect(screen.getByText("Trocar senha")).toBeTruthy();
+    expect(screen.getByText("Preferências")).toBeTruthy();
+    expect(screen.getByText("Servidor")).toBeTruthy();
+    expect(screen.getByText("Sair")).toHaveStyle({ color: "#DC2626" });
+  });
+
+  it("principal: tocar em Preferências, Servidor e Trocar senha navega", async () => {
+    servidor();
+    await montar();
+    await fireEvent.press(screen.getByText("Preferências"));
+    await waitFor(() => expect(screen).toHavePathname("/configuracoes/preferencias"));
     expect(await screen.findByDisplayValue("America/Sao_Paulo")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Voltar" }));
+    await waitFor(() => expect(screen).toHavePathname("/configuracoes"));
+    await fireEvent.press(screen.getByText("Servidor"));
+    await waitFor(() => expect(screen).toHavePathname("/configuracoes/servidor"));
     expect(screen.getByDisplayValue("https://dion.exemplo.com")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Voltar" }));
+    await fireEvent.press(await screen.findByText("Trocar senha"));
+    await waitFor(() => expect(screen).toHavePathname("/configuracoes/senha"));
   });
 
   it("TemaAplicado: escolher Escuro aplica os tokens escuros e salva", async () => {
     const chamadas = servidor();
-    await montar();
-    const tela = await screen.findByTestId("tela-configuracoes");
+    await montar("/configuracoes/preferencias", "preferencias");
+    const tela = await screen.findByTestId("tela-preferencias");
     expect(tela).toHaveStyle({ backgroundColor: CLARO.fundo2 });
     await fireEvent.press(await screen.findByRole("radio", { name: "Escuro" }));
-    await waitFor(() => expect(screen.getByTestId("tela-configuracoes")).toHaveStyle({ backgroundColor: ESCURO.fundo2 }));
+    await waitFor(() => expect(screen.getByTestId("tela-preferencias")).toHaveStyle({ backgroundColor: ESCURO.fundo2 }));
     await waitFor(() => expect(chamadas.some((c) => c.metodo === "PUT" && (c.corpo as { tema: string }).tema === "escuro")).toBe(true));
   });
 
   it("trocar senha exige ao menos 10 caracteres", async () => {
     const chamadas = servidor({ "POST /auth/senha/trocar": () => json(204, null) });
-    await montar();
+    await montar("/configuracoes/senha", "senha");
     await fireEvent.changeText(await screen.findByLabelText("Senha atual"), "antiga123456");
     await fireEvent.changeText(screen.getByLabelText("Nova senha"), "curta");
     await fireEvent.press(screen.getByRole("button", { name: "Trocar senha" }));
@@ -118,7 +141,7 @@ describe("Configuracoes", () => {
 
   it("salvar o fuso grava as preferências", async () => {
     const chamadas = servidor();
-    await montar();
+    await montar("/configuracoes/preferencias", "preferencias");
     await fireEvent.changeText(await screen.findByDisplayValue("America/Sao_Paulo"), "Europe/Lisbon");
     await fireEvent.press(screen.getByRole("button", { name: "Salvar preferências" }));
     expect(await screen.findByText("Preferências salvas.")).toBeTruthy();
@@ -201,7 +224,7 @@ describe("Configuracoes", () => {
   it("falha ao gravar a nova URL: avisa, desloga e libera o botão", async () => {
     servidor();
     const alerta = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-    await montar();
+    await montar("/configuracoes/servidor", "servidor");
     jest.spyOn(config, "gravarUrlServidor").mockRejectedValue(new Error("disco cheio"));
     await fireEvent.changeText(screen.getByDisplayValue("https://dion.exemplo.com"), "https://outro.exemplo.com");
     await fireEvent.press(screen.getByRole("button", { name: "Trocar servidor" }));
@@ -212,7 +235,7 @@ describe("Configuracoes", () => {
 
   it("trocar a URL do servidor desloga e grava a nova URL", async () => {
     const chamadas = servidor();
-    await montar();
+    await montar("/configuracoes/servidor", "servidor");
     await fireEvent.changeText(await screen.findByDisplayValue("https://dion.exemplo.com"), "https://outro.exemplo.com");
     await fireEvent.press(screen.getByRole("button", { name: "Trocar servidor" }));
     await waitFor(() => expect(screen).toHavePathname("/entrar"));
