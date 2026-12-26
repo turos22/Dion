@@ -120,9 +120,9 @@ describe("Calendario", () => {
     await fireEvent.press(await screen.findByRole("button", { name: /, 7 de dezembro/ }));
     await screen.findByText("Revisar agenda");
     await fireEvent.press(screen.getAllByRole("button", { name: /^concluir/i })[0]!);
-    expect(await screen.findByText("Concluir ACT-9?")).toBeTruthy();
+    expect(await screen.findByText("Concluir Revisar agenda?")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
-    expect(screen.queryByText("Concluir ACT-9?")).toBeNull();
+    expect(screen.queryByText("Concluir Revisar agenda?")).toBeNull();
     expect(concluir()).toHaveLength(0);
     await fireEvent.press(screen.getAllByRole("button", { name: /^concluir/i })[0]!);
     await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));

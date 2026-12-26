@@ -136,9 +136,9 @@ describe("Detalhe da área", () => {
     const chamadas = servidor();
     await abrir("/setor/s1");
     await fireEvent.press(await screen.findByRole("button", { name: "Concluir Tela de prontuário" }));
-    expect(await screen.findByText("Concluir ACT-43?")).toBeTruthy();
+    expect(await screen.findByText("Concluir Tela de prontuário?")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
-    expect(screen.queryByText("Concluir ACT-43?")).toBeNull();
+    expect(screen.queryByText("Concluir Tela de prontuário?")).toBeNull();
     expect(posts(chamadas, "/concluir")).toHaveLength(0);
     await fireEvent.press(screen.getByRole("button", { name: "Concluir Tela de prontuário" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Confirmar" }));
@@ -151,7 +151,7 @@ describe("Detalhe da área", () => {
     await screen.findByTestId("cartao-t1");
     expect(screen.queryByRole("button", { name: "Concluir Migração Paeeon Web" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Concluir Tarefa solta" }));
-    expect(await screen.findByText("Concluir ACT-50?")).toBeTruthy();
+    expect(await screen.findByText("Concluir Tarefa solta?")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(posts(chamadas, "/tarefas/t5/concluir")).toHaveLength(1));
   });

@@ -8,15 +8,15 @@ export function DialogosConclusao({ c }: { c: ReturnType<typeof useConclusao> })
     <>
       {m && (
         <Confirmacao
-          titulo={recorrente ? `Marcar ${m.item.codigo} como feita?` : `Concluir ${m.item.codigo}?`}
-          itens={[m.item.nome]}
+          titulo={recorrente ? `Marcar ${m.item.nome} como feita?` : `Concluir ${m.item.nome}?`}
+          itens={[]}
           onConfirmar={() => void c.confirmarMarcacao()}
           onCancelar={c.cancelarMarcacao}
         />
       )}
       {c.pedido && (
         <Confirmacao
-          titulo={`Concluir ${c.pedido.item.codigo} mesmo assim?`}
+          titulo={`Concluir ${c.pedido.item.nome} mesmo assim?`}
           itens={[`${c.pedido.quantidade} ${c.pedido.quantidade === 1 ? "subtarefa aberta" : "subtarefas abertas"}`]}
           onConfirmar={() => void c.confirmar()}
           onCancelar={c.cancelar}
