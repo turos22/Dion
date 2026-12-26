@@ -26,6 +26,7 @@ Preencha o `.env`:
 - `DION_URL_PUBLICA=https://<subdominio>`, `DION_ATRAS_DE_PROXY=1`, `DION_ORIGENS_PERMITIDAS` (mantém as do desktop).
 - SMTP (`DION_SMTP_*`): a senha o Arthur digita direto na VM. O SMTP é necessário para criar a conta.
 - `DION_VERSAO`: a versão enviada por `enviar.sh`.
+- Google Agenda (opcional): `DION_GOOGLE_AGENDA_CLIENT_ID`, `DION_GOOGLE_AGENDA_CLIENT_SECRET` e `DION_CHAVE_CRIPTO`. Veja a seção "Google Agenda".
 - Proxy: com proxy já existente na VM, aponte-o para `127.0.0.1:${DION_PORTA_LOCAL}` (porta publicada só em 127.0.0.1). Se esse proxy roda em contêiner, `127.0.0.1` dentro dele não é o host: use o IP/gateway do host ou ligue-o à rede adequada. Com o Caddy do compose, preencha `DION_DOMINIO` (obrigatório; vazio, o Caddy não sobe), copie o `Caddyfile` e suba com `--profile proxy`.
 
 ```sh
@@ -36,6 +37,24 @@ docker compose -p dion exec dion /dion conta criar --nome "..." --email "..."   
 ```
 
 Backup diário (03:30, 14 dias): instale `deploy/backup.sh` e `deploy/restaurar.sh` em `/srv/dion`, copie `systemd/dion-backup.service` e `.timer` para `/etc/systemd/system/` e rode `systemctl enable --now dion-backup.timer`.
+
+## Google Agenda
+
+Opcional. Sem as três variáveis, o servidor sobe normalmente e as Configurações mostram "Não configurada no servidor".
+
+No [Google Cloud Console](https://console.cloud.google.com/):
+
+1. Crie um projeto (ou use um existente) só para o Dion.
+2. APIs e serviços → Biblioteca → ative a **Google Calendar API**.
+3. Google Auth Platform → **Branding**: nome do app, e-mail de suporte e domínio autorizado (o de `DION_URL_PUBLICA`).
+4. **Audience**: tipo *Externo* e publique em **In production**. Em *Testing* o refresh token expira em 7 dias e a integração cai sozinha.
+5. **Data access**: adicione só o escopo `https://www.googleapis.com/auth/calendar.app.created` (agendas criadas pelo app). Escopo não sensível: não exige verificação do Google.
+6. **Clients** → criar cliente OAuth do tipo **Aplicativo da Web**, com URI de redirecionamento autorizado `${DION_URL_PUBLICA}/api/v1/integracoes/google/retorno` (ex.: `https://dion.arthuroroscodev.online/api/v1/integracoes/google/retorno`). Origens JavaScript não são necessárias.
+7. Copie o Client ID para `DION_GOOGLE_AGENDA_CLIENT_ID` e o segredo para `DION_GOOGLE_AGENDA_CLIENT_SECRET` (digitado direto na VM).
+8. Gere a chave: `openssl rand -hex 32` → `DION_CHAVE_CRIPTO`. Ela cifra os refresh tokens no banco; perdê-la ou trocá-la exige reconectar em Configurações → Integrações.
+9. `docker compose -p dion up -d dion` e conecte pelo web ou Android.
+
+O cliente de login (`DION_GOOGLE_CLIENT_IDS`) é outro; não reutilize o mesmo cliente para as duas coisas.
 
 ## Atualizar
 
