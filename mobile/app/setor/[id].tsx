@@ -121,7 +121,7 @@ export default function Area() {
         style={[{ flexDirection: "row", backgroundColor: t.fundo, borderRadius: RAIO, overflow: "hidden", opacity: tf.estado === "aberta" ? 1 : 0.6 }, sombraCartao(t)]}
       >
         <View style={{ width: 5, backgroundColor: cor }} />
-        <View style={{ flex: 1, gap: 4, paddingVertical: 8, paddingRight: 12, paddingLeft: raiz.filhos.length === 0 ? 0 : 12 }}>
+        <View testID="conteudo-cartao" style={{ flex: 1, gap: 4, paddingVertical: 8, paddingRight: 12, paddingLeft: raiz.filhos.length === 0 ? 4 : 16 }}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             {raiz.filhos.length === 0 && <CaixaConcluir tf={tf} cor={cor} online={online} onPress={() => concluir(tf)} />}
             <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${tf.id}`)} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
@@ -131,7 +131,7 @@ export default function Area() {
           </View>
           {(partes.length > 0 || todos.length > 0) && (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", paddingLeft: raiz.filhos.length === 0 ? 12 : 0 }}>
-              {todos.length > 0 && <Text accessibilityLabel={`${feitas} de ${todos.length} subtarefas`} style={{ color: t.texto2, fontSize: 12 }}>{`⊑ ${feitas}/${todos.length}`}</Text>}
+              {todos.length > 0 && <Text accessibilityLabel={`${feitas} de ${todos.length} subtarefas`} style={{ color: t.texto2, fontSize: 12, paddingLeft: 2 }}>{`⊑ ${feitas}/${todos.length}`}</Text>}
               {partes.length > 0 && <Text style={{ color: t.texto2, fontSize: 12 }}>{partes.join(" · ")}</Text>}
             </View>
           )}
