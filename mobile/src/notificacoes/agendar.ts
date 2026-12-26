@@ -17,7 +17,7 @@ export type ModuloNotificacoes = Pick<
 >;
 
 type Dados = { id?: unknown; quando?: unknown };
-const doDion = (id: unknown): id is string => typeof id === "string" && (id.startsWith("resumo:") || id.startsWith("lembrete:"));
+const doDion = (id: unknown): id is string => typeof id === "string" && (id.startsWith("resumo:") || id.startsWith("lembrete:") || id.startsWith("rotina:"));
 
 async function agendadasDoDion(n: ModuloNotificacoes) {
   return (await n.getAllScheduledNotificationsAsync()).filter((r) => doDion((r.content.data as Dados | undefined)?.id));

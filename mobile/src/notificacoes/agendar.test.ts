@@ -101,4 +101,13 @@ describe("agendar", () => {
     await cancelarNotificacoesDoDion(m);
     expect([...agendadas.keys()]).toEqual(["outro"]);
   });
+
+  test("RotinaEhDoDion: aviso de rotina é reconhecido e cancelado quando some do plano", async () => {
+    const { m, agendadas } = falso();
+    const rotina = { id: "rotina:r1:2026-12-28:08:00", quando: new Date("2099-12-28T11:00:00Z"), titulo: "Água", corpo: "Um copo" };
+    await agendar([rotina], m);
+    expect([...agendadas.keys()]).toEqual([rotina.id]);
+    await agendar(sete("07:00"), m);
+    expect(agendadas.has(rotina.id)).toBe(false);
+  });
 });

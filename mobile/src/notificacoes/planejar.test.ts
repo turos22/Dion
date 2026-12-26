@@ -97,3 +97,41 @@ describe("coletarEntrada", () => {
     expect(await coletarEntrada(cache, new Date())).toBeNull();
   });
 });
+
+describe("planejar rotinas", () => {
+  const rotina = (o: Record<string, unknown> = {}) =>
+    ({ id: "r1", nome: "Beba água", icone: "cup-water", cor: null, frase: "Um copo", dias_semana: [1, 3], horarios: ["08:00", "15:00"],
+      ativa: true, ordem: 1, sequencia: 0, feita_hoje: false, prevista_hoje: false, ...o }) as NonNullable<Entrada["rotinas"]>[number];
+  const so = (e: Entrada) => planejar(e).filter((x) => x.id.startsWith("rotina:"));
+
+  test("RotinaSoNosDiasPrevistos: cada horário nos dias da semana, no fuso", () => {
+    // 2026-12-24 é quinta; nos 7 dias seguintes há segunda 28 e quarta 30.
+    const p = so(base({ preferencias: { resumo_ativo: false, resumo_horario: "07:00" }, rotinas: [rotina()] }));
+    expect(p.map((x) => x.id)).toEqual([
+      "rotina:r1:2026-12-28:08:00", "rotina:r1:2026-12-28:15:00", "rotina:r1:2026-12-30:08:00", "rotina:r1:2026-12-30:15:00",
+    ]);
+    expect(p[0]!.quando.toISOString()).toBe("2026-12-28T11:00:00.000Z");
+    expect(p[0]).toMatchObject({ titulo: "Beba água", corpo: "Um copo" });
+  });
+
+  test("RotinaInativaOuFeitaHoje: inativa não avisa; feita hoje pula só os horários de hoje", () => {
+    expect(so(base({ rotinas: [rotina({ ativa: false })] }))).toHaveLength(0);
+    const todos = [0, 1, 2, 3, 4, 5, 6];
+    const p = so(base({ agora: new Date("2026-12-24T09:00:00Z"), rotinas: [rotina({ dias_semana: todos, horarios: ["10:00"], feita_hoje: true })] }));
+    expect(p[0]!.id).toBe("rotina:r1:2026-12-25:10:00");
+    const q = so(base({ agora: new Date("2026-12-24T09:00:00Z"), rotinas: [rotina({ dias_semana: todos, horarios: ["10:00"] })] }));
+    expect(q[0]!.id).toBe("rotina:r1:2026-12-24:10:00");
+  });
+
+  test("RotinaSemFrase usa um corpo padrão", () => {
+    expect(so(base({ rotinas: [rotina({ frase: "" })] }))[0]!.corpo).toBe("Hora da rotina.");
+  });
+
+  test("ColetarRotinasDoCache", async () => {
+    const cache = new Cache(await abrirArmazemSqlite());
+    await cache.gravar("preferencias", { fuso: SP, resumo_ativo: false, resumo_horario: "07:00", tema: "sistema" });
+    await cache.gravar("rotinas", [rotina()]);
+    const e = await coletarEntrada(cache, new Date("2026-12-24T12:00:00Z"));
+    expect(e!.rotinas).toHaveLength(1);
+  });
+});
