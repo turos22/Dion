@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -32,12 +33,13 @@ func NovoRepositorio(pool *pgxpool.Pool) *Repositorio {
 }
 
 type Setor struct {
-	ID        uuid.UUID
-	Nome      string
-	Prefixo   string
-	Cor       *string
-	Descricao *string
-	Arquivado bool
+	ID         uuid.UUID
+	Nome       string
+	Prefixo    string
+	Cor        *string
+	Descricao  *string
+	Arquivado  bool
+	FotoVersao *time.Time
 }
 
 func traduzirErro(err error) error {
@@ -68,7 +70,8 @@ func validarDescricao(d *string) error {
 	return nil
 }
 
-const colunasSetor = `id, nome, prefixo, cor, descricao, arquivado`
+const colunasSetor = `id, nome, prefixo, cor, descricao, arquivado,
+	(SELECT f.alterada_em FROM setor_fotos f WHERE f.setor_id = setores.id)`
 
 // proximoNumeroSQL continua a numeração já usada pelo prefixo $3 nas tarefas do usuário $1.
 const proximoNumeroSQL = `(SELECT 1 + COALESCE(MAX(substring(codigo FROM char_length($3) + 2)::bigint), 0)
@@ -76,7 +79,7 @@ const proximoNumeroSQL = `(SELECT 1 + COALESCE(MAX(substring(codigo FROM char_le
 
 func lerSetor(l pgx.Row) (Setor, error) {
 	var s Setor
-	err := l.Scan(&s.ID, &s.Nome, &s.Prefixo, &s.Cor, &s.Descricao, &s.Arquivado)
+	err := l.Scan(&s.ID, &s.Nome, &s.Prefixo, &s.Cor, &s.Descricao, &s.Arquivado, &s.FotoVersao)
 	return s, err
 }
 
