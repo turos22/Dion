@@ -16,7 +16,9 @@ import type { Item } from "../../src/dados/emAberto";
 import { diaDoPrazo, useHoje } from "../../src/dados/hoje";
 import { useOnline } from "../../src/dados/leitura";
 import { useEu, usePreferencias } from "../../src/dados/preferencias";
+import { separarPorHoje, useAcoesRotina, useRotinas } from "../../src/dados/rotinas";
 import { useCorDoSetor } from "../../src/dados/setores";
+import { CartaoRotina } from "../../src/rotinas/CartaoRotina";
 import { useConclusao, useCriacoesPendentes, useFilaPendente } from "../../src/dados/tarefas";
 import { RAIO, sombraCartao, useTema } from "../../src/tema";
 
@@ -46,6 +48,9 @@ export default function Inicio() {
   const conclusao = useConclusao();
   const { marcar, falha } = conclusao;
   const [atualizando, setAtualizando] = useState(false);
+  const rotinas = useRotinas();
+  const { alternar } = useAcoesRotina();
+  const [falhaRotina, setFalhaRotina] = useState<string | null>(null);
 
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
 
@@ -84,6 +89,7 @@ export default function Inicio() {
   const pai = (i: Item) => i.caminho[i.caminho.length - 1];
   const abrir = (i: Item) => () => router.push(`/tarefa/${i.tarefa_id}`);
   const pendenteOc = (i: Item) => pendentes.has(`${i.tarefa_id}|${dados.data}`);
+  const rotinasAFazer = separarPorHoje(rotinas.data?.dados ?? []).hoje.filter((r) => !r.feita_hoje);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.fundo2 }}>
@@ -134,6 +140,29 @@ export default function Inicio() {
                 </View>
               ))}
             </>
+          )}
+          {falhaRotina && (
+            <Text accessibilityRole="alert" style={{ color: t.atrasada, marginBottom: 6 }}>
+              {falhaRotina}
+            </Text>
+          )}
+          {rotinasAFazer.length > 0 && (
+            <Secao titulo="Rotinas" contagem={rotinasAFazer.length} inicialAberta={false}>
+              <View style={{ gap: 8, marginTop: 4 }}>
+                {rotinasAFazer.map((r) => (
+                  <CartaoRotina
+                    key={r.id}
+                    rotina={r}
+                    podeMarcar
+                    onAbrir={() => router.push(`/rotina/${r.id}`)}
+                    onAlternar={() => {
+                      setFalhaRotina(null);
+                      void alternar(r, dados.data).catch(() => setFalhaRotina("Não foi possível marcar. Tente de novo."));
+                    }}
+                  />
+                ))}
+              </View>
+            </Secao>
           )}
           <Secao titulo="Hoje" contagem={dados.do_dia.length} cor={COR_SECAO.hoje}>
             {agrupar(dados.do_dia).map((g) => (

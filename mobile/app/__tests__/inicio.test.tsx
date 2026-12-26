@@ -285,3 +285,33 @@ describe("Inicio", () => {
     await waitFor(() => expect(concluir()).toHaveLength(1));
   });
 });
+
+describe("Inicio — rotinas", () => {
+  const rotina = (o: Record<string, unknown>) => ({
+    id: "r1", nome: "Beba água", icone: "cup-water", cor: null, frase: "", dias_semana: [0, 1, 2, 3, 4, 5, 6], horarios: [],
+    ativa: true, ordem: 1, sequencia: 0, feita_hoje: false, prevista_hoje: true, ...o,
+  });
+  const ROTINAS = [
+    rotina({}),
+    rotina({ id: "r2", nome: "Já feita", feita_hoje: true }),
+    rotina({ id: "r3", nome: "Outro dia", prevista_hoje: false }),
+    rotina({ id: "r4", nome: "Inativa", ativa: false }),
+  ];
+
+  it("SecaoRotinasRecolhida: só previstas e não feitas; marcar envia PUT", async () => {
+    const { chamadas } = servidor({
+      "GET /rotinas": () => json(200, ROTINAS),
+      "PUT /rotinas/r1/marcas/2026-12-24": () => json(204, null),
+    });
+    await montar();
+    const botao = await screen.findByRole("button", { name: "Rotinas, 1" });
+    expect(botao.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.queryByText("Beba água")).toBeNull();
+    await fireEvent.press(botao);
+    expect(screen.getByText("Beba água")).toBeTruthy();
+    for (const n of ["Já feita", "Outro dia", "Inativa"]) expect(screen.queryByText(n)).toBeNull();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Marcar Beba água" }));
+    await waitFor(() => expect(chamadas.some((c) => c.metodo === "PUT" && c.url.endsWith("/rotinas/r1/marcas/2026-12-24"))).toBe(true));
+    expect(screen.queryByText("Não foi possível marcar. Tente de novo.")).toBeNull();
+  });
+});
