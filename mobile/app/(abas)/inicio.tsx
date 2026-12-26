@@ -4,6 +4,8 @@ import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react
 import { useRouter } from "expo-router";
 import { COR_SECAO, dataLonga, diasEntre, textoVenceu } from "@dion/nucleo";
 import { Cabecalho } from "../../src/comum/Cabecalho";
+import { RESPIRO_TOPO } from "../../src/comum/Tela";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Fab } from "../../src/comum/Fab";
 import { agrupar, resumo, saudacao } from "../../src/inicio/inicio";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
@@ -86,11 +88,11 @@ export default function Inicio() {
   const pendenteOc = (i: Item) => pendentes.has(`${i.tarefa_id}|${dados.data}`);
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.fundo2 }}>
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.fundo2 }}>
       <ScrollView
         testID="inicio-rolagem"
         refreshControl={<RefreshControl refreshing={atualizando} onRefresh={() => void atualizar()} />}
-        contentContainerStyle={{ paddingBottom: espacoAbas }}
+        contentContainerStyle={{ paddingTop: RESPIRO_TOPO, paddingBottom: espacoAbas }}
       >
         <Cabecalho titulo={saudacao(fuso, eu?.nome)} subtitulo={resumo(dados.do_dia.length, dados.atrasadas.length)}>
           <Text style={{ color: t.texto2, fontSize: 13, marginTop: 2 }}>{dataLonga(dados.data)}</Text>
@@ -158,6 +160,6 @@ export default function Inicio() {
       </ScrollView>
       <Fab rotulo="Nova tarefa" onPress={() => router.push("/tarefa/nova")} />
       <DialogosConclusao c={conclusao} />
-    </View>
+    </SafeAreaView>
   );
 }

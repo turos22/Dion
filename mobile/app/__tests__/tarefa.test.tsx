@@ -107,6 +107,15 @@ describe("Tarefa", () => {
     expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ nome: "Outra" });
   });
 
+  it("DataInteira: data e hora em linhas separadas para dd/mm/aaaa caber em 360dp", async () => {
+    servidor({ "GET /tarefas/t1": () => json(200, tarefa({ dia_inteiro: false, inicio: "2026-12-30T12:00:00Z" })) });
+    await abrir("/tarefa/t1");
+    const linha = await screen.findByTestId("linha-data-início");
+    expect(within(linha).getByLabelText("Data de início")).toBeTruthy();
+    expect(within(linha).queryByLabelText("Hora de início")).toBeNull();
+    expect(within(screen.getByTestId("linha-hora-início")).getByLabelText("Hora de início")).toBeTruthy();
+  });
+
   it("HoraNoFuso: 19:00 em São Paulo vira 22:00Z", async () => {
     const chamadas = servidor({
       "GET /tarefas/t1": () => json(200, tarefa({ dia_inteiro: false, inicio: "2026-12-30T12:00:00Z", fim: "2026-12-30T23:00:00Z" })),
@@ -181,6 +190,19 @@ describe("Tarefa", () => {
       expect(screen.getByRole("button", { name: nome }).props.accessibilityState).toMatchObject({ disabled: true });
     }
     expect(within(screen.getByTestId("tarefa")).getByText("Indisponível offline. Edite quando a conexão voltar.")).toBeTruthy();
+  });
+
+  it("RodapeSemTruncar: Excluir é só ícone e os rótulos não são cortados", async () => {
+    servidor();
+    await abrir("/tarefa/t1");
+    const barra = await screen.findByTestId("barra-acoes");
+    expect(within(barra).queryByText("Excluir")).toBeNull();
+    expect(within(barra).getByRole("button", { name: "Excluir" })).toBeTruthy();
+    // Margem interna curta: em 360dp os dois rótulos com ícone cabem lado a lado.
+    for (const rotulo of ["Concluir", "Cancelar"]) {
+      const estilo = [within(barra).getByText(rotulo).props.style].flat(5).filter(Boolean);
+      expect(estilo.at(-1)?.marginHorizontal ?? estilo.findLast((e: { marginHorizontal?: number }) => e.marginHorizontal != null)?.marginHorizontal).toBeLessThanOrEqual(8);
+    }
   });
 
   it("AdicionarMeta: meta nova vai na lista inteira do PATCH", async () => {

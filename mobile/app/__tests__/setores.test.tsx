@@ -112,6 +112,9 @@ describe("Detalhe da área", () => {
     expect(within(raiz).getByTestId("topico-t3")).toBeTruthy();
     expect(within(raiz).getByTestId("topico-t4")).toBeTruthy();
     expect(within(raiz).getByText("⊑ 0/3")).toBeTruthy();
+    // O glifo ⊑ estoura a caixa à esquerda; o conteúdo do cartão precisa de folga da barra lateral.
+    expect(within(raiz).getByTestId("conteudo-cartao").props.style.paddingLeft).toBeGreaterThanOrEqual(16);
+    expect(within(raiz).getByText("⊑ 0/3").props.style.paddingLeft).toBeGreaterThanOrEqual(2);
     for (const c of ["ACT-30", "ACT-42", "ACT-43", "ACT-44"]) expect(within(raiz).queryByText(c)).toBeNull();
     expect(screen.queryByText(/› ACT/)).toBeNull();
     const recuos = ["topico-t2", "topico-t3"].map((id) => screen.getByTestId(id).props.style.marginLeft);

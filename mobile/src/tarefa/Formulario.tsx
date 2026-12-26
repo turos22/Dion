@@ -53,30 +53,33 @@ const dois = (n: number) => String(n).padStart(2, "0");
 function CampoData({ rotulo, valor, onMudar, comHora, editavel }: { rotulo: "início" | "fim"; valor: CamposData; onMudar: (c: CamposData) => void; comHora: boolean; editavel: boolean }) {
   const cap = rotulo === "início" ? "Início" : "Fim";
   return (
-    <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-      <TextInput
-        mode="outlined"
-        style={{ flex: 1 }}
-        label={`Data de ${rotulo}`}
-        accessibilityLabel={`Data de ${rotulo}`}
-        placeholder="dd/mm/aaaa"
-        keyboardType="number-pad"
-        value={valor.data}
-        editable={editavel}
-        onChangeText={(v) => onMudar({ ...valor, data: mascaraData(v) })}
-      />
-      <IconButton
-        icon="calendar"
-        accessibilityLabel={`Escolher data de ${rotulo}`}
-        disabled={!editavel}
-        onPress={() => abrirSeletor("date", valor, (d) => onMudar({ ...valor, data: `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()}` }))}
-      />
+    // Data e hora em linhas próprias: lado a lado, dd/mm/aaaa não cabia em 360dp.
+    <View style={{ gap: 8 }}>
+      <View testID={`linha-data-${rotulo}`} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+        <TextInput
+          mode="outlined"
+          style={{ flex: 1 }}
+          label={`Data de ${rotulo}`}
+          accessibilityLabel={`Data de ${rotulo}`}
+          placeholder="dd/mm/aaaa"
+          keyboardType="number-pad"
+          value={valor.data}
+          editable={editavel}
+          onChangeText={(v) => onMudar({ ...valor, data: mascaraData(v) })}
+        />
+        <IconButton
+          icon="calendar"
+          accessibilityLabel={`Escolher data de ${rotulo}`}
+          disabled={!editavel}
+          onPress={() => abrirSeletor("date", valor, (d) => onMudar({ ...valor, data: `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()}` }))}
+        />
+      </View>
       {comHora && (
-        <>
+        <View testID={`linha-hora-${rotulo}`} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
           <TextInput
             mode="outlined"
-            style={{ width: 92 }}
-            label={`Hora`}
+            style={{ flex: 1 }}
+            label={`Hora de ${rotulo}`}
             accessibilityLabel={`Hora de ${rotulo}`}
             placeholder="HH:MM"
             keyboardType="number-pad"
@@ -90,7 +93,7 @@ function CampoData({ rotulo, valor, onMudar, comHora, editavel }: { rotulo: "in�
             disabled={!editavel}
             onPress={() => abrirSeletor("time", valor, (d) => onMudar({ ...valor, hora: `${dois(d.getHours())}:${dois(d.getMinutes())}` }))}
           />
-        </>
+        </View>
       )}
     </View>
   );

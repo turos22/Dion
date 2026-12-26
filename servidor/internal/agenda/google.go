@@ -48,9 +48,47 @@ func NovoClienteGoogle(cfg *oauth2.Config, base string) ClienteAgenda {
 	return &clienteGoogle{cfg: cfg, base: base, urlRevogar: "https://oauth2.googleapis.com/revoke"}
 }
 
-type erroStatus struct{ status int }
+type erroStatus struct {
+	status int
+	motivo string
+}
 
-func (e erroStatus) Error() string { return fmt.Sprintf("google respondeu status %d", e.status) }
+func (e erroStatus) Error() string {
+	if e.motivo == "" {
+		return fmt.Sprintf("google respondeu status %d", e.status)
+	}
+	return fmt.Sprintf("google respondeu status %d: %s", e.status, e.motivo)
+}
+
+// limiteMotivo corta a mensagem do Google para não inflar logs e a situação mostrada ao usuário.
+const limiteMotivo = 200
+
+// motivoGoogle extrai error.message e error.errors[].reason do corpo de erro do Google.
+// Só esses campos entram no erro; o corpo bruto nunca, para não arrastar tokens ou dados.
+func motivoGoogle(corpo io.Reader) string {
+	var r struct {
+		Error struct {
+			Message string `json:"message"`
+			Errors  []struct {
+				Reason string `json:"reason"`
+			} `json:"errors"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(io.LimitReader(corpo, 64<<10)).Decode(&r); err != nil {
+		return ""
+	}
+	m := r.Error.Message
+	if len(r.Error.Errors) > 0 && r.Error.Errors[0].Reason != "" {
+		if m != "" {
+			m += " "
+		}
+		m += "(" + r.Error.Errors[0].Reason + ")"
+	}
+	if runas := []rune(m); len(runas) > limiteMotivo {
+		m = string(runas[:limiteMotivo]) + "…"
+	}
+	return m
+}
 
 func (c *clienteGoogle) chamar(ctx context.Context, tok *oauth2.Token, metodo, caminho string, corpo, saida any) error {
 	var leitor io.Reader
@@ -84,8 +122,9 @@ func (c *clienteGoogle) chamar(ctx context.Context, tok *oauth2.Token, metodo, c
 		return ErrAcessoRevogado
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		motivo := motivoGoogle(resp.Body)
 		_, _ = io.Copy(io.Discard, resp.Body)
-		return erroStatus{resp.StatusCode}
+		return erroStatus{status: resp.StatusCode, motivo: motivo}
 	}
 	if saida != nil {
 		return json.NewDecoder(resp.Body).Decode(saida)
@@ -199,7 +238,7 @@ func (c *clienteGoogle) Revogar(ctx context.Context, tok *oauth2.Token) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return erroStatus{resp.StatusCode}
+		return erroStatus{status: resp.StatusCode}
 	}
 	return nil
 }

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { diasDoMes, formatarDiaLongo, hojeNoFuso } from "@dion/nucleo";
 import { Cabecalho } from "../../src/comum/Cabecalho";
+import { RESPIRO_TOPO } from "../../src/comum/Tela";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { LinhaItem } from "../../src/comum/LinhaItem";
@@ -78,8 +80,8 @@ export default function Calendario() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.fundo2 }}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: espacoAbas }}>
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.fundo2 }}>
+      <ScrollView contentContainerStyle={{ paddingTop: RESPIRO_TOPO, paddingHorizontal: 16, paddingBottom: espacoAbas }}>
         <View style={{ marginHorizontal: -16 }}>
           <Cabecalho titulo="Calendário" subtitulo="toque num dia para ver as tarefas" />
         </View>
@@ -164,6 +166,6 @@ export default function Calendario() {
         ))}
       </ScrollView>
       <DialogosConclusao c={conclusao} />
-    </View>
+    </SafeAreaView>
   );
 }

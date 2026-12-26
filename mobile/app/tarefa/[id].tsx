@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { Button } from "react-native-paper";
+import { Button, IconButton } from "react-native-paper";
 import { Tela } from "../../src/comum/Tela";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
@@ -44,6 +44,9 @@ function SomenteLeitura({ texto }: { texto: string }) {
     </View>
   );
 }
+
+// Rodapé em 360dp: margem curta no rótulo para "Concluir" e "Cancelar" não truncarem.
+const ROTULO_RODAPE = { marginHorizontal: 8 };
 
 function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
   const t = useTema();
@@ -210,25 +213,23 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
       </Tela>
       <View
         testID="barra-acoes"
-        style={{ flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10 + insets.bottom, borderTopWidth: 1, borderTopColor: t.divisoria, backgroundColor: t.fundo2 }}
+        style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10 + insets.bottom, borderTopWidth: 1, borderTopColor: t.divisoria, backgroundColor: t.fundo2 }}
       >
         {aberta ? (
           <>
-            <Button style={{ flex: 1 }} mode="contained" icon="check" accessibilityLabel="Concluir" disabled={!editavel} onPress={guardar(aoConcluir)}>
+            <Button style={{ flex: 1 }} compact labelStyle={ROTULO_RODAPE} mode="contained" icon="check" accessibilityLabel="Concluir" disabled={!editavel} onPress={guardar(aoConcluir)}>
               Concluir
             </Button>
-            <Button style={{ flex: 1 }} mode="outlined" accessibilityLabel="Cancelar tarefa" disabled={!editavel} onPress={guardar(() => void executar(() => cancelar(tarefa.id)))}>
+            <Button style={{ flex: 1 }} compact labelStyle={ROTULO_RODAPE} mode="outlined" icon="close" accessibilityLabel="Cancelar tarefa" disabled={!editavel} onPress={guardar(() => void executar(() => cancelar(tarefa.id)))}>
               Cancelar
             </Button>
           </>
         ) : (
-          <Button style={{ flex: 1 }} mode="contained" icon="restore" accessibilityLabel="Reabrir" disabled={!editavel} onPress={guardar(() => void executar(() => reabrir(tarefa.id)))}>
+          <Button style={{ flex: 1 }} compact labelStyle={ROTULO_RODAPE} mode="contained" icon="restore" accessibilityLabel="Reabrir" disabled={!editavel} onPress={guardar(() => void executar(() => reabrir(tarefa.id)))}>
             Reabrir
           </Button>
         )}
-        <Button mode="text" icon="delete-outline" textColor={t.atrasada} accessibilityLabel="Excluir" disabled={!editavel} onPress={guardar(() => setPedido({ tipo: "excluir" }))}>
-          Excluir
-        </Button>
+        <IconButton icon="delete-outline" iconColor={t.atrasada} accessibilityLabel="Excluir" disabled={!editavel} onPress={guardar(() => setPedido({ tipo: "excluir" }))} style={{ margin: 0 }} />
       </View>
       {pedido?.tipo === "conflito" && (
         <Confirmacao titulo="Ajustar o período das subtarefas?" itens={pedido.itens} onConfirmar={confirmarPedido} onCancelar={() => setPedido(null)} />
