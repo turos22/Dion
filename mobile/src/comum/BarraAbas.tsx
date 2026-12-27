@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Tabs } from "expo-router";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useTema } from "../tema";
 import { REDUZIR } from "./movimento";
 
@@ -33,7 +33,8 @@ export function useBaseFab(): number {
 }
 
 const RESPIRO = 6;
-const MOLA = { damping: 18, stiffness: 220, reduceMotion: REDUZIR };
+// Pílula desliza sem inércia: curva que só desacelera, sem overshoot.
+const DESLIZE = { duration: 220, easing: Easing.out(Easing.cubic), reduceMotion: REDUZIR };
 
 // Ícone da aba: dá um pulinho (1 → 1,15 → 1) ao ser tocado.
 function IconeAba({ nome, cor, pulo }: { nome: NomeIcone; cor: string; pulo: number }) {
@@ -58,7 +59,7 @@ export function BarraAbas({ state, descriptors, emitter, navigateToTab, insets }
   const larguraAba = largura > 0 ? (largura - RESPIRO * 2) / state.routes.length : 0;
   const x = useSharedValue(state.index * larguraAba);
   useEffect(() => {
-    x.value = withSpring(state.index * larguraAba, MOLA);
+    x.value = withTiming(state.index * larguraAba, DESLIZE);
   }, [state.index, larguraAba, x]);
   const estiloDestaque = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
