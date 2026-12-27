@@ -20,9 +20,10 @@ import type { Item } from "../../src/dados/emAberto";
 import { diaDoPrazo, useHoje } from "../../src/dados/hoje";
 import { useOnline } from "../../src/dados/leitura";
 import { useEu, usePreferencias } from "../../src/dados/preferencias";
-import { separarPorHoje, useAcoesRotina, useRotinas } from "../../src/dados/rotinas";
+import { completaODia, separarPorHoje, useAcoesRotina, useRotinas } from "../../src/dados/rotinas";
 import { useCorDoSetor } from "../../src/dados/setores";
 import { CartaoRotina } from "../../src/rotinas/CartaoRotina";
+import { useComemoracao } from "../../src/rotinas/Confete";
 import { useConclusao, useCriacoesPendentes, useFilaPendente } from "../../src/dados/tarefas";
 import { RAIO, sombraCartao, useTema } from "../../src/tema";
 
@@ -55,6 +56,7 @@ export default function Inicio() {
   const rotinas = useRotinas();
   const { alternar } = useAcoesRotina();
   const [falhaRotina, setFalhaRotina] = useState<string | null>(null);
+  const { comemorar, confete } = useComemoracao();
 
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
 
@@ -161,6 +163,7 @@ export default function Inicio() {
                     onAbrir={() => router.push(`/rotina/${r.id}`)}
                     onAlternar={() => {
                       setFalhaRotina(null);
+                      if (completaODia(rotinas.data?.dados ?? [], r)) comemorar();
                       void alternar(r, dados.data).catch(() => setFalhaRotina("Não foi possível marcar. Tente de novo."));
                     }}
                   />
@@ -191,6 +194,7 @@ export default function Inicio() {
       </ScrollView>
       <Fab rotulo="Nova tarefa" onPress={() => router.push("/tarefa/nova")} />
       <DialogosConclusao c={conclusao} />
+      {confete}
     </SafeAreaView>
   );
 }

@@ -1,4 +1,4 @@
-import { alternarNaLista, separarPorHoje, type Rotina } from "./rotinas";
+import { alternarNaLista, completaODia, separarPorHoje, type Rotina } from "./rotinas";
 
 const r = (o: Partial<Rotina>): Rotina => ({
   id: "r1", nome: "Água", icone: "cup-water", cor: null, frase: "", dias_semana: [0, 1, 2, 3, 4, 5, 6], horarios: [],
@@ -24,5 +24,20 @@ describe("separarPorHoje", () => {
     const s = separarPorHoje([r({ id: "a" }), r({ id: "b", prevista_hoje: false }), r({ id: "c", ativa: false })]);
     expect(s.hoje.map((x) => x.id)).toEqual(["a"]);
     expect(s.outros.map((x) => x.id)).toEqual(["b", "c"]);
+  });
+});
+
+describe("completaODia", () => {
+  it("verdadeiro só para a última prevista do dia ainda aberta", () => {
+    const lista = [r({}), r({ id: "r2", feita_hoje: true }), r({ id: "r3", prevista_hoje: false })];
+    expect(completaODia(lista, lista[0]!)).toBe(true);
+    expect(completaODia([r({}), r({ id: "r2" })], r({}))).toBe(false);
+  });
+  it("desmarcar, rotina fora do dia ou inativa não fecham o dia", () => {
+    expect(completaODia([r({ feita_hoje: true })], r({ feita_hoje: true }))).toBe(false);
+    const fora = r({ id: "r3", prevista_hoje: false });
+    expect(completaODia([r({ feita_hoje: true }), fora], fora)).toBe(false);
+    const inativa = r({ id: "r4", ativa: false });
+    expect(completaODia([inativa], inativa)).toBe(false);
   });
 });

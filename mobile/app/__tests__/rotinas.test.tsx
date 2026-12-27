@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import * as SecureStore from "expo-secure-store";
 import * as Haptics from "expo-haptics";
+import * as movimento from "../../src/comum/movimento";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { gravarUrlServidor } from "../../src/config";
 import { RedeNativa } from "../../src/adaptadores/rede";
@@ -70,6 +71,35 @@ describe("Aba Rotinas", () => {
     (Haptics.impactAsync as jest.Mock).mockClear();
     await fireEvent.press(await screen.findByRole("checkbox", { name: "Marcar Beba água" }));
     expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
+  });
+
+  it("Confete: marcar a última rotina prevista do dia comemora com vibração de sucesso", async () => {
+    servidor();
+    await abrir("/rotinas");
+    (Haptics.notificationAsync as jest.Mock).mockClear();
+    expect(screen.queryByTestId("confete")).toBeNull();
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Marcar Beba água" }));
+    expect(screen.getByTestId("confete")).toBeTruthy();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
+  });
+
+  it("SemConfete: falta outra rotina prevista hoje", async () => {
+    servidor({ "GET /rotinas": () => json(200, [...ROTINAS, rotina({ id: "r3", nome: "Alongar" })]) });
+    await abrir("/rotinas");
+    (Haptics.notificationAsync as jest.Mock).mockClear();
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Marcar Beba água" }));
+    expect(screen.queryByTestId("confete")).toBeNull();
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+  });
+
+  it("SemConfeteReduzido: com reduzir movimento não há confete, mas vibra", async () => {
+    jest.spyOn(movimento, "useMovimentoReduzido").mockReturnValue(true);
+    servidor();
+    await abrir("/rotinas");
+    (Haptics.notificationAsync as jest.Mock).mockClear();
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Marcar Beba água" }));
+    expect(screen.queryByTestId("confete")).toBeNull();
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
   });
 
   it("MarcarOffline: entra na fila e o cartão fica marcado", async () => {

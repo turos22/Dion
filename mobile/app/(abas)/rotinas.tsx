@@ -8,8 +8,9 @@ import { Cabecalho } from "../../src/comum/Cabecalho";
 import { Fab } from "../../src/comum/Fab";
 import { Tela } from "../../src/comum/Tela";
 import { useOnline } from "../../src/dados/leitura";
-import { separarPorHoje, useAcoesRotina, useRotinas, type Rotina } from "../../src/dados/rotinas";
+import { completaODia, separarPorHoje, useAcoesRotina, useRotinas, type Rotina } from "../../src/dados/rotinas";
 import { CartaoRotina } from "../../src/rotinas/CartaoRotina";
+import { useComemoracao } from "../../src/rotinas/Confete";
 import { useHojeDoUsuario } from "../../src/rotinas/useHoje";
 import { useTema } from "../../src/tema";
 
@@ -22,6 +23,7 @@ export default function Rotinas() {
   const { alternar } = useAcoesRotina();
   const hoje = useHojeDoUsuario();
   const [falha, setFalha] = useState<string | null>(null);
+  const { comemorar, confete } = useComemoracao();
 
   if (consulta.isPending) {
     return (
@@ -42,6 +44,7 @@ export default function Rotinas() {
       onAbrir={() => router.push(`/rotina/${r.id}`)}
       onAlternar={() => {
         setFalha(null);
+        if (completaODia(lista, r)) comemorar();
         void alternar(r, hoje).catch(() => setFalha("Não foi possível marcar. Tente de novo."));
       }}
     />
@@ -74,6 +77,7 @@ export default function Rotinas() {
         </View>
       </Tela>
       <Fab rotulo="Nova rotina" onPress={() => router.push("/rotina/nova")} desabilitado={!online} dica={online ? undefined : "Indisponível sem conexão"} />
+      {confete}
     </View>
   );
 }
