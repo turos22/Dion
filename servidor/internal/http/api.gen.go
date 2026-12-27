@@ -448,6 +448,11 @@ type EntradaTarefa struct {
 	SetorId              *openapi_types.UUID `json:"setor_id,omitempty"`
 }
 
+// EntradaToken defines model for EntradaToken.
+type EntradaToken struct {
+	Nome string `json:"nome"`
+}
+
 // EntradaTrocarSenha defines model for EntradaTrocarSenha.
 type EntradaTrocarSenha struct {
 	Atual string `json:"atual"`
@@ -600,6 +605,15 @@ type PropostaTarefa struct {
 // PropostaTarefaEstado defines model for PropostaTarefa.Estado.
 type PropostaTarefaEstado string
 
+// Recomendacao defines model for Recomendacao.
+type Recomendacao struct {
+	Id       openapi_types.UUID  `json:"id"`
+	Motivo   string              `json:"motivo"`
+	Ordem    int                 `json:"ordem"`
+	TarefaId *openapi_types.UUID `json:"tarefa_id"`
+	Titulo   string              `json:"titulo"`
+}
+
 // Reflexao defines model for Reflexao.
 type Reflexao struct {
 	Como   string `json:"como"`
@@ -718,6 +732,21 @@ type Tarefa struct {
 	Recorrencia          *Regra              `json:"recorrencia"`
 	SetorId              openapi_types.UUID  `json:"setor_id"`
 	TemFilhos            bool                `json:"tem_filhos"`
+}
+
+// TokenAcesso defines model for TokenAcesso.
+type TokenAcesso struct {
+	CriadoEm    time.Time          `json:"criado_em"`
+	Id          openapi_types.UUID `json:"id"`
+	Nome        string             `json:"nome"`
+	UltimoUsoEm *time.Time         `json:"ultimo_uso_em"`
+}
+
+// TokenCriado defines model for TokenCriado.
+type TokenCriado struct {
+	// Segredo Valor do token (dion_pat_…); não é mostrado de novo.
+	Segredo string      `json:"segredo"`
+	Token   TokenAcesso `json:"token"`
 }
 
 // UrlAutorizacao defines model for UrlAutorizacao.
@@ -857,6 +886,9 @@ type MoverTarefaJSONRequestBody = EntradaMover
 // MarcarOcorrenciaJSONRequestBody defines body for MarcarOcorrencia for application/json ContentType.
 type MarcarOcorrenciaJSONRequestBody = EntradaOcorrencia
 
+// CriarTokenJSONRequestBody defines body for CriarToken for application/json ContentType.
+type CriarTokenJSONRequestBody = EntradaToken
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
@@ -959,6 +991,12 @@ type ServerInterface interface {
 	// (PUT /preferencias)
 	SalvarPreferencias(w http.ResponseWriter, r *http.Request)
 
+	// (GET /recomendacoes/hoje)
+	RecomendacoesDeHoje(w http.ResponseWriter, r *http.Request)
+
+	// (POST /recomendacoes/{id}/dispensar)
+	DispensarRecomendacao(w http.ResponseWriter, r *http.Request, id Id)
+
 	// (GET /rotinas)
 	ListarRotinas(w http.ResponseWriter, r *http.Request)
 
@@ -1036,6 +1074,15 @@ type ServerInterface interface {
 
 	// (POST /tarefas/{id}/sugerir-reflexao)
 	SugerirReflexao(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (GET /tokens)
+	ListarTokens(w http.ResponseWriter, r *http.Request)
+
+	// (POST /tokens)
+	CriarToken(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /tokens/{id})
+	RevogarToken(w http.ResponseWriter, r *http.Request, id Id)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1674,6 +1721,46 @@ func (siw *ServerInterfaceWrapper) SalvarPreferencias(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SalvarPreferencias(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecomendacoesDeHoje operation middleware
+func (siw *ServerInterfaceWrapper) RecomendacoesDeHoje(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecomendacoesDeHoje(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DispensarRecomendacao operation middleware
+func (siw *ServerInterfaceWrapper) DispensarRecomendacao(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DispensarRecomendacao(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2488,6 +2575,60 @@ func (siw *ServerInterfaceWrapper) SugerirReflexao(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListarTokens operation middleware
+func (siw *ServerInterfaceWrapper) ListarTokens(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListarTokens(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CriarToken operation middleware
+func (siw *ServerInterfaceWrapper) CriarToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CriarToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevogarToken operation middleware
+func (siw *ServerInterfaceWrapper) RevogarToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevogarToken(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -2667,6 +2808,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/chat/propostas/{id}/descartar", wrapper.DescartarProposta)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tarefas/{id}/sugerir-reflexao", wrapper.SugerirReflexao)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ia", wrapper.SituacaoIA)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tokens", wrapper.ListarTokens)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tokens", wrapper.CriarToken)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/tokens/{id}", wrapper.RevogarToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/recomendacoes/hoje", wrapper.RecomendacoesDeHoje)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/recomendacoes/{id}/dispensar", wrapper.DispensarRecomendacao)
 
 	return m
 }
@@ -3970,6 +4116,77 @@ func (response SalvarPreferenciasdefaultJSONResponse) VisitSalvarPreferenciasRes
 	return err
 }
 
+type RecomendacoesDeHojeRequestObject struct {
+}
+
+type RecomendacoesDeHojeResponseObject interface {
+	VisitRecomendacoesDeHojeResponse(w http.ResponseWriter) error
+}
+
+type RecomendacoesDeHoje200JSONResponse []Recomendacao
+
+func (response RecomendacoesDeHoje200JSONResponse) VisitRecomendacoesDeHojeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecomendacoesDeHojedefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response RecomendacoesDeHojedefaultJSONResponse) VisitRecomendacoesDeHojeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DispensarRecomendacaoRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type DispensarRecomendacaoResponseObject interface {
+	VisitDispensarRecomendacaoResponse(w http.ResponseWriter) error
+}
+
+type DispensarRecomendacao204Response struct {
+}
+
+func (response DispensarRecomendacao204Response) VisitDispensarRecomendacaoResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DispensarRecomendacaodefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response DispensarRecomendacaodefaultJSONResponse) VisitDispensarRecomendacaoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListarRotinasRequestObject struct {
 }
 
@@ -5112,6 +5329,116 @@ func (response SugerirReflexaodefaultJSONResponse) VisitSugerirReflexaoResponse(
 	return err
 }
 
+type ListarTokensRequestObject struct {
+}
+
+type ListarTokensResponseObject interface {
+	VisitListarTokensResponse(w http.ResponseWriter) error
+}
+
+type ListarTokens200JSONResponse []TokenAcesso
+
+func (response ListarTokens200JSONResponse) VisitListarTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListarTokensdefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response ListarTokensdefaultJSONResponse) VisitListarTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CriarTokenRequestObject struct {
+	Body *CriarTokenJSONRequestBody
+}
+
+type CriarTokenResponseObject interface {
+	VisitCriarTokenResponse(w http.ResponseWriter) error
+}
+
+type CriarToken201JSONResponse TokenCriado
+
+func (response CriarToken201JSONResponse) VisitCriarTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CriarTokendefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response CriarTokendefaultJSONResponse) VisitCriarTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevogarTokenRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type RevogarTokenResponseObject interface {
+	VisitRevogarTokenResponse(w http.ResponseWriter) error
+}
+
+type RevogarToken204Response struct {
+}
+
+func (response RevogarToken204Response) VisitRevogarTokenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevogarTokendefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response RevogarTokendefaultJSONResponse) VisitRevogarTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
@@ -5214,6 +5541,12 @@ type StrictServerInterface interface {
 	// (PUT /preferencias)
 	SalvarPreferencias(ctx context.Context, request SalvarPreferenciasRequestObject) (SalvarPreferenciasResponseObject, error)
 
+	// (GET /recomendacoes/hoje)
+	RecomendacoesDeHoje(ctx context.Context, request RecomendacoesDeHojeRequestObject) (RecomendacoesDeHojeResponseObject, error)
+
+	// (POST /recomendacoes/{id}/dispensar)
+	DispensarRecomendacao(ctx context.Context, request DispensarRecomendacaoRequestObject) (DispensarRecomendacaoResponseObject, error)
+
 	// (GET /rotinas)
 	ListarRotinas(ctx context.Context, request ListarRotinasRequestObject) (ListarRotinasResponseObject, error)
 
@@ -5291,6 +5624,15 @@ type StrictServerInterface interface {
 
 	// (POST /tarefas/{id}/sugerir-reflexao)
 	SugerirReflexao(ctx context.Context, request SugerirReflexaoRequestObject) (SugerirReflexaoResponseObject, error)
+
+	// (GET /tokens)
+	ListarTokens(ctx context.Context, request ListarTokensRequestObject) (ListarTokensResponseObject, error)
+
+	// (POST /tokens)
+	CriarToken(ctx context.Context, request CriarTokenRequestObject) (CriarTokenResponseObject, error)
+
+	// (DELETE /tokens/{id})
+	RevogarToken(ctx context.Context, request RevogarTokenRequestObject) (RevogarTokenResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -6248,6 +6590,56 @@ func (sh *strictHandler) SalvarPreferencias(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// RecomendacoesDeHoje operation middleware
+func (sh *strictHandler) RecomendacoesDeHoje(w http.ResponseWriter, r *http.Request) {
+	var request RecomendacoesDeHojeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecomendacoesDeHoje(ctx, request.(RecomendacoesDeHojeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecomendacoesDeHoje")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecomendacoesDeHojeResponseObject); ok {
+		if err := validResponse.VisitRecomendacoesDeHojeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DispensarRecomendacao operation middleware
+func (sh *strictHandler) DispensarRecomendacao(w http.ResponseWriter, r *http.Request, id Id) {
+	var request DispensarRecomendacaoRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DispensarRecomendacao(ctx, request.(DispensarRecomendacaoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DispensarRecomendacao")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DispensarRecomendacaoResponseObject); ok {
+		if err := validResponse.VisitDispensarRecomendacaoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListarRotinas operation middleware
 func (sh *strictHandler) ListarRotinas(w http.ResponseWriter, r *http.Request) {
 	var request ListarRotinasRequestObject
@@ -6977,6 +7369,87 @@ func (sh *strictHandler) SugerirReflexao(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SugerirReflexaoResponseObject); ok {
 		if err := validResponse.VisitSugerirReflexaoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListarTokens operation middleware
+func (sh *strictHandler) ListarTokens(w http.ResponseWriter, r *http.Request) {
+	var request ListarTokensRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListarTokens(ctx, request.(ListarTokensRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListarTokens")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListarTokensResponseObject); ok {
+		if err := validResponse.VisitListarTokensResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CriarToken operation middleware
+func (sh *strictHandler) CriarToken(w http.ResponseWriter, r *http.Request) {
+	var request CriarTokenRequestObject
+
+	var body CriarTokenJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CriarToken(ctx, request.(CriarTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CriarToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CriarTokenResponseObject); ok {
+		if err := validResponse.VisitCriarTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevogarToken operation middleware
+func (sh *strictHandler) RevogarToken(w http.ResponseWriter, r *http.Request, id Id) {
+	var request RevogarTokenRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevogarToken(ctx, request.(RevogarTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevogarToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevogarTokenResponseObject); ok {
+		if err := validResponse.VisitRevogarTokenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

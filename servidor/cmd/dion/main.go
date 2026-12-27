@@ -27,8 +27,11 @@ import (
 	"github.com/turos22/Dion/servidor/internal/email"
 	dionhttp "github.com/turos22/Dion/servidor/internal/http"
 	"github.com/turos22/Dion/servidor/internal/ia"
+	"github.com/turos22/Dion/servidor/internal/limite"
+	"github.com/turos22/Dion/servidor/internal/mcp"
 	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
+	"github.com/turos22/Dion/servidor/internal/tokens"
 )
 
 const uso = `uso:
@@ -187,12 +190,17 @@ func servir(ctx context.Context, cfg config.Config, _ io.Writer) error {
 	dep.Tarefas = tarefas.NovoServico(pool, dep.Cadastros, time.Now)
 	dep.Calendario = calendario.NovaConsulta(pool, dep.Tarefas, time.Now)
 	dep.Rotinas = rotinas.NovoRepositorio(pool)
+	dep.Tokens = tokens.NovoRepositorio(pool, time.Now)
+	repoIA := ia.NovoRepositorio(pool)
+	ferr := ia.NovasFerramentas(pool, dep.Cadastros, dep.Calendario, dep.Rotinas, repoIA)
+	dep.MCP = mcp.Handler(mcp.Dependencias{Pool: pool, Tokens: dep.Tokens, Ferramentas: ferr, Tarefas: dep.Tarefas,
+		Cadastros: dep.Cadastros, Limite: limite.Novo(60, time.Minute, time.Now)})
 	if cfg.IA != nil {
-		repoIA := ia.NovoRepositorio(pool)
 		claude := ia.NovoClaude(cfg.IA.Chave, cfg.IA.Esforco)
-		ferr := ia.NovasFerramentas(pool, dep.Cadastros, dep.Calendario, dep.Rotinas, repoIA)
 		dep.Chat = ia.NovoChat(pool, repoIA, claude, ferr, cfg.IA.TetoUSD, time.Now)
 		dep.Sugestor = ia.NovoSugestor(pool, repoIA, claude, dep.Tarefas, cfg.IA.TetoUSD, time.Now)
+		// Recomendações: esforço low sempre, independente do esforço configurado para o Chat.
+		dep.Recomendador = ia.NovoRecomendador(pool, repoIA, ia.NovoClaude(cfg.IA.Chave, "low"), ferr, cfg.IA.TetoUSD, time.Now)
 	} else {
 		log.Info("IA desligada: ANTHROPIC_API_KEY ausente")
 	}
@@ -218,6 +226,9 @@ func servir(ctx context.Context, cfg config.Config, _ io.Writer) error {
 
 	if rec != nil {
 		go rec.Rodar(sinal, 5*time.Minute)
+	}
+	if dep.Recomendador != nil {
+		go dep.Recomendador.Rodar(sinal, 10*time.Minute)
 	}
 	falha := make(chan error, 1)
 	go func() { falha <- srv.ListenAndServe() }()

@@ -754,10 +754,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListarTokens"];
+        put?: never;
+        post: operations["CriarToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RevogarToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recomendacoes/hoje": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Sugestões da IA para hoje (até 3, sem as dispensadas). Se ainda não foram geradas e a IA está configurada, gera na hora, uma vez por dia. Sem IA, ou se a geração falhar, devolve lista vazia. */
+        get: operations["RecomendacoesDeHoje"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recomendacoes/{id}/dispensar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DispensarRecomendacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        TokenAcesso: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+            /** Format: date-time */
+            criado_em: string;
+            /** Format: date-time */
+            ultimo_uso_em: string | null;
+        };
+        EntradaToken: {
+            nome: string;
+        };
+        TokenCriado: {
+            token: components["schemas"]["TokenAcesso"];
+            /** @description Valor do token (dion_pat_…); não é mostrado de novo. */
+            segredo: string;
+        };
+        Recomendacao: {
+            /** Format: uuid */
+            id: string;
+            ordem: number;
+            titulo: string;
+            motivo: string;
+            /** Format: uuid */
+            tarefa_id: string | null;
+        };
         Reflexao: {
             motivo: string;
             como: string;
@@ -2635,6 +2730,115 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SituacaoIA"];
                 };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    ListarTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tokens pessoais ativos (MCP), os mais novos primeiro. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenAcesso"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    CriarToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntradaToken"];
+            };
+        };
+        responses: {
+            /** @description Token criado; o valor em claro só aparece nesta resposta. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenCriado"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    RevogarToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Token revogado. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    RecomendacoesDeHoje: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recomendações do dia. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recomendacao"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    DispensarRecomendacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recomendação dispensada. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Erro"];
         };
