@@ -1,9 +1,11 @@
-import type { ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Tabs } from "expo-router";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useTema } from "../tema";
+import { REDUZIR } from "./movimento";
 
 type PropsBarra = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 type NomeIcone = ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -30,11 +32,48 @@ export function useBaseFab(): number {
   return useSafeAreaInsets().bottom + MARGEM + ALTURA + VAO_FAB;
 }
 
+const RESPIRO = 6;
+const MOLA = { damping: 18, stiffness: 220, reduceMotion: REDUZIR };
+
+// Ícone da aba: dá um pulinho (1 → 1,15 → 1) ao ser tocado.
+function IconeAba({ nome, cor, pulo }: { nome: NomeIcone; cor: string; pulo: number }) {
+  const escala = useSharedValue(1);
+  useEffect(() => {
+    if (pulo === 0) return;
+    const c = { duration: 100, reduceMotion: REDUZIR };
+    escala.value = withSequence(withTiming(1.15, c), withTiming(1, c));
+  }, [pulo, escala]);
+  const estilo = useAnimatedStyle(() => ({ transform: [{ scale: escala.value }] }));
+  return (
+    <Animated.View style={estilo}>
+      <MaterialCommunityIcons name={nome} size={24} color={cor} />
+    </Animated.View>
+  );
+}
+
 export function BarraAbas({ state, descriptors, emitter, navigateToTab, insets }: PropsBarra) {
   const t = useTema();
+  const [largura, setLargura] = useState(0);
+  const [pulos, setPulos] = useState<Record<string, number>>({});
+  const larguraAba = largura > 0 ? (largura - RESPIRO * 2) / state.routes.length : 0;
+  const x = useSharedValue(state.index * larguraAba);
+  useEffect(() => {
+    x.value = withSpring(state.index * larguraAba, MOLA);
+  }, [state.index, larguraAba, x]);
+  const estiloDestaque = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <View pointerEvents="box-none" style={[estilos.camada, { bottom: Math.max(insets.bottom, 0) + MARGEM }]}>
-      <View style={[estilos.pilula, { backgroundColor: t.fundo, borderColor: t.divisoria, shadowColor: t.sombra }]}>
+      <View
+        onLayout={(e) => setLargura(e.nativeEvent.layout.width)}
+        style={[estilos.pilula, { backgroundColor: t.fundo, borderColor: t.divisoria, shadowColor: t.sombra }]}
+      >
+        {larguraAba > 0 && (
+          <Animated.View
+            testID="destaque-aba"
+            pointerEvents="none"
+            style={[{ position: "absolute", left: RESPIRO, top: 6, bottom: 6, width: larguraAba, borderRadius: 18, backgroundColor: t.primaria, opacity: 0.12 }, estiloDestaque]}
+          />
+        )}
         {state.routes.map((rota, i) => {
           const ativa = state.index === i;
           const opcoes = descriptors[rota.key]!.options;
@@ -47,12 +86,13 @@ export function BarraAbas({ state, descriptors, emitter, navigateToTab, insets }
               accessibilityState={{ selected: ativa }}
               hitSlop={6}
               onPress={() => {
+                setPulos((p) => ({ ...p, [rota.key]: (p[rota.key] ?? 0) + 1 }));
                 const evento = emitter.emit({ type: "tabPress", target: rota.key, canPreventDefault: true });
                 if (!ativa && !evento.defaultPrevented) navigateToTab(rota.key);
               }}
               style={estilos.botao}
             >
-              <MaterialCommunityIcons name={ICONES_ABAS[rota.name] ?? "circle-outline"} size={24} color={ativa ? t.primaria : t.texto2} />
+              <IconeAba nome={ICONES_ABAS[rota.name] ?? "circle-outline"} cor={ativa ? t.primaria : t.texto2} pulo={pulos[rota.key] ?? 0} />
               <Text numberOfLines={1} style={{ fontSize: 11, marginTop: 2, fontWeight: ativa ? "700" : "500", color: ativa ? t.primariaTexto : t.texto2 }}>
                 {rotulo}
               </Text>
@@ -70,7 +110,7 @@ const estilos = StyleSheet.create({
     flexDirection: "row",
     width: "90%",
     height: ALTURA,
-    paddingHorizontal: 6,
+    paddingHorizontal: RESPIRO,
     alignItems: "center",
     borderRadius: 24,
     borderWidth: StyleSheet.hairlineWidth,
