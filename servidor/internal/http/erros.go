@@ -9,6 +9,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/agenda"
 	"github.com/turos22/Dion/servidor/internal/cadastros"
 	"github.com/turos22/Dion/servidor/internal/contas"
+	"github.com/turos22/Dion/servidor/internal/ia"
 	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
 )
@@ -43,14 +44,22 @@ func mapearErro(err error) erroHTTP {
 	var filhos tarefas.ErrFilhosAbertos
 	var fora tarefas.ErrForaDoPeriodo
 	switch {
-	case emQualquer(err, errValidacao, tarefas.ErrValidacao, contas.ErrSenhaFraca, cadastros.ErrPrefixoInvalido, cadastros.ErrValidacao, rotinas.ErrValidacao,
+	case errors.Is(err, errIANaoConfigurada):
+		return erroHTTP{status: http.StatusServiceUnavailable, codigo: "ia_nao_configurada", mensagem: err.Error()}
+	case errors.Is(err, ia.ErrTeto):
+		return erroHTTP{status: http.StatusTooManyRequests, codigo: "teto_ia", mensagem: err.Error()}
+	case errors.Is(err, ia.ErrRecusa):
+		return erroHTTP{status: http.StatusUnprocessableEntity, codigo: "recusa_ia", mensagem: err.Error()}
+	case errors.Is(err, ia.ErrPropostaResolvida):
+		return erroHTTP{status: http.StatusConflict, codigo: "proposta_resolvida", mensagem: err.Error()}
+	case emQualquer(err, errValidacao, ia.ErrTextoInvalido, tarefas.ErrValidacao, contas.ErrSenhaFraca, cadastros.ErrPrefixoInvalido, cadastros.ErrValidacao, rotinas.ErrValidacao,
 		tarefas.ErrRegraInvalida, tarefas.ErrPeriodoInvertido, contas.ErrPreferenciaInvalida, agenda.ErrVoltaInvalida):
 		return erroHTTP{status: http.StatusBadRequest, codigo: "validacao", mensagem: err.Error()}
 	case emQualquer(err, errNaoAutenticado, contas.ErrCredenciais, contas.ErrSessaoInvalida, contas.ErrTokenInvalido):
 		return erroHTTP{status: http.StatusUnauthorized, codigo: "nao_autenticado", mensagem: err.Error()}
 	case errors.Is(err, contas.ErrContaInexistente):
 		return erroHTTP{status: http.StatusForbidden, codigo: "conta_inexistente", mensagem: err.Error()}
-	case emQualquer(err, contas.ErrNaoEncontrado, cadastros.ErrNaoEncontrado, tarefas.ErrNaoEncontrado, rotinas.ErrNaoEncontrado):
+	case emQualquer(err, contas.ErrNaoEncontrado, cadastros.ErrNaoEncontrado, tarefas.ErrNaoEncontrado, rotinas.ErrNaoEncontrado, ia.ErrNaoEncontrado):
 		return erroHTTP{status: http.StatusNotFound, codigo: "nao_encontrado", mensagem: err.Error()}
 	case emQualquer(err, contas.ErrDuplicado, cadastros.ErrDuplicado):
 		return erroHTTP{status: http.StatusConflict, codigo: "duplicado", mensagem: err.Error()}

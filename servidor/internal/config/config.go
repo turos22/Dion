@@ -18,6 +18,14 @@ type Config struct {
 	OrigensPermitidas              []string
 	WebDir                         string
 	GoogleAgenda                   *GoogleAgenda
+	// IA é nil sem ANTHROPIC_API_KEY: Chat e Sugerir ficam desligados (503).
+	IA *IA
+}
+
+type IA struct {
+	Chave   string
+	TetoUSD float64
+	Esforco string
 }
 
 type GoogleAgenda struct {
@@ -80,6 +88,25 @@ func Carregar(getenv func(string) string) (Config, error) {
 		if id != "" && segredo != "" {
 			c.GoogleAgenda = &GoogleAgenda{ClientID: id, ClientSecret: segredo, Chave: chave}
 		}
+	}
+	if chave := getenv("ANTHROPIC_API_KEY"); chave != "" {
+		ia := &IA{Chave: chave, TetoUSD: 10, Esforco: "low"}
+		if v := getenv("DION_IA_TETO_USD"); v != "" {
+			n, err := strconv.ParseFloat(v, 64)
+			if err != nil || n <= 0 {
+				return Config{}, fmt.Errorf("variável DION_IA_TETO_USD deve ser um valor positivo em dólares")
+			}
+			ia.TetoUSD = n
+		}
+		if v := getenv("DION_IA_ESFORCO"); v != "" {
+			switch v {
+			case "low", "medium", "high", "xhigh", "max":
+				ia.Esforco = v
+			default:
+				return Config{}, fmt.Errorf("variável DION_IA_ESFORCO deve ser low, medium, high, xhigh ou max")
+			}
+		}
+		c.IA = ia
 	}
 	return c, nil
 }

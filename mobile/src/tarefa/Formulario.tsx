@@ -24,6 +24,9 @@ type Props = {
   depoisDaArea?: ReactNode;
   extras?: ReactNode;
   aoAlterar?: (atual: Dados | null) => void;
+  // Presente quando a IA está disponível: pede um rascunho de Motivo/Como/Porque.
+  sugerir?: () => Promise<{ motivo: string; como: string; porque: string }>;
+  mensagemErroSugerir?: (e: unknown) => string;
 };
 
 function Titulo({ texto }: { texto: string }) {
@@ -99,7 +102,7 @@ function CampoData({ rotulo, valor, onMudar, comHora, editavel }: { rotulo: "in�
   );
 }
 
-export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasEditaveis = true, infoDatas, depoisDaArea, extras, aoAlterar }: Props) {
+export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasEditaveis = true, infoDatas, depoisDaArea, extras, aoAlterar, sugerir, mensagemErroSugerir }: Props) {
   const t = useTema();
   const googleConectado = useSituacaoGoogle().data?.conectada ?? false;
   const [form, setForm] = useState(inicial);
@@ -107,6 +110,8 @@ export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasE
   const [fim, setFim] = useState<CamposData>(() => separarBr(inicial.fim));
   const [novaMeta, setNovaMeta] = useState("");
   const [reflexao, setReflexao] = useState(false);
+  const [sugerindo, setSugerindo] = useState(false);
+  const [erroSugestao, setErroSugestao] = useState<string | null>(null);
   const [erroLocal, setErroLocal] = useState<string | null>(null);
   const mudar = (p: Partial<Dados>) => setForm((f) => ({ ...f, ...p }));
 
@@ -115,6 +120,27 @@ export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasE
     setInicio((c) => ({ ...c, hora: hora(c) }));
     setFim((c) => ({ ...c, hora: hora(c) }));
     mudar({ dia_inteiro: diaInteiro });
+  };
+
+  // Rascunho da IA preenche só os campos vazios; o usuário revisa e salva normalmente.
+  const pedirSugestao = async () => {
+    if (!sugerir) return;
+    setSugerindo(true);
+    setErroSugestao(null);
+    try {
+      const r = await sugerir();
+      setForm((f) => ({
+        ...f,
+        motivo: f.motivo.trim() ? f.motivo : r.motivo,
+        como: f.como.trim() ? f.como : r.como,
+        porque: f.porque.trim() ? f.porque : r.porque,
+      }));
+      setReflexao(true);
+    } catch (e) {
+      setErroSugestao(mensagemErroSugerir ? mensagemErroSugerir(e) : "Não foi possível sugerir. Tente de novo.");
+    } finally {
+      setSugerindo(false);
+    }
   };
 
   const adicionarMeta = () => {
@@ -290,16 +316,27 @@ export function Formulario({ inicial, editavel, fuso, botoes, erro, area, datasE
           onChangeText={(v) => mudar({ descricao: v })}
         />
 
-        <Button
-          mode="text"
-          icon={reflexao ? "chevron-up" : "chevron-down"}
-          accessibilityLabel="Reflexão"
-          accessibilityState={{ expanded: reflexao }}
-          onPress={() => setReflexao((r) => !r)}
-          style={{ alignSelf: "flex-start" }}
-        >
-          Reflexão
-        </Button>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Button
+            mode="text"
+            icon={reflexao ? "chevron-up" : "chevron-down"}
+            accessibilityLabel="Reflexão"
+            accessibilityState={{ expanded: reflexao }}
+            onPress={() => setReflexao((r) => !r)}
+          >
+            Reflexão
+          </Button>
+          {sugerir && (
+            <Button mode="text" accessibilityLabel="Sugerir reflexão" loading={sugerindo} disabled={!editavel || sugerindo} onPress={() => void pedirSugestao()}>
+              ✨ Sugerir
+            </Button>
+          )}
+        </View>
+        {erroSugestao && (
+          <Text accessibilityRole="alert" style={{ color: t.atrasada }}>
+            {erroSugestao}
+          </Text>
+        )}
         {reflexao && (
           <View style={{ gap: 10 }}>
             <TextInput mode="outlined" label="Motivo" accessibilityLabel="Motivo" multiline value={form.motivo} editable={editavel} onChangeText={(v) => mudar({ motivo: v })} />

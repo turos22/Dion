@@ -629,10 +629,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chat/conversas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListarConversas"];
+        put?: never;
+        post: operations["CriarConversa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/conversas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["ObterConversa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/conversas/{id}/mensagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Envia uma mensagem e transmite a resposta em SSE. Eventos: texto ({"texto"}), proposta (PropostaTarefa), fim ({}) e erro ({"codigo","mensagem"}; códigos recusa, falha_ia, teto_ia, muitas_voltas, interno). Erros antes de começar a transmissão vêm em JSON: 400 validacao, 404, 429 teto_ia, 503 ia_nao_configurada. */
+        post: operations["EnviarMensagemChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/propostas/{id}/confirmar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cria a tarefa proposta pela IA. Proposta já resolvida → 409 proposta_resolvida. */
+        post: operations["ConfirmarProposta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chat/propostas/{id}/descartar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DescartarProposta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tarefas/{id}/sugerir-reflexao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pede à IA um rascunho de Motivo/Como/Porque. Não grava nada. 429 teto_ia, 422 recusa_ia, 503 ia_nao_configurada. */
+        post: operations["SugerirReflexao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SituacaoIA"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Reflexao: {
+            motivo: string;
+            como: string;
+            porque: string;
+        };
+        SituacaoIA: {
+            disponivel: boolean;
+        };
+        Conversa: {
+            /** Format: uuid */
+            id: string;
+            titulo: string;
+            /** Format: date-time */
+            criada_em: string;
+            /** Format: date-time */
+            alterada_em: string;
+        };
+        MensagemChat: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            papel: "user" | "assistant";
+            texto: string;
+        };
+        /** @description Tarefa sugerida pela IA; só é criada ao confirmar. */
+        PropostaTarefa: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conversa_id: string;
+            nome: string;
+            /** Format: uuid */
+            area_id: string;
+            area_nome: string;
+            data?: components["schemas"]["Data"];
+            hora?: components["schemas"]["Hora"];
+            prioridade?: components["schemas"]["Prioridade"];
+            descricao?: string;
+            /** @enum {string} */
+            estado: "pendente" | "criada" | "descartada";
+            /** Format: uuid */
+            tarefa_id?: string | null;
+        };
+        ConversaDetalhe: {
+            conversa: components["schemas"]["Conversa"];
+            mensagens: components["schemas"]["MensagemChat"][];
+            propostas: components["schemas"]["PropostaTarefa"][];
+        };
+        EntradaMensagemChat: {
+            texto: string;
+        };
         /** @example 2026-12-24 */
         Data: string;
         /** @example 07:30 */
@@ -2276,6 +2452,188 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Item"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    ListarConversas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As 20 conversas mais recentes do usuário. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversa"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    CriarConversa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conversa nova, vazia. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    ObterConversa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conversa com as mensagens visíveis e as propostas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversaDetalhe"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    EnviarMensagemChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntradaMensagemChat"];
+            };
+        };
+        responses: {
+            /** @description Fluxo de eventos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    ConfirmarProposta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposta com a tarefa criada (tarefa_id). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropostaTarefa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    DescartarProposta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposta descartada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropostaTarefa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    SugerirReflexao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rascunho. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reflexao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    SituacaoIA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Se a IA (Chat e Sugerir) está disponível neste servidor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoIA"];
                 };
             };
             default: components["responses"]["Erro"];

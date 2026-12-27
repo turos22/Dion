@@ -33,13 +33,22 @@ type cenario struct {
 }
 
 func novoCenario(t *testing.T) *cenario {
+	return novoCenarioCom(t, nil)
+}
+
+// novoCenarioCom deixa o teste ajustar as dependências (ex.: ligar a IA com um provedor falso).
+func novoCenarioCom(t *testing.T, ajustar func(*Dependencias)) *cenario {
 	t.Helper()
 	c := &cenario{t: t, pool: testebanco.Novo(t), falso: &email.Falso{}}
 	c.s = contas.NovoServico(c.pool, c.falso, urlPublica, time.Now)
 	cad := cadastros.NovoRepositorio(c.pool)
 	tar := tarefas.NovoServico(c.pool, cad, time.Now)
-	c.srv = httptest.NewServer(Montar(Dependencias{Contas: c.s, Pool: c.pool, Cadastros: cad, Tarefas: tar,
-		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now), Rotinas: rotinas.NovoRepositorio(c.pool)}))
+	d := Dependencias{Contas: c.s, Pool: c.pool, Cadastros: cad, Tarefas: tar,
+		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now), Rotinas: rotinas.NovoRepositorio(c.pool)}
+	if ajustar != nil {
+		ajustar(&d)
+	}
+	c.srv = httptest.NewServer(Montar(d))
 	t.Cleanup(c.srv.Close)
 	return c
 }

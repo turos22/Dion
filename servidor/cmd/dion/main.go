@@ -26,6 +26,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/contas"
 	"github.com/turos22/Dion/servidor/internal/email"
 	dionhttp "github.com/turos22/Dion/servidor/internal/http"
+	"github.com/turos22/Dion/servidor/internal/ia"
 	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
 )
@@ -186,6 +187,15 @@ func servir(ctx context.Context, cfg config.Config, _ io.Writer) error {
 	dep.Tarefas = tarefas.NovoServico(pool, dep.Cadastros, time.Now)
 	dep.Calendario = calendario.NovaConsulta(pool, dep.Tarefas, time.Now)
 	dep.Rotinas = rotinas.NovoRepositorio(pool)
+	if cfg.IA != nil {
+		repoIA := ia.NovoRepositorio(pool)
+		claude := ia.NovoClaude(cfg.IA.Chave, cfg.IA.Esforco)
+		ferr := ia.NovasFerramentas(pool, dep.Cadastros, dep.Calendario, dep.Rotinas, repoIA)
+		dep.Chat = ia.NovoChat(pool, repoIA, claude, ferr, cfg.IA.TetoUSD, time.Now)
+		dep.Sugestor = ia.NovoSugestor(pool, repoIA, claude, dep.Tarefas, cfg.IA.TetoUSD, time.Now)
+	} else {
+		log.Info("IA desligada: ANTHROPIC_API_KEY ausente")
+	}
 	var clienteAgenda agenda.ClienteAgenda
 	if cfg.GoogleAgenda != nil {
 		clienteAgenda = agenda.NovoClienteGoogle(agenda.ConfigOAuth(cfg.GoogleAgenda, cfg.URLPublica), agenda.BaseGoogle)

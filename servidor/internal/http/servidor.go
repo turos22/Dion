@@ -14,6 +14,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/cadastros"
 	"github.com/turos22/Dion/servidor/internal/calendario"
 	"github.com/turos22/Dion/servidor/internal/contas"
+	"github.com/turos22/Dion/servidor/internal/ia"
 	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
 )
@@ -30,6 +31,9 @@ type Dependencias struct {
 	Pool       *pgxpool.Pool
 	Integracao *agenda.Integracao
 	Cutucar    func(uuid.UUID)
+	// Chat é nil quando ANTHROPIC_API_KEY não está configurada: endpoints de IA respondem 503.
+	Chat     *ia.Chat
+	Sugestor *ia.Sugestor
 
 	AtrasDeProxy      bool
 	OrigensPermitidas []string
@@ -43,7 +47,8 @@ type servidor struct {
 var _ StrictServerInterface = (*servidor)(nil)
 
 func Montar(d Dependencias) http.Handler {
-	estrito := NewStrictHandlerWithOptions(&servidor{d: d}, nil, StrictHTTPServerOptions{
+	srv := &servidor{d: d}
+	estrito := NewStrictHandlerWithOptions(srv, nil, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  erroDeRequisicao,
 		ResponseErrorHandlerFunc: escreverErro,
 	})
@@ -51,7 +56,7 @@ func Montar(d Dependencias) http.Handler {
 		BaseURL:          prefixoAPI,
 		ErrorHandlerFunc: erroDeRequisicao,
 	})
-	api := cors(d.OrigensPermitidas, borda(d.Contas, d.AtrasDeProxy, cutucao(d.Cutucar, idempotencia(d.Pool, presenca(rotas)))))
+	api := cors(d.OrigensPermitidas, borda(d.Contas, d.AtrasDeProxy, cutucao(d.Cutucar, idempotencia(d.Pool, presenca(srv.mensagensChat(rotas))))))
 	if d.WebDir == "" {
 		return api
 	}

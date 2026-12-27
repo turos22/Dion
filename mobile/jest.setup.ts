@@ -12,3 +12,6 @@ require("./src/queryClient").definirOpcoesQueryClient({ retry: false });
 jest.mock("@react-native-community/datetimepicker", () => ({ DateTimePickerAndroid: { open: jest.fn(), dismiss: jest.fn() } }));
 
 require("react-native-reanimated").setUpTests();
+
+// expo/fetch (corpo em stream, usado no SSE do Chat) delega ao fetch global, que os testes trocam.
+jest.mock("expo/fetch", () => ({ fetch: (...a: unknown[]) => (globalThis.fetch as (...x: unknown[]) => Promise<Response>)(...a) }));
