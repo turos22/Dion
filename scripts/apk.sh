@@ -32,7 +32,6 @@ chmod 600 "$keystore" "$envfile"
 set -a; source "$envfile"; set +a
 export DION_KEYSTORE="$keystore"
 
-python3 "$raiz/scripts/icone.py" "$raiz/mobile/assets"
 cd "$raiz"
 CI=1 pnpm --filter mobile exec expo prebuild --platform android --clean
 cd mobile/android
