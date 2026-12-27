@@ -11,15 +11,17 @@ import { COR_PRIORIDADE, ROTULO_PRIORIDADE } from "@dion/nucleo";
 // Tarefa em cartão: barra lateral na cor da Área, círculo de concluir, nome,
 // contador de subtarefas e bandeira para prioridade alta/urgente. Sem código.
 export function LinhaItem({
-  item, cor, meta, atrasada, pendente, offline, onMarcar, onAbrir, subtarefas,
+  item, cor, meta, atrasada, pendente, offline, onMarcar, onAbrir, subtarefas, concluindo = false,
 }: {
   item: Item; cor: string; meta: string; atrasada?: boolean; pendente: boolean; offline: boolean; onMarcar: () => void; onAbrir?: () => void;
   subtarefas?: { feitas: number; total: number };
+  // Conclusão confirmada: mostra o ✓ enquanto a linha espera para sair.
+  concluindo?: boolean;
 }) {
   const t = useTema();
   const recorrente = !atrasada && item.ocorrencia != null;
   const feita = recorrente && item.ocorrencia === "feita";
-  const bloqueado = pendente || feita || (offline && !recorrente);
+  const bloqueado = pendente || feita || concluindo || (offline && !recorrente);
   const rotulo = recorrente ? `Marcar como feita: ${item.nome}` : `Concluir ${item.nome}`;
   const borda = atrasada ? t.atrasada : t.primaria;
   const bandeira = item.prioridade === "alta" || item.prioridade === "urgente";
@@ -42,9 +44,9 @@ export function LinhaItem({
             vibrarLeve();
             onMarcar();
           }}
-          style={{ width: 48, minHeight: 48, alignItems: "center", justifyContent: "center", opacity: bloqueado && !feita && !pendente ? 0.5 : 1 }}
+          style={{ width: 48, minHeight: 48, alignItems: "center", justifyContent: "center", opacity: bloqueado && !feita && !pendente && !concluindo ? 0.5 : 1 }}
         >
-          <CheckAnimado marcado={feita || pendente} cor={borda} corCheck={t.sobrePrimaria} />
+          <CheckAnimado marcado={feita || pendente || concluindo} cor={borda} corCheck={t.sobrePrimaria} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${item.nome}`} onPress={onAbrir} disabled={!onAbrir} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
           <Text style={{ color: t.texto, fontSize: 15 }}>{item.nome}</Text>

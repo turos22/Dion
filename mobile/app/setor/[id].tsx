@@ -32,9 +32,9 @@ function itemDe(tf: Tarefa, setorNome: string, setorCor: string | null | undefin
   };
 }
 
-function CaixaConcluir({ tf, cor, online, onPress }: { tf: Tarefa; cor: string; online: boolean; onPress: () => void }) {
+function CaixaConcluir({ tf, cor, online, onPress, concluindo = false }: { tf: Tarefa; cor: string; online: boolean; onPress: () => void; concluindo?: boolean }) {
   const aberta = tf.estado === "aberta";
-  const bloqueado = !aberta || !online;
+  const bloqueado = !aberta || !online || concluindo;
   return (
     <Pressable
       accessibilityRole="button"
@@ -46,9 +46,9 @@ function CaixaConcluir({ tf, cor, online, onPress }: { tf: Tarefa; cor: string; 
         vibrarLeve();
         onPress();
       }}
-      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: bloqueado && aberta ? 0.5 : 1 }}
+      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: bloqueado && aberta && !concluindo ? 0.5 : 1 }}
     >
-      <CheckAnimado marcado={!aberta} cor={cor} />
+      <CheckAnimado marcado={!aberta || concluindo} cor={cor} />
     </Pressable>
   );
 }
@@ -129,7 +129,7 @@ export default function Area() {
         <View style={{ width: 5, backgroundColor: cor }} />
         <View testID="conteudo-cartao" style={{ flex: 1, gap: 4, paddingVertical: 8, paddingRight: 12, paddingLeft: raiz.filhos.length === 0 ? 4 : 16 }}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            {raiz.filhos.length === 0 && <CaixaConcluir tf={tf} cor={cor} online={online} onPress={() => concluir(tf)} />}
+            {raiz.filhos.length === 0 && <CaixaConcluir tf={tf} cor={cor} online={online} concluindo={conclusao.concluindo(tf.id)} onPress={() => concluir(tf)} />}
             <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${tf.id}`)} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
               <Text style={{ color: t.texto, fontSize: 15, fontWeight: "700" }}>{tf.nome}</Text>
             </Pressable>
@@ -147,7 +147,7 @@ export default function Area() {
             const aberta = s.estado === "aberta";
             return (
               <View key={s.id} testID={`topico-${s.id}`} style={{ marginLeft: nivel * RECUO, flexDirection: "row", alignItems: "center", opacity: aberta ? 1 : 0.6 }}>
-                <CaixaConcluir tf={s} cor={cor} online={online} onPress={() => concluir(s)} />
+                <CaixaConcluir tf={s} cor={cor} online={online} concluindo={conclusao.concluindo(s.id)} onPress={() => concluir(s)} />
                 <Pressable accessibilityRole="link" onPress={() => router.push(`/tarefa/${s.id}`)} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
                   <Text style={{ color: t.texto, fontSize: 14 }}>{s.nome}</Text>
                 </Pressable>

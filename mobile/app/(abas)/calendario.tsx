@@ -244,6 +244,7 @@ export default function Calendario() {
             meta={[hora(i), i.caminho[i.caminho.length - 1]].filter(Boolean).join(" · ")}
             pendente={pendentes.has(`${i.tarefa_id}|${selecionado}`)}
             offline={!online}
+            concluindo={conclusao.concluindo(i.tarefa_id)}
             onMarcar={() => marcar(i, selecionado)}
           />
         ))}
