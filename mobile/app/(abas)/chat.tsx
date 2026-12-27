@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
+import { ActivityIndicator, Image, KeyboardAvoidingView, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
 import { IconButton, Menu, TextInput } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useBaseFab } from "../../src/comum/BarraAbas";
@@ -17,7 +17,8 @@ import {
 } from "../../src/dados/chat";
 import { CartaoProposta } from "../../src/chat/CartaoProposta";
 import { TelaVazia } from "../../src/chat/TelaVazia";
-import { useTema } from "../../src/tema";
+import { Digitando } from "../../src/chat/Digitando";
+import { sombraCartao, useTema } from "../../src/tema";
 
 type Bolha = { chave: string; papel: "user" | "assistant"; texto: string; propostas: PropostaTarefa[] };
 
@@ -149,33 +150,50 @@ export default function Chat() {
               {bolhas.length === 0 && !carregar && (
                 <TelaVazia aoEnviar={(m) => void enviar(m)} aoPreencher={setTexto} />
               )}
-              {bolhas.map((b) => (
-                <View key={b.chave} style={{ gap: 8, alignItems: b.papel === "user" ? "flex-end" : "flex-start" }}>
-                  {(b.texto !== "" || (enviando && b.papel === "assistant" && b.propostas.length === 0)) && (
-                    <View
-                      testID={`bolha-${b.papel}`}
-                      style={{
-                        maxWidth: "85%",
-                        borderRadius: 16,
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        backgroundColor: b.papel === "user" ? t.primaria : t.fundo,
-                      }}
-                    >
-                      {b.texto === "" ? (
-                        <ActivityIndicator accessibilityLabel="Respondendo" color={t.primaria} />
-                      ) : (
-                        <Text selectable style={{ color: b.papel === "user" ? t.sobrePrimaria : t.texto, fontSize: 15 }}>
-                          {b.texto}
-                        </Text>
-                      )}
-                    </View>
-                  )}
-                  {b.propostas.map((p) => (
-                    <CartaoProposta key={p.id} proposta={p} aoMudar={atualizarProposta} />
-                  ))}
-                </View>
-              ))}
+              {bolhas.map((b) => {
+                const usuario = b.papel === "user";
+                const mostrar = b.texto !== "" || (enviando && !usuario && b.propostas.length === 0);
+                return (
+                  <View key={b.chave} style={{ gap: 8, alignItems: usuario ? "flex-end" : "flex-start" }}>
+                    {mostrar && (
+                      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, maxWidth: "88%" }}>
+                        {!usuario && (
+                          <Image
+                            testID="avatar-dion"
+                            source={require("../../assets/icone.png")}
+                            style={{ width: 28, height: 28, borderRadius: 14 }}
+                            accessibilityIgnoresInvertColors
+                          />
+                        )}
+                        <View
+                          testID={`bolha-${b.papel}`}
+                          style={{
+                            flexShrink: 1,
+                            borderRadius: 20,
+                            borderBottomRightRadius: usuario ? 6 : 20,
+                            borderBottomLeftRadius: usuario ? 20 : 6,
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                            backgroundColor: usuario ? t.primaria : t.fundo,
+                            ...(usuario ? {} : sombraCartao(t)),
+                          }}
+                        >
+                          {b.texto === "" ? (
+                            <Digitando />
+                          ) : (
+                            <Text selectable style={{ color: usuario ? t.sobrePrimaria : t.texto, fontSize: 15, lineHeight: 21 }}>
+                              {b.texto}
+                            </Text>
+                          )}
+                        </View>
+                      </View>
+                    )}
+                    {b.propostas.map((p) => (
+                      <CartaoProposta key={p.id} proposta={p} aoMudar={atualizarProposta} />
+                    ))}
+                  </View>
+                );
+              })}
               {erro && (
                 <Text accessibilityRole="alert" style={{ color: t.atrasada }}>
                   {erro}

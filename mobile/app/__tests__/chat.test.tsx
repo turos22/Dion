@@ -82,6 +82,20 @@ describe("Aba Chat", () => {
     expect(screen.getByLabelText("Enviar").props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
   });
 
+  it("mostra os três pontinhos enquanto a resposta não começa e o ícone do Dion na resposta", async () => {
+    let liberar: (r: Response) => void = () => undefined;
+    servidor({ "POST /chat/conversas/c1/mensagens": () => new Promise<Response>((r) => (liberar = r)) });
+    await abrir();
+    await fireEvent.changeText(await screen.findByLabelText("Mensagem"), "oi");
+    await fireEvent.press(screen.getByLabelText("Enviar"));
+    expect(await screen.findByTestId("digitando")).toBeTruthy();
+    expect(screen.getByLabelText("Respondendo")).toBeTruthy();
+    liberar(new Response(`event: texto\ndata: {"texto":"Olá"}\n\nevent: fim\ndata: {}\n\n`, { status: 200, headers: { "content-type": "text/event-stream" } }));
+    expect(await screen.findByText("Olá")).toBeTruthy();
+    expect(screen.queryByTestId("digitando")).toBeNull();
+    expect(screen.getAllByTestId("avatar-dion").length).toBe(1);
+  });
+
   it("teto atingido mostra o aviso e descarta a resposta parcial", async () => {
     servidor({ "POST /chat/conversas/c1/mensagens": () => json(429, { codigo: "teto_ia", mensagem: "limite" }) });
     await abrir();
