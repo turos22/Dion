@@ -67,7 +67,28 @@ Opcional. Sem `ANTHROPIC_API_KEY`, o servidor sobe normalmente, os endpoints de 
 4. `DION_IA_ESFORCO` (padrão `low`): `low`, `medium`, `high`, `xhigh` ou `max`; mais esforço, respostas mais pensadas e mais caras.
 5. `docker compose -p dion up -d dion`.
 
-Modelo `claude-opus-5-5`, com reserva automática do servidor da Anthropic em caso de recusa. Nada vai para a IA sem o usuário mandar mensagem no Chat ou tocar em Sugerir. Atrás de proxy, o SSE do Chat precisa de resposta sem buffer (o Caddy já faz flush de `text/event-stream`; o servidor manda `X-Accel-Buffering: no` para o nginx).
+Modelo `claude-opus-5-5`, com reserva automática do servidor da Anthropic em caso de recusa. Além do Chat e do Sugerir, as **sugestões do dia** mandam à IA, uma vez por dia por usuário (a partir das 05:00 no fuso dele, ou ao abrir o Início antes disso), as consultas de agenda, tarefas e rotinas; o esforço delas é sempre `low` e o custo entra no mesmo teto. Teto estourado ou falha: o dia fica sem sugestões. Atrás de proxy, o SSE do Chat precisa de resposta sem buffer (o Caddy já faz flush de `text/event-stream`; o servidor manda `X-Accel-Buffering: no` para o nginx).
+
+## MCP / James
+
+O servidor expõe um endpoint [MCP](https://modelcontextprotocol.io/) (Streamable HTTP) em `https://dion.arthuroroscodev.online/mcp`, fora de `/api/v1`. Funciona com ou sem `ANTHROPIC_API_KEY`.
+
+1. No app: Ajustes → Tokens de acesso → Novo token. O token (`dion_pat_…`) aparece uma vez só; o banco guarda só o SHA-256.
+2. No cliente MCP, use o cabeçalho `Authorization: Bearer dion_pat_…`. Exemplo de configuração (formato `mcpServers` aceito pela maioria dos clientes):
+
+```json
+{
+  "mcpServers": {
+    "dion": {
+      "type": "http",
+      "url": "https://dion.arthuroroscodev.online/mcp",
+      "headers": { "Authorization": "Bearer ${DION_TOKEN}" }
+    }
+  }
+}
+```
+
+Ferramentas, sempre com o usuário do token: `listar_areas`, `buscar_tarefas`, `agenda_do_dia`, `listar_rotinas` e `criar_tarefa` (grava direto, com a origem "MCP"). Limite de 60 requisições por minuto por token (429). Revogar o token em Ajustes corta o acesso na hora (401). O proxy só precisa repassar `/mcp` como o resto do site (o `Caddyfile.exemplo` já faz isso); respostas em `text/event-stream` não podem ter buffer.
 
 ## Atualizar
 
