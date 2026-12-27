@@ -11,6 +11,8 @@ import { useOnline } from "../../src/dados/leitura";
 import { completaODia, separarPorHoje, useAcoesRotina, useRotinas, type Rotina } from "../../src/dados/rotinas";
 import { CartaoRotina } from "../../src/rotinas/CartaoRotina";
 import { useComemoracao } from "../../src/rotinas/Confete";
+import Animated from "react-native-reanimated";
+import { useCascata } from "../../src/comum/Cascata";
 import { useHojeDoUsuario } from "../../src/rotinas/useHoje";
 import { useTema } from "../../src/tema";
 
@@ -24,6 +26,7 @@ export default function Rotinas() {
   const hoje = useHojeDoUsuario();
   const [falha, setFalha] = useState<string | null>(null);
   const { comemorar, confete } = useComemoracao();
+  const cascata = useCascata(!consulta.isPending);
 
   if (consulta.isPending) {
     return (
@@ -36,9 +39,9 @@ export default function Rotinas() {
   const { hoje: deHoje, outros } = separarPorHoje(lista);
   const feitas = deHoje.filter((r) => r.feita_hoje).length;
 
-  const cartao = (r: Rotina, podeMarcar: boolean) => (
+  const cartao = (r: Rotina, podeMarcar: boolean, i: number) => (
+    <Animated.View key={r.id} entering={cascata(i)}>
     <CartaoRotina
-      key={r.id}
       rotina={r}
       podeMarcar={podeMarcar}
       onAbrir={() => router.push(`/rotina/${r.id}`)}
@@ -48,6 +51,7 @@ export default function Rotinas() {
         void alternar(r, hoje).catch(() => setFalha("Não foi possível marcar. Tente de novo."));
       }}
     />
+    </Animated.View>
   );
 
   return (
@@ -62,13 +66,13 @@ export default function Rotinas() {
           {deHoje.length > 0 && (
             <View testID="secao-hoje" style={{ gap: 10 }}>
               <Text accessibilityRole="header" style={{ color: t.texto, fontSize: 17, fontWeight: "700" }}>Hoje</Text>
-              {deHoje.map((r) => cartao(r, true))}
+              {deHoje.map((r, i) => cartao(r, true, i))}
             </View>
           )}
           {outros.length > 0 && (
             <View testID="secao-outros" style={{ gap: 10 }}>
               <Text accessibilityRole="header" style={{ color: t.texto, fontSize: 17, fontWeight: "700" }}>Outros dias</Text>
-              {outros.map((r) => cartao(r, false))}
+              {outros.map((r, i) => cartao(r, false, deHoje.length + i))}
             </View>
           )}
           <Button mode="contained-tonal" icon="lightbulb-on-outline" accessibilityLabel="Começar de um modelo" disabled={!online} onPress={() => router.push("/rotina/modelos")}>

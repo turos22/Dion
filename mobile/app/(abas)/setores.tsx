@@ -10,6 +10,8 @@ import { FormularioArea } from "../../src/comum/FormularioArea";
 import { FotoArea } from "../../src/comum/FotoArea";
 import { Cabecalho } from "../../src/comum/Cabecalho";
 import { Fab } from "../../src/comum/Fab";
+import Animated from "react-native-reanimated";
+import { useCascata } from "../../src/comum/Cascata";
 import { Tela } from "../../src/comum/Tela";
 import { useAcoesFoto } from "../../src/dados/fotos";
 import { useOnline } from "../../src/dados/leitura";
@@ -65,6 +67,7 @@ export default function Areas() {
   const [novo, setNovo] = useState(false);
   const [avisoFoto, setAvisoFoto] = useState<string | null>(null);
   const [verArquivadas, setVerArquivadas] = useState(false);
+  const cascata = useCascata(!todos.isPending);
 
   if (todos.isPending) {
     return (
@@ -93,7 +96,11 @@ export default function Areas() {
     const c = contarFolhas(arvore, hoje, fuso);
     return textoContagem(c.abertas, c.atrasadas);
   };
-  const cartao = (s: Setor) => <CartaoArea key={s.id} setor={s} cor={corDoSetor(s.id, s.cor)} contagem={contagem(s)} onAbrir={() => router.push(`/setor/${s.id}`)} />;
+  const cartao = (s: Setor, i: number) => (
+    <Animated.View key={s.id} entering={cascata(i)}>
+      <CartaoArea setor={s} cor={corDoSetor(s.id, s.cor)} contagem={contagem(s)} onAbrir={() => router.push(`/setor/${s.id}`)} />
+    </Animated.View>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: t.fundo2 }}>
