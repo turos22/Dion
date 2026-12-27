@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps } from "react";
-import { Animated as AnimatedRN, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated as AnimatedRN, Pressable, StyleSheet, View } from "react-native";
 import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -98,9 +98,6 @@ export function BarraAbas({ state, descriptors, emitter, navigateToTab, insets, 
               style={estilos.botao}
             >
               <IconeAba nome={ICONES_ABAS[rota.name] ?? "circle-outline"} cor={ativa ? t.primaria : t.texto2} pulo={pulos[rota.key] ?? 0} />
-              <Text numberOfLines={1} style={{ fontSize: 11, marginTop: 2, fontWeight: ativa ? "700" : "500", color: ativa ? t.primariaTexto : t.texto2 }}>
-                {rotulo}
-              </Text>
             </Pressable>
           );
         })}
