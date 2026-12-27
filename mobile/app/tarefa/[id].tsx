@@ -9,6 +9,7 @@ import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { BarraProgresso } from "../../src/comum/BarraProgresso";
 import { Confirmacao } from "../../src/comum/Confirmacao";
 import { useOnline } from "../../src/dados/leitura";
+import { mensagemErroIA, useIADisponivel, useSugerirReflexao } from "../../src/dados/chat";
 import { usePreferencias } from "../../src/dados/preferencias";
 import { useCorDoSetor, useTodosSetores } from "../../src/dados/setores";
 import {
@@ -53,6 +54,8 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const online = useOnline();
+  const iaDisponivel = useIADisponivel() && online;
+  const sugerirReflexao = useSugerirReflexao();
   const corDoSetor = useCorDoSetor();
   const setor = useTodosSetores().data?.dados.find((s) => s.id === tarefa.setor_id);
   const pai = useTarefa(tarefa.pai_id ?? undefined).data?.dados;
@@ -171,6 +174,8 @@ function Detalhe({ tarefa, fuso }: { tarefa: TipoTarefa; fuso: string }) {
           {nomesCategorias.length > 0 && <Text style={{ color: t.texto2 }}>{`Categorias: ${nomesCategorias.join(", ")}`}</Text>}
           {origem && <Text style={{ color: t.texto2 }}>{`Origem: ${origem.nome}`}</Text>}
           <FormularioTarefa
+            sugerir={iaDisponivel ? () => sugerirReflexao(tarefa.id) : undefined}
+            mensagemErroSugerir={mensagemErroIA}
             inicial={original}
             editavel={editavel}
             fuso={fuso}

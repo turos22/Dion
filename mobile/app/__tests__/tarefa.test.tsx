@@ -342,4 +342,33 @@ describe("Tarefa", () => {
     await screen.findByLabelText("Lembrete (minutos antes)");
     expect(screen.queryByText("Avisar no")).toBeNull();
   });
+
+  it("Sugerir: preenche só Como/Porque vazios como rascunho e salva no PATCH", async () => {
+    const chamadas = servidor({
+      "GET /ia": () => json(200, { disponivel: true }),
+      "GET /tarefas/t1": () => json(200, tarefa({ motivo: "Meu motivo" })),
+      "POST /tarefas/t1/sugerir-reflexao": () => json(200, { motivo: "Outro", como: "Passo a passo", porque: "Ganho" }),
+      "PATCH /tarefas/t1": () => json(200, tarefa()),
+    });
+    await abrir("/tarefa/t1");
+    await fireEvent.press(await screen.findByLabelText("Sugerir reflexão"));
+    expect(await screen.findByDisplayValue("Passo a passo")).toBeTruthy();
+    expect(screen.getByDisplayValue("Meu motivo")).toBeTruthy();
+    expect(screen.queryByDisplayValue("Outro")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(patches(chamadas)).toHaveLength(1));
+    expect(JSON.parse(patches(chamadas)[0]!.corpo)).toEqual({ como: "Passo a passo", porque: "Ganho" });
+  });
+
+  it("Sugerir: escondido sem IA e aviso no teto", async () => {
+    servidor();
+    await abrir("/tarefa/t1");
+    await screen.findByLabelText("Nome");
+    expect(screen.queryByLabelText("Sugerir reflexão")).toBeNull();
+    await cleanup();
+    servidor({ "GET /ia": () => json(200, { disponivel: true }), "POST /tarefas/t1/sugerir-reflexao": () => json(429, { codigo: "teto_ia", mensagem: "x" }) });
+    await abrir("/tarefa/t1");
+    await fireEvent.press(await screen.findByLabelText("Sugerir reflexão"));
+    expect(await screen.findByText("Limite mensal da IA atingido.")).toBeTruthy();
+  });
 });
