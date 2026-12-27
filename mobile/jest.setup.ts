@@ -5,6 +5,7 @@ beforeEach(() => {
   require("expo-secure-store").__limpar();
   require("expo-notifications").__limpar();
   require("./src/config").__esquecerArmazem?.();
+  require("expo-speech-recognition").__limpar();
 });
 
 require("./src/queryClient").definirOpcoesQueryClient({ retry: false });
