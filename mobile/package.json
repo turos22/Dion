@@ -14,7 +14,8 @@
     "setupFilesAfterEnv": [
       "<rootDir>/jest.setup.ts"
     ],
-    "globalSetup": "<rootDir>/jest.globalSetup.ts"
+    "globalSetup": "<rootDir>/jest.globalSetup.ts",
+    "resolver": "react-native-reanimated/jest/resolver"
   },
   "dependencies": {
     "@dion/api": "workspace:*",
@@ -28,6 +29,7 @@
     "expo": "58.1.5",
     "expo-constants": "58.0.16",
     "expo-crypto": "58.0.9",
+    "expo-haptics": "58.0.8",
     "expo-image-manipulator": "58.0.16",
     "expo-image-picker": "58.0.10",
     "expo-linking": "58.0.18",
