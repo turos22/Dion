@@ -1,5 +1,6 @@
 import { useEspacoAbas } from "../../src/comum/BarraAbas";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigation } from "expo-router";
 import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } from "react-native";
 import Animated, { SlideInLeft, SlideInRight, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { deltaDoArraste, ehArrasteHorizontal } from "../../src/calendario/arraste";
@@ -76,9 +77,14 @@ export default function Calendario() {
   // Arraste para os lados troca o mês.
   const navegarRef = useRef(navegar);
   navegarRef.current = navegar;
+  // O pager das abas também usa o arraste lateral: enquanto o dedo está na grade,
+  // o gesto é do mês e o pager fica parado.
+  const navegacao = useNavigation();
+  const travarPager = (travar: boolean) => navegacao.setOptions({ swipeEnabled: !travar });
   const arraste = useMemo(
     () =>
       PanResponder.create({
+        onPanResponderTerminationRequest: () => false,
         onMoveShouldSetPanResponder: (_e, g) => ehArrasteHorizontal(g.dx, g.dy),
         onPanResponderRelease: (_e, g) => {
           const d = deltaDoArraste(g.dx, g.dy);
@@ -133,7 +139,12 @@ export default function Calendario() {
         <View style={{ marginHorizontal: -16 }}>
           <Cabecalho titulo="Calendário" subtitulo="toque num dia para ver as tarefas" />
         </View>
-        <View {...arraste.panHandlers} style={[{ backgroundColor: t.fundo, borderRadius: RAIO, padding: 8, marginBottom: 8, overflow: "hidden" }, sombraCartao(t)]}>
+        <View
+          {...arraste.panHandlers}
+          onTouchStart={() => travarPager(true)}
+          onTouchEnd={() => travarPager(false)}
+          onTouchCancel={() => travarPager(false)}
+          style={[{ backgroundColor: t.fundo, borderRadius: RAIO, padding: 8, marginBottom: 8, overflow: "hidden" }, sombraCartao(t)]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           {seta("Mês anterior", "‹", -1)}
           <Text accessibilityRole="header" style={{ color: t.texto, fontSize: 17, fontWeight: "700" }}>
