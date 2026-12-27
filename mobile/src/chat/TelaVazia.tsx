@@ -5,6 +5,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSeq
 import { useCascata } from "../comum/Cascata";
 import { REDUZIR } from "../comum/movimento";
 import { RAIO, sombraCartao, useTema } from "../tema";
+import { useEu } from "../dados/preferencias";
 
 type NomeIcone = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -33,11 +34,12 @@ function LogoPulsando() {
 
 export function TelaVazia({ aoEnviar, aoPreencher }: { aoEnviar: (texto: string) => void; aoPreencher: (texto: string) => void }) {
   const t = useTema();
+  const primeiroNome = useEu().data?.nome?.trim().split(/\s+/)[0];
   const cascata = useCascata(true);
   return (
     <View style={{ alignItems: "center", paddingTop: 24, gap: 6 }}>
       <LogoPulsando />
-      <Text style={{ color: t.texto, fontSize: 22, fontWeight: "700", marginTop: 12 }}>Olá, Arthur 👋</Text>
+      <Text style={{ color: t.texto, fontSize: 22, fontWeight: "700", marginTop: 12 }}>{primeiroNome ? `Olá, ${primeiroNome} 👋` : "Olá 👋"}</Text>
       <Text style={{ color: t.texto2, fontSize: 16, marginBottom: 20 }}>Como posso ajudar hoje?</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, width: "100%" }}>
         {SUGESTOES.map((s, i) => (
