@@ -32,7 +32,8 @@ type Dependencias struct {
 	Integracao *agenda.Integracao
 	Cutucar    func(uuid.UUID)
 	// Chat é nil quando ANTHROPIC_API_KEY não está configurada: endpoints de IA respondem 503.
-	Chat *ia.Chat
+	Chat     *ia.Chat
+	Sugestor *ia.Sugestor
 
 	AtrasDeProxy      bool
 	OrigensPermitidas []string

@@ -16,6 +16,7 @@ func cenarioIA(t *testing.T, f *ia.Falso) *cenario {
 		repo := ia.NovoRepositorio(d.Pool)
 		ferr := ia.NovasFerramentas(d.Pool, d.Cadastros, calendario.NovaConsulta(d.Pool, d.Tarefas, time.Now), d.Rotinas, repo)
 		d.Chat = ia.NovoChat(d.Pool, repo, f, ferr, 10, time.Now)
+		d.Sugestor = ia.NovoSugestor(d.Pool, repo, f, d.Tarefas, 10, time.Now)
 	})
 }
 
@@ -153,5 +154,37 @@ func TestPropostasConfirmarDescartar(t *testing.T) {
 	_ = c.pool.QueryRow(t.Context(), `SELECT count(*) FROM tarefas`).Scan(&n)
 	if n != 2 {
 		t.Fatalf("tarefas criadas: %d", n)
+	}
+}
+
+func TestSugerirReflexaoHTTP(t *testing.T) {
+	f := &ia.Falso{Roteiro: []ia.Resposta{{Texto: `{"motivo":"m","como":"c","porque":"p"}`, Parada: ia.ParadaFim}}}
+	c := cenarioIA(t, f)
+	a := c.entrarComConta()
+	if _, m := c.chamar("GET", "/ia", a, nil); m["disponivel"] != true {
+		t.Fatalf("situação: %v", m)
+	}
+	_, setor := c.chamar("POST", "/setores", a, map[string]any{"nome": "Casa", "prefixo": "CA"})
+	_, tar := c.chamar("POST", "/tarefas", a, map[string]any{"setor_id": setor["id"], "nome": "Correr"})
+	id := tar["id"].(string)
+	bia := c.entrarComo("bia@exemplo.com")
+	if st, _ := c.chamar("POST", "/tarefas/"+id+"/sugerir-reflexao", bia, nil); st != 404 {
+		t.Fatalf("outro usuário: %d", st)
+	}
+	st, r := c.chamar("POST", "/tarefas/"+id+"/sugerir-reflexao", a, nil)
+	if st != 200 || r["motivo"] != "m" || r["como"] != "c" || r["porque"] != "p" {
+		t.Fatalf("sugerir: %d %v", st, r)
+	}
+	f.Roteiro = []ia.Resposta{{Parada: ia.ParadaRecusa}}
+	if st, m := c.chamar("POST", "/tarefas/"+id+"/sugerir-reflexao", a, nil); st != 422 || m["codigo"] != "recusa_ia" {
+		t.Fatalf("recusa: %d %v", st, m)
+	}
+	s := novoCenario(t)
+	b := s.entrarComConta()
+	if _, m := s.chamar("GET", "/ia", b, nil); m["disponivel"] != false {
+		t.Fatalf("sem IA: %v", m)
+	}
+	if st, m := s.chamar("POST", "/tarefas/"+id+"/sugerir-reflexao", b, nil); st != 503 || m["codigo"] != "ia_nao_configurada" {
+		t.Fatalf("503: %d %v", st, m)
 	}
 }

@@ -719,10 +719,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tarefas/{id}/sugerir-reflexao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Pede à IA um rascunho de Motivo/Como/Porque. Não grava nada. 429 teto_ia, 422 recusa_ia, 503 ia_nao_configurada. */
+        post: operations["SugerirReflexao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SituacaoIA"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Reflexao: {
+            motivo: string;
+            como: string;
+            porque: string;
+        };
+        SituacaoIA: {
+            disponivel: boolean;
+        };
         Conversa: {
             /** Format: uuid */
             id: string;
@@ -2547,6 +2590,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PropostaTarefa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    SugerirReflexao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rascunho. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reflexao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    SituacaoIA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Se a IA (Chat e Sugerir) está disponível neste servidor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoIA"];
                 };
             };
             default: components["responses"]["Erro"];

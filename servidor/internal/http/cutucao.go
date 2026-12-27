@@ -32,7 +32,7 @@ func cutucao(cutucar func(uuid.UUID), proximo http.Handler) http.Handler {
 		return proximo
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet || r.Method == http.MethodHead ||
+		if r.Method == http.MethodGet || r.Method == http.MethodHead || strings.HasSuffix(r.URL.Path, "/sugerir-reflexao") ||
 			(r.URL.Path != prefixoAPI+"/tarefas" && !strings.HasPrefix(r.URL.Path, prefixoAPI+"/tarefas/")) {
 			proximo.ServeHTTP(w, r)
 			return

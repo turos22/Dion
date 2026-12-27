@@ -243,3 +243,18 @@ func (s *servidor) DescartarProposta(ctx context.Context, r DescartarPropostaReq
 	}
 	return DescartarProposta200JSONResponse(propostaAPI(p)), nil
 }
+
+func (s *servidor) SugerirReflexao(ctx context.Context, r SugerirReflexaoRequestObject) (SugerirReflexaoResponseObject, error) {
+	if s.d.Sugestor == nil {
+		return nil, errIANaoConfigurada
+	}
+	x, err := s.d.Sugestor.Sugerir(ctx, UsuarioDe(ctx), r.Id)
+	if err != nil {
+		return nil, err
+	}
+	return SugerirReflexao200JSONResponse(Reflexao{Motivo: x.Motivo, Como: x.Como, Porque: x.Porque}), nil
+}
+
+func (s *servidor) SituacaoIA(context.Context, SituacaoIARequestObject) (SituacaoIAResponseObject, error) {
+	return SituacaoIA200JSONResponse(SituacaoIA{Disponivel: s.d.Chat != nil && s.d.Sugestor != nil}), nil
+}

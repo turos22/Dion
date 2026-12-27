@@ -600,6 +600,13 @@ type PropostaTarefa struct {
 // PropostaTarefaEstado defines model for PropostaTarefa.Estado.
 type PropostaTarefaEstado string
 
+// Reflexao defines model for Reflexao.
+type Reflexao struct {
+	Como   string `json:"como"`
+	Motivo string `json:"motivo"`
+	Porque string `json:"porque"`
+}
+
 // Regra defines model for Regra.
 type Regra struct {
 	DiaMes     *int            `json:"dia_mes,omitempty"`
@@ -669,6 +676,11 @@ type SituacaoGoogle struct {
 	Revogada    bool       `json:"revogada"`
 	UltimoEnvio *time.Time `json:"ultimo_envio"`
 	UltimoErro  *string    `json:"ultimo_erro"`
+}
+
+// SituacaoIA defines model for SituacaoIA.
+type SituacaoIA struct {
+	Disponivel bool `json:"disponivel"`
 }
 
 // Tarefa defines model for Tarefa.
@@ -914,6 +926,9 @@ type ServerInterface interface {
 	// (GET /hoje)
 	ObterHoje(w http.ResponseWriter, r *http.Request)
 
+	// (GET /ia)
+	SituacaoIA(w http.ResponseWriter, r *http.Request)
+
 	// (DELETE /integracoes/google)
 	DesconectarGoogle(w http.ResponseWriter, r *http.Request)
 
@@ -1018,6 +1033,9 @@ type ServerInterface interface {
 
 	// (POST /tarefas/{id}/reabrir)
 	ReabrirTarefa(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (POST /tarefas/{id}/sugerir-reflexao)
+	SugerirReflexao(w http.ResponseWriter, r *http.Request, id Id)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1433,6 +1451,20 @@ func (siw *ServerInterfaceWrapper) ObterHoje(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ObterHoje(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SituacaoIA operation middleware
+func (siw *ServerInterfaceWrapper) SituacaoIA(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SituacaoIA(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2430,6 +2462,32 @@ func (siw *ServerInterfaceWrapper) ReabrirTarefa(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// SugerirReflexao operation middleware
+func (siw *ServerInterfaceWrapper) SugerirReflexao(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SugerirReflexao(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -2607,6 +2665,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/chat/conversas/{id}/mensagens", wrapper.EnviarMensagemChat)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/chat/propostas/{id}/confirmar", wrapper.ConfirmarProposta)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/chat/propostas/{id}/descartar", wrapper.DescartarProposta)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tarefas/{id}/sugerir-reflexao", wrapper.SugerirReflexao)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ia", wrapper.SituacaoIA)
 
 	return m
 }
@@ -3460,6 +3520,44 @@ type ObterHojedefaultJSONResponse struct {
 }
 
 func (response ObterHojedefaultJSONResponse) VisitObterHojeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SituacaoIARequestObject struct {
+}
+
+type SituacaoIAResponseObject interface {
+	VisitSituacaoIAResponse(w http.ResponseWriter) error
+}
+
+type SituacaoIA200JSONResponse SituacaoIA
+
+func (response SituacaoIA200JSONResponse) VisitSituacaoIAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SituacaoIAdefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response SituacaoIAdefaultJSONResponse) VisitSituacaoIAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -4975,6 +5073,45 @@ func (response ReabrirTarefadefaultJSONResponse) VisitReabrirTarefaResponse(w ht
 	return err
 }
 
+type SugerirReflexaoRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type SugerirReflexaoResponseObject interface {
+	VisitSugerirReflexaoResponse(w http.ResponseWriter) error
+}
+
+type SugerirReflexao200JSONResponse Reflexao
+
+func (response SugerirReflexao200JSONResponse) VisitSugerirReflexaoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SugerirReflexaodefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response SugerirReflexaodefaultJSONResponse) VisitSugerirReflexaoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
@@ -5043,6 +5180,9 @@ type StrictServerInterface interface {
 
 	// (GET /hoje)
 	ObterHoje(ctx context.Context, request ObterHojeRequestObject) (ObterHojeResponseObject, error)
+
+	// (GET /ia)
+	SituacaoIA(ctx context.Context, request SituacaoIARequestObject) (SituacaoIAResponseObject, error)
 
 	// (DELETE /integracoes/google)
 	DesconectarGoogle(ctx context.Context, request DesconectarGoogleRequestObject) (DesconectarGoogleResponseObject, error)
@@ -5148,6 +5288,9 @@ type StrictServerInterface interface {
 
 	// (POST /tarefas/{id}/reabrir)
 	ReabrirTarefa(ctx context.Context, request ReabrirTarefaRequestObject) (ReabrirTarefaResponseObject, error)
+
+	// (POST /tarefas/{id}/sugerir-reflexao)
+	SugerirReflexao(ctx context.Context, request SugerirReflexaoRequestObject) (SugerirReflexaoResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -5800,6 +5943,30 @@ func (sh *strictHandler) ObterHoje(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ObterHojeResponseObject); ok {
 		if err := validResponse.VisitObterHojeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SituacaoIA operation middleware
+func (sh *strictHandler) SituacaoIA(w http.ResponseWriter, r *http.Request) {
+	var request SituacaoIARequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SituacaoIA(ctx, request.(SituacaoIARequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SituacaoIA")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SituacaoIAResponseObject); ok {
+		if err := validResponse.VisitSituacaoIAResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6784,6 +6951,32 @@ func (sh *strictHandler) ReabrirTarefa(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReabrirTarefaResponseObject); ok {
 		if err := validResponse.VisitReabrirTarefaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SugerirReflexao operation middleware
+func (sh *strictHandler) SugerirReflexao(w http.ResponseWriter, r *http.Request, id Id) {
+	var request SugerirReflexaoRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SugerirReflexao(ctx, request.(SugerirReflexaoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SugerirReflexao")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SugerirReflexaoResponseObject); ok {
+		if err := validResponse.VisitSugerirReflexaoResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

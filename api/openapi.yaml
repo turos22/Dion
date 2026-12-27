@@ -754,6 +754,31 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PropostaTarefa" }
         default: { $ref: "#/components/responses/Erro" }
+  /tarefas/{id}/sugerir-reflexao:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: SugerirReflexao
+      description: >-
+        Pede à IA um rascunho de Motivo/Como/Porque. Não grava nada. 429 teto_ia, 422 recusa_ia,
+        503 ia_nao_configurada.
+      responses:
+        "200":
+          description: Rascunho.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reflexao" }
+        default: { $ref: "#/components/responses/Erro" }
+  /ia:
+    get:
+      operationId: SituacaoIA
+      responses:
+        "200":
+          description: Se a IA (Chat e Sugerir) está disponível neste servidor.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SituacaoIA" }
+        default: { $ref: "#/components/responses/Erro" }
 components:
   securitySchemes:
     bearerAuth:
@@ -801,6 +826,18 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Erro" }
   schemas:
+    Reflexao:
+      type: object
+      required: [motivo, como, porque]
+      properties:
+        motivo: { type: string }
+        como: { type: string }
+        porque: { type: string }
+    SituacaoIA:
+      type: object
+      required: [disponivel]
+      properties:
+        disponivel: { type: boolean }
     Conversa:
       type: object
       required: [id, titulo, criada_em, alterada_em]

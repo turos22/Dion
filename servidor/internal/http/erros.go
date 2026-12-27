@@ -48,6 +48,8 @@ func mapearErro(err error) erroHTTP {
 		return erroHTTP{status: http.StatusServiceUnavailable, codigo: "ia_nao_configurada", mensagem: err.Error()}
 	case errors.Is(err, ia.ErrTeto):
 		return erroHTTP{status: http.StatusTooManyRequests, codigo: "teto_ia", mensagem: err.Error()}
+	case errors.Is(err, ia.ErrRecusa):
+		return erroHTTP{status: http.StatusUnprocessableEntity, codigo: "recusa_ia", mensagem: err.Error()}
 	case errors.Is(err, ia.ErrPropostaResolvida):
 		return erroHTTP{status: http.StatusConflict, codigo: "proposta_resolvida", mensagem: err.Error()}
 	case emQualquer(err, errValidacao, ia.ErrTextoInvalido, tarefas.ErrValidacao, contas.ErrSenhaFraca, cadastros.ErrPrefixoInvalido, cadastros.ErrValidacao, rotinas.ErrValidacao,
