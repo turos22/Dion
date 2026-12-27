@@ -1,13 +1,13 @@
-import { fireEvent, screen, waitFor } from "expo-router/testing-library";
+import { fireEvent, screen, waitFor, within } from "expo-router/testing-library";
 import { abrir, servidor } from "../../testes/tarefas";
 
 describe("BarraAbas", () => {
-  it("tem 5 botões com ícone e rótulo visível, acessíveis pelos rótulos, e navega", async () => {
+  it("tem 5 botões só com ícone, acessíveis pelos rótulos, e navega", async () => {
     servidor();
     const r = await abrir("/inicio");
     for (const rotulo of ["Início", "Calendário", "Rotinas", "Áreas", "Ajustes"]) {
-      expect(await screen.findByRole("button", { name: rotulo })).toBeTruthy();
-      expect(screen.getAllByText(rotulo).length).toBeGreaterThan(0);
+      const botao = await screen.findByRole("button", { name: rotulo });
+      expect(within(botao).queryByText(rotulo)).toBeNull();
     }
     expect(screen.getByRole("button", { name: "Início" }).props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     await fireEvent.press(screen.getByRole("button", { name: "Áreas" }));
