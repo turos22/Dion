@@ -7,7 +7,8 @@ import { COR_PRIORIDADE, diaMes, hojeNoFuso } from "@dion/nucleo";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { BarraProgresso } from "../../src/comum/BarraProgresso";
 import { CheckAnimado } from "../../src/comum/CheckAnimado";
-import { vibrarLeve } from "../../src/comum/movimento";
+import Animated from "react-native-reanimated";
+import { saidaEncolhe, transicaoLista, vibrarLeve } from "../../src/comum/movimento";
 import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { FormularioArea } from "../../src/comum/FormularioArea";
 import { Tela } from "../../src/comum/Tela";
@@ -118,9 +119,11 @@ export default function Area() {
     const partes = [tf.periodo_efetivo.inicio || tf.periodo_efetivo.fim ? periodo(raiz, fuso) : ""].filter(Boolean);
     const bandeira = tf.prioridade === "alta" || tf.prioridade === "urgente";
     return (
-      <View
+      <Animated.View
         key={tf.id}
         testID={`cartao-${tf.id}`}
+        exiting={saidaEncolhe}
+        layout={transicaoLista}
         style={[{ flexDirection: "row", backgroundColor: t.fundo, borderRadius: RAIO, overflow: "hidden", opacity: tf.estado === "aberta" ? 1 : 0.6 }, sombraCartao(t)]}
       >
         <View style={{ width: 5, backgroundColor: cor }} />
@@ -152,7 +155,7 @@ export default function Area() {
             );
           })}
         </View>
-      </View>
+      </Animated.View>
     );
   };
 

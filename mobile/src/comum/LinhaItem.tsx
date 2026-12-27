@@ -4,7 +4,8 @@ import type { Item } from "../dados/emAberto";
 import { RAIO, sombraCartao, useTema } from "../tema";
 import { BarraProgresso } from "./BarraProgresso";
 import { CheckAnimado } from "./CheckAnimado";
-import { vibrarLeve } from "./movimento";
+import Animated from "react-native-reanimated";
+import { saidaEncolhe, transicaoLista, vibrarLeve } from "./movimento";
 import { COR_PRIORIDADE, ROTULO_PRIORIDADE } from "@dion/nucleo";
 
 // Tarefa em cartão: barra lateral na cor da Área, círculo de concluir, nome,
@@ -23,8 +24,10 @@ export function LinhaItem({
   const borda = atrasada ? t.atrasada : t.primaria;
   const bandeira = item.prioridade === "alta" || item.prioridade === "urgente";
   return (
-    <View
+    <Animated.View
       testID={`linha-${item.tarefa_id}`}
+      exiting={saidaEncolhe}
+      layout={transicaoLista}
       style={[{ flexDirection: "row", backgroundColor: t.fundo, borderRadius: RAIO, marginVertical: 4, overflow: "hidden" }, sombraCartao(t)]}
     >
       <View testID={`faixa-${item.tarefa_id}`} style={{ width: 5, backgroundColor: cor }} />
@@ -64,6 +67,6 @@ export function LinhaItem({
           </View>
         )}
       </View>
-    </View>
+    </Animated.View>
   );
 }

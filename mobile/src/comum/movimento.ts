@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { ReduceMotion, useReducedMotion } from "react-native-reanimated";
+import { LinearTransition, ReduceMotion, useReducedMotion, withTiming } from "react-native-reanimated";
 
 // Durações do design: toques 150–250 ms, transições até 300 ms, comemoração até 1,2 s.
 export const DURACAO_TOQUE = 250;
@@ -22,3 +22,16 @@ export function vibrarLeve(): void {
 export function vibrarSucesso(): void {
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 }
+
+// Tarefa concluída: esmaece e encolhe ao sair da lista.
+export function saidaEncolhe() {
+  "worklet";
+  const config = { duration: DURACAO_TOQUE, reduceMotion: REDUZIR };
+  return {
+    initialValues: { opacity: 1, transform: [{ scale: 1 }] },
+    animations: { opacity: withTiming(0, config), transform: [{ scale: withTiming(0.85, config) }] },
+  };
+}
+
+// Itens de baixo sobem para ocupar o lugar de quem saiu.
+export const transicaoLista = LinearTransition.duration(DURACAO_TOQUE).reduceMotion(REDUZIR);

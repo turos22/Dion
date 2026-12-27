@@ -13,6 +13,8 @@ import { PainelFila } from "../../src/comum/PainelFila";
 import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { LinhaItem } from "../../src/comum/LinhaItem";
 import { Secao } from "../../src/comum/Secao";
+import Animated from "react-native-reanimated";
+import { saidaEncolhe, transicaoLista } from "../../src/comum/movimento";
 import { useDion } from "../../src/contexto";
 import type { Item } from "../../src/dados/emAberto";
 import { diaDoPrazo, useHoje } from "../../src/dados/hoje";
@@ -119,7 +121,7 @@ export default function Inicio() {
           {dados.atrasadas.length > 0 && (
             <Secao titulo="Atrasadas" contagem={dados.atrasadas.length} variante="atrasada" cor={COR_SECAO.atrasadas}>
               {agrupar(dados.atrasadas).map((g) => (
-                <View key={g.id} testID={`grupo-Atrasadas-${g.id}`}>
+                <Animated.View key={g.id} testID={`grupo-Atrasadas-${g.id}`} exiting={saidaEncolhe} layout={transicaoLista}>
                   <CabecalhoArea nome={g.nome} cor={corDe(g.itens[0]!)} />
                   {g.itens.map((i) => {
                     const prazo = diaDoPrazo(fuso, i);
@@ -128,7 +130,7 @@ export default function Inicio() {
                       <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onAbrir={abrir(i)} onMarcar={() => marcar(i, dados.data, true)} />
                     );
                   })}
-                </View>
+                </Animated.View>
               ))}
             </Secao>
           )}
@@ -168,7 +170,7 @@ export default function Inicio() {
           )}
           <Secao titulo="Hoje" contagem={dados.do_dia.length} cor={COR_SECAO.hoje}>
             {agrupar(dados.do_dia).map((g) => (
-              <View key={g.id} testID={`grupo-Hoje-${g.id}`}>
+              <Animated.View key={g.id} testID={`grupo-Hoje-${g.id}`} exiting={saidaEncolhe} layout={transicaoLista}>
                 <CabecalhoArea nome={g.nome} cor={corDe(g.itens[0]!)} />
                 {g.itens.map((i) => (
                   <LinhaItem
@@ -182,7 +184,7 @@ export default function Inicio() {
                     onMarcar={() => marcar(i, dados.data)}
                   />
                 ))}
-              </View>
+              </Animated.View>
             ))}
           </Secao>
         </View>
