@@ -23,6 +23,8 @@ import { useOnline } from "../../src/dados/leitura";
 import { useEu, usePreferencias } from "../../src/dados/preferencias";
 import { completaODia, separarPorHoje, useAcoesRotina, useRotinas } from "../../src/dados/rotinas";
 import { useCorDoSetor } from "../../src/dados/setores";
+import { CartaoSugestoes } from "../../src/inicio/CartaoSugestoes";
+import { useDispensarRecomendacao, useRecomendacoes } from "../../src/dados/recomendacoes";
 import { CartaoRotina } from "../../src/rotinas/CartaoRotina";
 import { useComemoracao } from "../../src/rotinas/Confete";
 import { useConclusao, useCriacoesPendentes, useFilaPendente } from "../../src/dados/tarefas";
@@ -59,6 +61,8 @@ export default function Inicio() {
   const [falhaRotina, setFalhaRotina] = useState<string | null>(null);
   const { comemorar, confete } = useComemoracao();
   const cascata = useCascata(!!hoje.data && !!prefs.data);
+  const sugestoes = useRecomendacoes(prefs.data?.dados.fuso);
+  const dispensar = useDispensarRecomendacao();
 
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
 
@@ -67,6 +71,7 @@ export default function Inicio() {
     await queryClient.refetchQueries({ queryKey: ["hoje"] }).catch(() => undefined);
     await Promise.all([
       queryClient.refetchQueries({ queryKey: ["preferencias"] }),
+      queryClient.refetchQueries({ queryKey: ["recomendacoes"] }),
       queryClient.refetchQueries({ queryKey: ["setores"] }),
     ]).catch(() => undefined);
     setAtualizando(false);
@@ -124,6 +129,11 @@ export default function Inicio() {
               {falha}
             </Text>
           )}
+          <CartaoSugestoes
+            itens={sugestoes.data?.dados.data === dados.data ? sugestoes.data.dados.itens : []}
+            onAbrir={(id) => router.push(`/tarefa/${id}`)}
+            onDispensar={(id) => void dispensar(id).catch(() => undefined)}
+          />
           {dados.atrasadas.length > 0 && (
             <Secao titulo="Atrasadas" contagem={dados.atrasadas.length} variante="atrasada" cor={COR_SECAO.atrasadas}>
               {agrupar(dados.atrasadas).map((g) => (
