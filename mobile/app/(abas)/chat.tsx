@@ -16,6 +16,7 @@ import {
   type PropostaTarefa,
 } from "../../src/dados/chat";
 import { CartaoProposta } from "../../src/chat/CartaoProposta";
+import { TelaVazia } from "../../src/chat/TelaVazia";
 import { useTema } from "../../src/tema";
 
 type Bolha = { chave: string; papel: "user" | "assistant"; texto: string; propostas: PropostaTarefa[] };
@@ -70,12 +71,12 @@ export default function Chat() {
     setErro(null);
   };
 
-  const enviar = async () => {
-    const msg = texto.trim();
+  const enviar = async (sugestao?: string) => {
+    const msg = (sugestao ?? texto).trim();
     if (!msg || enviando) return;
     setErro(null);
     setEnviando(true);
-    setTexto("");
+    if (sugestao === undefined) setTexto("");
     const resposta = `r${Date.now()}`;
     setBolhas((b) => [...b, { chave: `u${Date.now()}`, papel: "user", texto: msg, propostas: [] }, { chave: resposta, papel: "assistant", texto: "", propostas: [] }]);
     const mudarResposta = (f: (b: Bolha) => Bolha) => setBolhas((l) => l.map((b) => (b.chave === resposta ? f(b) : b)));
@@ -146,7 +147,7 @@ export default function Chat() {
             >
               {carregar && <ActivityIndicator color={t.primaria} />}
               {bolhas.length === 0 && !carregar && (
-                <Text style={{ color: t.texto2 }}>Pergunte sobre suas tarefas ou peça ajuda para planejar.</Text>
+                <TelaVazia aoEnviar={(m) => void enviar(m)} aoPreencher={setTexto} />
               )}
               {bolhas.map((b) => (
                 <View key={b.chave} style={{ gap: 8, alignItems: b.papel === "user" ? "flex-end" : "flex-start" }}>

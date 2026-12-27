@@ -49,6 +49,39 @@ describe("Aba Chat", () => {
     expect(chamadas.some((c) => c.url.endsWith("/chat/propostas/p1/confirmar"))).toBe(true);
   });
 
+  it("conversa nova mostra saudação e cartões; tocar um cartão envia o texto", async () => {
+    const chamadas = servidor();
+    await abrir();
+    expect(await screen.findByText("Como posso ajudar hoje?")).toBeTruthy();
+    for (const s of ["O que tenho para hoje?", "Resumo da minha semana", "Criar uma tarefa", "O que concluí este mês?"]) {
+      expect(screen.getByRole("button", { name: s })).toBeTruthy();
+    }
+    await fireEvent.press(screen.getByRole("button", { name: "O que tenho para hoje?" }));
+    expect(await screen.findByText("Vou propor.")).toBeTruthy();
+    expect(screen.getByText("O que tenho para hoje?")).toBeTruthy();
+    expect(chamadas.some((c) => c.metodo === "POST" && c.url.endsWith("/chat/conversas/c1/mensagens"))).toBe(true);
+    expect(screen.queryByText("Como posso ajudar hoje?")).toBeNull();
+  });
+
+  it("Criar uma tarefa preenche o campo sem enviar", async () => {
+    const chamadas = servidor();
+    await abrir();
+    await fireEvent.press(await screen.findByRole("button", { name: "Criar uma tarefa" }));
+    expect(screen.getByLabelText("Mensagem").props.value).toBe("Criar tarefa: ");
+    expect(chamadas.some((c) => c.url.endsWith("/mensagens"))).toBe(false);
+  });
+
+  it("enviar fica desabilitado sem texto", async () => {
+    servidor();
+    await abrir();
+    const enviar = await screen.findByLabelText("Enviar");
+    expect(enviar.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    await fireEvent.changeText(screen.getByLabelText("Mensagem"), "   ");
+    expect(screen.getByLabelText("Enviar").props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    await fireEvent.changeText(screen.getByLabelText("Mensagem"), "oi");
+    expect(screen.getByLabelText("Enviar").props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
+  });
+
   it("teto atingido mostra o aviso e descarta a resposta parcial", async () => {
     servidor({ "POST /chat/conversas/c1/mensagens": () => json(429, { codigo: "teto_ia", mensagem: "limite" }) });
     await abrir();
