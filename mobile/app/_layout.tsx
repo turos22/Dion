@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import * as SplashScreen from "expo-splash-screen";
 import { DionProvider, criarDependencias } from "../src/contexto";
 import { armazemPadrao, lerUrlServidor } from "../src/config";
 import { ContextoServidor } from "../src/servidor";
@@ -12,6 +13,9 @@ import { PaperProvider } from "react-native-paper";
 import { useTema, useTemaPaper } from "../src/tema";
 
 configurarExibicao();
+// Fade de saída do splash 50% mais longo que o padrão (400 ms). No Android só `duration` vale;
+// o splash continua sumindo sozinho assim que o app monta.
+SplashScreen.setOptions({ duration: 600 });
 
 function ComDependencias({ url, armazem, children }: { url: string; armazem: ArmazemSqlite; children: ReactNode }) {
   const deps = useMemo(() => criarDependencias(url, armazem), [url, armazem]);
