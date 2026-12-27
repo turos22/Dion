@@ -7,9 +7,13 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/turos22/Dion/servidor/internal/contas"
+	"github.com/turos22/Dion/servidor/internal/datas"
 	"github.com/turos22/Dion/servidor/internal/ia"
+	"github.com/turos22/Dion/servidor/internal/tarefas"
 )
 
 var (
@@ -171,4 +175,71 @@ func (s *servidor) mensagensChat(proximo http.Handler) http.Handler {
 			escreverErro(w, r, err)
 		}
 	})
+}
+
+// entradaDaProposta: só data → dia inteiro naquele dia; data e hora → início naquele horário, no fuso do usuário.
+func entradaDaProposta(d ia.DadosProposta, loc *time.Location) (tarefas.EntradaTarefa, error) {
+	setor := d.SetorID
+	e := tarefas.EntradaTarefa{SetorID: &setor, Nome: d.Nome, Descricao: d.Descricao, Prioridade: tarefas.Prioridade(d.Prioridade)}
+	if d.Data == "" {
+		return e, nil
+	}
+	dia, err := datas.Analisar(d.Data)
+	if err != nil {
+		return e, fmt.Errorf("%w: %v", errValidacao, err)
+	}
+	if d.Hora == "" {
+		e.DiaInteiro, e.InicioDia, e.FimDia = true, &dia, &dia
+		return e, nil
+	}
+	h, err := datas.AnalisarHora(d.Hora)
+	if err != nil {
+		return e, fmt.Errorf("%w: %v", errValidacao, err)
+	}
+	inicio := time.Date(dia.Ano, dia.Mes, dia.Dia, h.Hora, h.Minuto, 0, 0, loc)
+	e.Inicio = &inicio
+	return e, nil
+}
+
+func (s *servidor) ConfirmarProposta(ctx context.Context, r ConfirmarPropostaRequestObject) (ConfirmarPropostaResponseObject, error) {
+	c, err := s.chat()
+	if err != nil {
+		return nil, err
+	}
+	u := UsuarioDe(ctx)
+	loc, err := contas.Fuso(ctx, s.d.Pool, u)
+	if err != nil {
+		return nil, err
+	}
+	p, err := c.Repositorio().ConfirmarProposta(ctx, u, r.Id, func(d ia.DadosProposta) (uuid.UUID, error) {
+		e, err := entradaDaProposta(d, loc)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		t, err := s.d.Tarefas.Criar(ctx, u, e)
+		return t.ID, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if s.d.Cutucar != nil {
+		s.d.Cutucar(u)
+	}
+	return ConfirmarProposta200JSONResponse(propostaAPI(p)), nil
+}
+
+func (s *servidor) DescartarProposta(ctx context.Context, r DescartarPropostaRequestObject) (DescartarPropostaResponseObject, error) {
+	c, err := s.chat()
+	if err != nil {
+		return nil, err
+	}
+	u := UsuarioDe(ctx)
+	if err := c.Repositorio().ResolverProposta(ctx, u, r.Id, "descartada", nil); err != nil {
+		return nil, err
+	}
+	p, err := c.Repositorio().ObterProposta(ctx, u, r.Id)
+	if err != nil {
+		return nil, err
+	}
+	return DescartarProposta200JSONResponse(propostaAPI(p)), nil
 }

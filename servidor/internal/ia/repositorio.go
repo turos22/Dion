@@ -198,3 +198,27 @@ func (r *Repositorio) CustoDoMes(ctx context.Context, agora time.Time) (float64,
 		inicio, inicio.AddDate(0, 1, 0)).Scan(&total)
 	return total, err
 }
+
+// ConfirmarProposta reivindica a proposta pendente (só uma chamada concorrente passa), cria a tarefa
+// com criar e grava o id. Se criar falhar, a proposta volta a pendente.
+func (r *Repositorio) ConfirmarProposta(ctx context.Context, usuarioID, id uuid.UUID, criar func(DadosProposta) (uuid.UUID, error)) (Proposta, error) {
+	if err := r.ResolverProposta(ctx, usuarioID, id, "criada", nil); err != nil {
+		return Proposta{}, err
+	}
+	p, err := r.ObterProposta(ctx, usuarioID, id)
+	if err != nil {
+		return Proposta{}, err
+	}
+	tarefaID, err := criar(p.Dados)
+	if err != nil {
+		if _, e := r.pool.Exec(ctx, `UPDATE chat_propostas SET estado = 'pendente' WHERE usuario_id = $1 AND id = $2`, usuarioID, id); e != nil {
+			return Proposta{}, errors.Join(err, e)
+		}
+		return Proposta{}, err
+	}
+	if _, err := r.pool.Exec(ctx, `UPDATE chat_propostas SET tarefa_id = $3 WHERE usuario_id = $1 AND id = $2`, usuarioID, id, tarefaID); err != nil {
+		return Proposta{}, err
+	}
+	p.TarefaID = &tarefaID
+	return p, nil
+}

@@ -729,6 +729,31 @@ paths:
             text/event-stream:
               schema: { type: string }
         default: { $ref: "#/components/responses/Erro" }
+  /chat/propostas/{id}/confirmar:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: ConfirmarProposta
+      description: Cria a tarefa proposta pela IA. Proposta já resolvida → 409 proposta_resolvida.
+      responses:
+        "200":
+          description: Proposta com a tarefa criada (tarefa_id).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PropostaTarefa" }
+        default: { $ref: "#/components/responses/Erro" }
+  /chat/propostas/{id}/descartar:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: DescartarProposta
+      responses:
+        "200":
+          description: Proposta descartada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PropostaTarefa" }
+        default: { $ref: "#/components/responses/Erro" }
 components:
   securitySchemes:
     bearerAuth:

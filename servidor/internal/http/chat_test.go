@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/turos22/Dion/servidor/internal/calendario"
 	"github.com/turos22/Dion/servidor/internal/ia"
 )
@@ -107,5 +108,50 @@ func TestChatSemIA503(t *testing.T) {
 	}
 	if st, m := c.chamar("POST", "/chat/conversas/00000000-0000-0000-0000-000000000001/mensagens", a, map[string]any{"texto": "oi"}); st != 503 || m["codigo"] != "ia_nao_configurada" {
 		t.Fatalf("mensagem: %d %v", st, m)
+	}
+}
+
+func TestPropostasConfirmarDescartar(t *testing.T) {
+	c := cenarioIA(t, &ia.Falso{})
+	a := c.entrarComConta()
+	_, eu := c.chamar("GET", "/eu", a, nil)
+	u := uuid.MustParse(eu["id"].(string))
+	_, setor := c.chamar("POST", "/setores", a, map[string]any{"nome": "Casa", "prefixo": "CA"})
+	sid := uuid.MustParse(setor["id"].(string))
+	repo := ia.NovoRepositorio(c.pool)
+	conv, _ := repo.CriarConversa(t.Context(), u)
+	p1, _ := repo.CriarProposta(t.Context(), u, conv.ID, ia.DadosProposta{Nome: "Comprar pão", SetorID: sid, SetorNome: "Casa", Data: "2026-12-30", Hora: "08:30", Prioridade: "alta"})
+	p2, _ := repo.CriarProposta(t.Context(), u, conv.ID, ia.DadosProposta{Nome: "Ler", SetorID: sid, SetorNome: "Casa", Data: "2026-12-31"})
+	p3, _ := repo.CriarProposta(t.Context(), u, conv.ID, ia.DadosProposta{Nome: "Descartável", SetorID: sid, SetorNome: "Casa"})
+
+	bia := c.entrarComo("bia@exemplo.com")
+	if st, _ := c.chamar("POST", "/chat/propostas/"+p1.ID.String()+"/confirmar", bia, nil); st != 404 {
+		t.Fatalf("outro usuário confirmou: %d", st)
+	}
+	st, r := c.chamar("POST", "/chat/propostas/"+p1.ID.String()+"/confirmar", a, nil)
+	if st != 200 || r["estado"] != "criada" || r["tarefa_id"] == nil {
+		t.Fatalf("confirmar: %d %v", st, r)
+	}
+	st, tar := c.chamar("GET", "/tarefas/"+r["tarefa_id"].(string), a, nil)
+	if st != 200 || tar["nome"] != "Comprar pão" || tar["prioridade"] != "alta" || tar["dia_inteiro"] != false || !strings.HasPrefix(tar["inicio"].(string), "2026-12-30T08:30:00") {
+		t.Fatalf("tarefa: %d %v", st, tar)
+	}
+	if st, m := c.chamar("POST", "/chat/propostas/"+p1.ID.String()+"/confirmar", a, nil); st != 409 || m["codigo"] != "proposta_resolvida" {
+		t.Fatalf("confirmar duas vezes: %d %v", st, m)
+	}
+	_, r = c.chamar("POST", "/chat/propostas/"+p2.ID.String()+"/confirmar", a, nil)
+	if _, tar := c.chamar("GET", "/tarefas/"+r["tarefa_id"].(string), a, nil); tar["dia_inteiro"] != true || tar["inicio_dia"] != "2026-12-31" {
+		t.Fatalf("dia inteiro: %v", tar)
+	}
+	if st, r := c.chamar("POST", "/chat/propostas/"+p3.ID.String()+"/descartar", a, nil); st != 200 || r["estado"] != "descartada" {
+		t.Fatalf("descartar: %d %v", st, r)
+	}
+	if st, _ := c.chamar("POST", "/chat/propostas/"+p3.ID.String()+"/confirmar", a, nil); st != 409 {
+		t.Fatalf("confirmar descartada: %d", st)
+	}
+	var n int
+	_ = c.pool.QueryRow(t.Context(), `SELECT count(*) FROM tarefas`).Scan(&n)
+	if n != 2 {
+		t.Fatalf("tarefas criadas: %d", n)
 	}
 }

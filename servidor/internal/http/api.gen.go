@@ -899,6 +899,12 @@ type ServerInterface interface {
 	// (POST /chat/conversas/{id}/mensagens)
 	EnviarMensagemChat(w http.ResponseWriter, r *http.Request, id Id)
 
+	// (POST /chat/propostas/{id}/confirmar)
+	ConfirmarProposta(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (POST /chat/propostas/{id}/descartar)
+	DescartarProposta(w http.ResponseWriter, r *http.Request, id Id)
+
 	// (GET /em-aberto)
 	EmAberto(w http.ResponseWriter, r *http.Request)
 
@@ -1333,6 +1339,58 @@ func (siw *ServerInterfaceWrapper) EnviarMensagemChat(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.EnviarMensagemChat(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmarProposta operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmarProposta(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmarProposta(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DescartarProposta operation middleware
+func (siw *ServerInterfaceWrapper) DescartarProposta(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DescartarProposta(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2547,6 +2605,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/chat/conversas", wrapper.CriarConversa)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/chat/conversas/{id}", wrapper.ObterConversa)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/chat/conversas/{id}/mensagens", wrapper.EnviarMensagemChat)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/chat/propostas/{id}/confirmar", wrapper.ConfirmarProposta)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/chat/propostas/{id}/descartar", wrapper.DescartarProposta)
 
 	return m
 }
@@ -3208,6 +3268,84 @@ type EnviarMensagemChatdefaultJSONResponse struct {
 }
 
 func (response EnviarMensagemChatdefaultJSONResponse) VisitEnviarMensagemChatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmarPropostaRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type ConfirmarPropostaResponseObject interface {
+	VisitConfirmarPropostaResponse(w http.ResponseWriter) error
+}
+
+type ConfirmarProposta200JSONResponse PropostaTarefa
+
+func (response ConfirmarProposta200JSONResponse) VisitConfirmarPropostaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmarPropostadefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response ConfirmarPropostadefaultJSONResponse) VisitConfirmarPropostaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DescartarPropostaRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type DescartarPropostaResponseObject interface {
+	VisitDescartarPropostaResponse(w http.ResponseWriter) error
+}
+
+type DescartarProposta200JSONResponse PropostaTarefa
+
+func (response DescartarProposta200JSONResponse) VisitDescartarPropostaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DescartarPropostadefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response DescartarPropostadefaultJSONResponse) VisitDescartarPropostaResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -4891,6 +5029,12 @@ type StrictServerInterface interface {
 	// (POST /chat/conversas/{id}/mensagens)
 	EnviarMensagemChat(ctx context.Context, request EnviarMensagemChatRequestObject) (EnviarMensagemChatResponseObject, error)
 
+	// (POST /chat/propostas/{id}/confirmar)
+	ConfirmarProposta(ctx context.Context, request ConfirmarPropostaRequestObject) (ConfirmarPropostaResponseObject, error)
+
+	// (POST /chat/propostas/{id}/descartar)
+	DescartarProposta(ctx context.Context, request DescartarPropostaRequestObject) (DescartarPropostaResponseObject, error)
+
 	// (GET /em-aberto)
 	EmAberto(ctx context.Context, request EmAbertoRequestObject) (EmAbertoResponseObject, error)
 
@@ -5532,6 +5676,58 @@ func (sh *strictHandler) EnviarMensagemChat(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EnviarMensagemChatResponseObject); ok {
 		if err := validResponse.VisitEnviarMensagemChatResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmarProposta operation middleware
+func (sh *strictHandler) ConfirmarProposta(w http.ResponseWriter, r *http.Request, id Id) {
+	var request ConfirmarPropostaRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmarProposta(ctx, request.(ConfirmarPropostaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmarProposta")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmarPropostaResponseObject); ok {
+		if err := validResponse.VisitConfirmarPropostaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DescartarProposta operation middleware
+func (sh *strictHandler) DescartarProposta(w http.ResponseWriter, r *http.Request, id Id) {
+	var request DescartarPropostaRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DescartarProposta(ctx, request.(DescartarPropostaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DescartarProposta")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DescartarPropostaResponseObject); ok {
+		if err := validResponse.VisitDescartarPropostaResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
