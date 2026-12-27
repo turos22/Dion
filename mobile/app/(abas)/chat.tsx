@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, KeyboardAvoidingView, ScrollView, Text, View, type ScrollViewInstance } from "react-native";
-import { IconButton, Menu, TextInput } from "react-native-paper";
+import { IconButton, Menu } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useBaseFab } from "../../src/comum/BarraAbas";
 import { Cabecalho } from "../../src/comum/Cabecalho";
@@ -17,6 +17,7 @@ import {
 } from "../../src/dados/chat";
 import { CartaoProposta } from "../../src/chat/CartaoProposta";
 import { TelaVazia } from "../../src/chat/TelaVazia";
+import { Pilula } from "../../src/chat/Pilula";
 import { Digitando } from "../../src/chat/Digitando";
 import { sombraCartao, useTema } from "../../src/tema";
 
@@ -200,19 +201,7 @@ export default function Chat() {
                 </Text>
               )}
             </ScrollView>
-            <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 4, paddingHorizontal: 12, paddingBottom: base, paddingTop: 6 }}>
-              <TextInput
-                mode="outlined"
-                placeholder="Mensagem"
-                accessibilityLabel="Mensagem"
-                multiline
-                value={texto}
-                onChangeText={setTexto}
-                style={{ flex: 1, maxHeight: 120 }}
-                editable={!enviando}
-              />
-              <IconButton icon="send" mode="contained" accessibilityLabel="Enviar" disabled={enviando || texto.trim() === ""} onPress={() => void enviar()} />
-            </View>
+            <Pilula texto={texto} setTexto={setTexto} enviando={enviando} aoEnviar={() => void enviar()} base={base} />
           </>
         )}
       </KeyboardAvoidingView>

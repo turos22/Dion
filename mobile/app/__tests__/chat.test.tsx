@@ -1,5 +1,7 @@
-import { cleanup, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import * as SecureStore from "expo-secure-store";
+import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
+const voz = require("expo-speech-recognition") as { __emitir: (n: string, e?: unknown) => void; __permitir: (v: boolean) => void };
 import { gravarUrlServidor } from "../../src/config";
 import { rotas } from "../../testes/rotas";
 import { json, semRede, servidor as servidorBase, type Chamada } from "../../testes/tarefas";
@@ -94,6 +96,31 @@ describe("Aba Chat", () => {
     expect(await screen.findByText("Olá")).toBeTruthy();
     expect(screen.queryByTestId("digitando")).toBeNull();
     expect(screen.getAllByTestId("avatar-dion").length).toBe(1);
+  });
+
+  it("ditado em pt-BR preenche o campo com os resultados parciais e para ao tocar de novo", async () => {
+    servidor();
+    await abrir();
+    await fireEvent.changeText(await screen.findByLabelText("Mensagem"), "Oi");
+    await fireEvent.press(screen.getByLabelText("Ditar"));
+    await waitFor(() => expect(ExpoSpeechRecognitionModule.start).toHaveBeenCalledWith(expect.objectContaining({ lang: "pt-BR", interimResults: true })));
+    expect(await screen.findByLabelText("Parar ditado")).toBeTruthy();
+    await act(() => voz.__emitir("result", { isFinal: false, results: [{ transcript: "lembre", confidence: 0, segments: [] }] }));
+    expect(screen.getByLabelText("Mensagem").props.value).toBe("Oi lembre");
+    await act(() => voz.__emitir("result", { isFinal: true, results: [{ transcript: "lembre do pão", confidence: 0.9, segments: [] }] }));
+    expect(screen.getByLabelText("Mensagem").props.value).toBe("Oi lembre do pão");
+    await fireEvent.press(screen.getByLabelText("Parar ditado"));
+    expect(ExpoSpeechRecognitionModule.stop).toHaveBeenCalled();
+    expect(await screen.findByLabelText("Ditar")).toBeTruthy();
+  });
+
+  it("permissão de microfone negada mostra um aviso e não escuta", async () => {
+    servidor();
+    voz.__permitir(false);
+    await abrir();
+    await fireEvent.press(await screen.findByLabelText("Ditar"));
+    expect(await screen.findByText("Permita o microfone para ditar.")).toBeTruthy();
+    expect(ExpoSpeechRecognitionModule.start).not.toHaveBeenCalled();
   });
 
   it("teto atingido mostra o aviso e descarta a resposta parcial", async () => {
