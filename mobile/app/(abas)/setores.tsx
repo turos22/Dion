@@ -142,6 +142,7 @@ export default function Areas() {
       <Fab
         rotulo="Nova área"
         onPress={() => setNovo(true)}
+        aberto={novo}
         desabilitado={!online || novo}
         dica={online ? undefined : "Indisponível sem conexão"}
       />
