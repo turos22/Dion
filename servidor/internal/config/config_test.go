@@ -133,3 +133,31 @@ func TestConfigChaveCriptoInvalida(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigIA(t *testing.T) {
+	base := map[string]string{"DION_BANCO_URL": "postgres://x", "DION_URL_PUBLICA": "https://dion.exemplo.com"}
+	c, err := Carregar(env(base))
+	if err != nil || c.IA != nil {
+		t.Fatalf("sem chave a IA fica desligada: %+v %v", c.IA, err)
+	}
+	base["ANTHROPIC_API_KEY"] = "chave-de-teste"
+	c, err = Carregar(env(base))
+	if err != nil || c.IA == nil || c.IA.Chave != "chave-de-teste" || c.IA.TetoUSD != 10 || c.IA.Esforco != "low" {
+		t.Fatalf("padrões: %+v %v", c.IA, err)
+	}
+	base["DION_IA_TETO_USD"] = "2.5"
+	base["DION_IA_ESFORCO"] = "medium"
+	if c, err = Carregar(env(base)); err != nil || c.IA.TetoUSD != 2.5 || c.IA.Esforco != "medium" {
+		t.Fatalf("ajustes: %+v %v", c.IA, err)
+	}
+	for k, v := range map[string]string{"DION_IA_TETO_USD": "-1", "DION_IA_ESFORCO": "turbo"} {
+		ruim := map[string]string{}
+		for a, b := range base {
+			ruim[a] = b
+		}
+		ruim[k] = v
+		if _, err := Carregar(env(ruim)); err == nil || !strings.Contains(err.Error(), k) || strings.Contains(err.Error(), "chave-de-teste") {
+			t.Fatalf("%s=%s: %v", k, v, err)
+		}
+	}
+}
