@@ -1,0 +1,111 @@
+package http
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/turos22/Dion/servidor/internal/calendario"
+	"github.com/turos22/Dion/servidor/internal/ia"
+)
+
+func cenarioIA(t *testing.T, f *ia.Falso) *cenario {
+	return novoCenarioCom(t, func(d *Dependencias) {
+		repo := ia.NovoRepositorio(d.Pool)
+		ferr := ia.NovasFerramentas(d.Pool, d.Cadastros, calendario.NovaConsulta(d.Pool, d.Tarefas, time.Now), d.Rotinas, repo)
+		d.Chat = ia.NovoChat(d.Pool, repo, f, ferr, 10, time.Now)
+	})
+}
+
+type eventoSSE struct {
+	nome  string
+	dados map[string]any
+}
+
+func lerSSE(t *testing.T, corpo string) []eventoSSE {
+	t.Helper()
+	var evs []eventoSSE
+	for _, bloco := range strings.Split(strings.TrimSpace(corpo), "\n\n") {
+		var e eventoSSE
+		for _, linha := range strings.Split(bloco, "\n") {
+			if v, ok := strings.CutPrefix(linha, "event: "); ok {
+				e.nome = v
+			} else if v, ok := strings.CutPrefix(linha, "data: "); ok {
+				if err := json.Unmarshal([]byte(v), &e.dados); err != nil {
+					t.Fatalf("data não é JSON: %q", v)
+				}
+			}
+		}
+		evs = append(evs, e)
+	}
+	return evs
+}
+
+func TestChatSSE(t *testing.T) {
+	f := &ia.Falso{Roteiro: []ia.Resposta{
+		{Conteudo: json.RawMessage(`{"role":"assistant","content":[{"type":"text","text":"Vou propor."},{"type":"tool_use","id":"toolu_1","name":"propor_tarefa","input":{}}]}`),
+			Texto: "Vou propor.", Parada: ia.ParadaFerramenta,
+			Chamadas: []ia.Chamada{{ID: "toolu_1", Nome: "propor_tarefa", Entrada: json.RawMessage(`{"nome":"Comprar pão","area":"Casa","data":"2026-12-30","hora":null,"prioridade":"alta","descricao":null}`)}}},
+		{Conteudo: json.RawMessage(`{"role":"assistant","content":[{"type":"text","text":"Pronto, olhe o cartão."}]}`), Texto: "Pronto, olhe o cartão.", Parada: ia.ParadaFim},
+	}, Trechos: [][]string{{"Vou ", "propor."}, {"Pronto, olhe o cartão."}}}
+	c := cenarioIA(t, f)
+	a := c.entrarComConta()
+	if st, _ := c.chamar("POST", "/setores", a, map[string]any{"nome": "Casa", "prefixo": "CA"}); st != 201 {
+		t.Fatalf("setor: %d", st)
+	}
+	st, conv := c.chamar("POST", "/chat/conversas", a, nil)
+	if st != 201 || conv["titulo"] != "" {
+		t.Fatalf("criar conversa: %d %v", st, conv)
+	}
+	id := conv["id"].(string)
+	st, b := c.chamarCru("POST", "/chat/conversas/"+id+"/mensagens", a, "", map[string]any{"texto": "lembre do pão"})
+	if st != 200 {
+		t.Fatalf("mensagem: %d %s", st, b)
+	}
+	evs := lerSSE(t, string(b))
+	var nomes []string
+	for _, e := range evs {
+		nomes = append(nomes, e.nome)
+	}
+	if strings.Join(nomes, ",") != "texto,texto,proposta,texto,fim" || evs[2].dados["nome"] != "Comprar pão" || evs[2].dados["estado"] != "pendente" {
+		t.Fatalf("eventos: %v", evs)
+	}
+	st, det := c.chamar("GET", "/chat/conversas/"+id, a, nil)
+	ms := det["mensagens"].([]any)
+	if st != 200 || len(ms) != 3 || ms[0].(map[string]any)["texto"] != "lembre do pão" || len(det["propostas"].([]any)) != 1 {
+		t.Fatalf("detalhe: %d %v", st, det)
+	}
+	if l := c.lista("GET", "/chat/conversas", a); len(l) != 1 || l[0]["titulo"] != "lembre do pão" {
+		t.Fatalf("lista: %v", l)
+	}
+	bia := c.entrarComo("bia@exemplo.com")
+	if st, _ := c.chamar("GET", "/chat/conversas/"+id, bia, nil); st != 404 {
+		t.Fatalf("outro usuário: %d", st)
+	}
+	if st, _ := c.chamarCru("POST", "/chat/conversas/"+id+"/mensagens", bia, "", map[string]any{"texto": "oi"}); st != 404 {
+		t.Fatalf("outro usuário enviou: %d", st)
+	}
+	if st, m := c.chamar("POST", "/chat/conversas/"+id+"/mensagens", a, map[string]any{"texto": " "}); st != 400 || m["codigo"] != "validacao" {
+		t.Fatalf("vazio: %d %v", st, m)
+	}
+	if _, err := c.pool.Exec(t.Context(), `INSERT INTO ia_uso (operacao, modelo, custo_usd) VALUES ('chat', 'x', 50)`); err != nil {
+		t.Fatal(err)
+	}
+	if st, m := c.chamar("POST", "/chat/conversas/"+id+"/mensagens", a, map[string]any{"texto": "mais"}); st != 429 || m["codigo"] != "teto_ia" {
+		t.Fatalf("teto: %d %v", st, m)
+	}
+}
+
+func TestChatSemIA503(t *testing.T) {
+	c := novoCenario(t)
+	a := c.entrarComConta()
+	for _, k := range [][2]string{{"GET", "/chat/conversas"}, {"POST", "/chat/conversas"}} {
+		if st, m := c.chamar(k[0], k[1], a, nil); st != 503 || m["codigo"] != "ia_nao_configurada" {
+			t.Fatalf("%v: %d %v", k, st, m)
+		}
+	}
+	if st, m := c.chamar("POST", "/chat/conversas/00000000-0000-0000-0000-000000000001/mensagens", a, map[string]any{"texto": "oi"}); st != 503 || m["codigo"] != "ia_nao_configurada" {
+		t.Fatalf("mensagem: %d %v", st, m)
+	}
+}

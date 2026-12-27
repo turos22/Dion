@@ -77,19 +77,19 @@ func (e DestinoLembrete) Valid() bool {
 
 // Defines values for EstadoOcorrencia.
 const (
-	Feita    EstadoOcorrencia = "feita"
-	Pendente EstadoOcorrencia = "pendente"
-	Pulada   EstadoOcorrencia = "pulada"
+	EstadoOcorrenciaFeita    EstadoOcorrencia = "feita"
+	EstadoOcorrenciaPendente EstadoOcorrencia = "pendente"
+	EstadoOcorrenciaPulada   EstadoOcorrencia = "pulada"
 )
 
 // Valid indicates whether the value is a known member of the EstadoOcorrencia enum.
 func (e EstadoOcorrencia) Valid() bool {
 	switch e {
-	case Feita:
+	case EstadoOcorrenciaFeita:
 		return true
-	case Pendente:
+	case EstadoOcorrenciaPendente:
 		return true
-	case Pulada:
+	case EstadoOcorrenciaPulada:
 		return true
 	default:
 		return false
@@ -111,6 +111,24 @@ func (e EstadoTarefa) Valid() bool {
 	case Cancelada:
 		return true
 	case Concluida:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MensagemChatPapel.
+const (
+	Assistant MensagemChatPapel = "assistant"
+	User      MensagemChatPapel = "user"
+)
+
+// Valid indicates whether the value is a known member of the MensagemChatPapel enum.
+func (e MensagemChatPapel) Valid() bool {
+	switch e {
+	case Assistant:
+		return true
+	case User:
 		return true
 	default:
 		return false
@@ -162,6 +180,27 @@ func (e Prioridade) Valid() bool {
 	}
 }
 
+// Defines values for PropostaTarefaEstado.
+const (
+	PropostaTarefaEstadoCriada     PropostaTarefaEstado = "criada"
+	PropostaTarefaEstadoDescartada PropostaTarefaEstado = "descartada"
+	PropostaTarefaEstadoPendente   PropostaTarefaEstado = "pendente"
+)
+
+// Valid indicates whether the value is a known member of the PropostaTarefaEstado enum.
+func (e PropostaTarefaEstado) Valid() bool {
+	switch e {
+	case PropostaTarefaEstadoCriada:
+		return true
+	case PropostaTarefaEstadoDescartada:
+		return true
+	case PropostaTarefaEstadoPendente:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RegraFrequencia.
 const (
 	Diaria  RegraFrequencia = "diaria"
@@ -200,6 +239,21 @@ type Categoria struct {
 	Cor  *string            `json:"cor"`
 	Id   openapi_types.UUID `json:"id"`
 	Nome string             `json:"nome"`
+}
+
+// Conversa defines model for Conversa.
+type Conversa struct {
+	AlteradaEm time.Time          `json:"alterada_em"`
+	CriadaEm   time.Time          `json:"criada_em"`
+	Id         openapi_types.UUID `json:"id"`
+	Titulo     string             `json:"titulo"`
+}
+
+// ConversaDetalhe defines model for ConversaDetalhe.
+type ConversaDetalhe struct {
+	Conversa  Conversa         `json:"conversa"`
+	Mensagens []MensagemChat   `json:"mensagens"`
+	Propostas []PropostaTarefa `json:"propostas"`
 }
 
 // Data Example: 2026-12-24
@@ -309,6 +363,11 @@ type EntradaGoogle struct {
 type EntradaLogin struct {
 	Email string `json:"email"`
 	Senha string `json:"senha"`
+}
+
+// EntradaMensagemChat defines model for EntradaMensagemChat.
+type EntradaMensagemChat struct {
+	Texto string `json:"texto"`
 }
 
 // EntradaMeta defines model for EntradaMeta.
@@ -467,6 +526,16 @@ type Janela struct {
 	Inicio Hora `json:"inicio"`
 }
 
+// MensagemChat defines model for MensagemChat.
+type MensagemChat struct {
+	Id    int64             `json:"id"`
+	Papel MensagemChatPapel `json:"papel"`
+	Texto string            `json:"texto"`
+}
+
+// MensagemChatPapel defines model for MensagemChat.Papel.
+type MensagemChatPapel string
+
 // Meta defines model for Meta.
 type Meta struct {
 	Feita bool               `json:"feita"`
@@ -508,6 +577,28 @@ type PreferenciasTema string
 
 // Prioridade defines model for Prioridade.
 type Prioridade string
+
+// PropostaTarefa Tarefa sugerida pela IA; só é criada ao confirmar.
+type PropostaTarefa struct {
+	AreaId     openapi_types.UUID `json:"area_id"`
+	AreaNome   string             `json:"area_nome"`
+	ConversaId openapi_types.UUID `json:"conversa_id"`
+
+	// Data Example: 2026-12-24
+	Data      *Data                `json:"data,omitempty"`
+	Descricao *string              `json:"descricao,omitempty"`
+	Estado    PropostaTarefaEstado `json:"estado"`
+
+	// Hora Example: 07:30
+	Hora       *Hora               `json:"hora,omitempty"`
+	Id         openapi_types.UUID  `json:"id"`
+	Nome       string              `json:"nome"`
+	Prioridade *Prioridade         `json:"prioridade,omitempty"`
+	TarefaId   *openapi_types.UUID `json:"tarefa_id"`
+}
+
+// PropostaTarefaEstado defines model for PropostaTarefa.Estado.
+type PropostaTarefaEstado string
 
 // Regra defines model for Regra.
 type Regra struct {
@@ -715,6 +806,9 @@ type CriarCategoriaJSONRequestBody = EntradaCategoria
 // EditarCategoriaJSONRequestBody defines body for EditarCategoria for application/json ContentType.
 type EditarCategoriaJSONRequestBody = EdicaoCategoria
 
+// EnviarMensagemChatJSONRequestBody defines body for EnviarMensagemChat for application/json ContentType.
+type EnviarMensagemChatJSONRequestBody = EntradaMensagemChat
+
 // ConectarGoogleJSONRequestBody defines body for ConectarGoogle for application/json ContentType.
 type ConectarGoogleJSONRequestBody = EntradaConectarGoogle
 
@@ -792,6 +886,18 @@ type ServerInterface interface {
 
 	// (PATCH /categorias/{id})
 	EditarCategoria(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (GET /chat/conversas)
+	ListarConversas(w http.ResponseWriter, r *http.Request)
+
+	// (POST /chat/conversas)
+	CriarConversa(w http.ResponseWriter, r *http.Request)
+
+	// (GET /chat/conversas/{id})
+	ObterConversa(w http.ResponseWriter, r *http.Request, id Id)
+
+	// (POST /chat/conversas/{id}/mensagens)
+	EnviarMensagemChat(w http.ResponseWriter, r *http.Request, id Id)
 
 	// (GET /em-aberto)
 	EmAberto(w http.ResponseWriter, r *http.Request)
@@ -1147,6 +1253,86 @@ func (siw *ServerInterfaceWrapper) EditarCategoria(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.EditarCategoria(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListarConversas operation middleware
+func (siw *ServerInterfaceWrapper) ListarConversas(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListarConversas(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CriarConversa operation middleware
+func (siw *ServerInterfaceWrapper) CriarConversa(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CriarConversa(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ObterConversa operation middleware
+func (siw *ServerInterfaceWrapper) ObterConversa(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ObterConversa(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnviarMensagemChat operation middleware
+func (siw *ServerInterfaceWrapper) EnviarMensagemChat(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnviarMensagemChat(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2357,6 +2543,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/calendario/dia/{data}", wrapper.CalendarioDia)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/calendario/mes/{ano}/{mes}", wrapper.CalendarioMes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/em-aberto", wrapper.EmAberto)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/chat/conversas", wrapper.ListarConversas)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/chat/conversas", wrapper.CriarConversa)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/chat/conversas/{id}", wrapper.ObterConversa)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/chat/conversas/{id}/mensagens", wrapper.EnviarMensagemChat)
 
 	return m
 }
@@ -2834,6 +3024,190 @@ type EditarCategoriadefaultJSONResponse struct {
 }
 
 func (response EditarCategoriadefaultJSONResponse) VisitEditarCategoriaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListarConversasRequestObject struct {
+}
+
+type ListarConversasResponseObject interface {
+	VisitListarConversasResponse(w http.ResponseWriter) error
+}
+
+type ListarConversas200JSONResponse []Conversa
+
+func (response ListarConversas200JSONResponse) VisitListarConversasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListarConversasdefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response ListarConversasdefaultJSONResponse) VisitListarConversasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CriarConversaRequestObject struct {
+}
+
+type CriarConversaResponseObject interface {
+	VisitCriarConversaResponse(w http.ResponseWriter) error
+}
+
+type CriarConversa201JSONResponse Conversa
+
+func (response CriarConversa201JSONResponse) VisitCriarConversaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CriarConversadefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response CriarConversadefaultJSONResponse) VisitCriarConversaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ObterConversaRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type ObterConversaResponseObject interface {
+	VisitObterConversaResponse(w http.ResponseWriter) error
+}
+
+type ObterConversa200JSONResponse ConversaDetalhe
+
+func (response ObterConversa200JSONResponse) VisitObterConversaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ObterConversadefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response ObterConversadefaultJSONResponse) VisitObterConversaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnviarMensagemChatRequestObject struct {
+	Id   Id `json:"id"`
+	Body *EnviarMensagemChatJSONRequestBody
+}
+
+type EnviarMensagemChatResponseObject interface {
+	VisitEnviarMensagemChatResponse(w http.ResponseWriter) error
+}
+
+type EnviarMensagemChat200TexteventStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response EnviarMensagemChat200TexteventStreamResponse) VisitEnviarMensagemChatResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		// If w doesn't support flushing, fall back to io.Copy.
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// text/event-stream messages are typically small; use a
+	// modest buffer and flush after each chunk so clients see
+	// events immediately instead of waiting on OS buffering.
+	buf := make([]byte, 4096)
+	for {
+		n, err := response.Body.Read(buf)
+		if n > 0 {
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return writeErr
+			}
+			flusher.Flush()
+		}
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+	}
+}
+
+type EnviarMensagemChatdefaultJSONResponse struct {
+	Body       Erro
+	StatusCode int
+}
+
+func (response EnviarMensagemChatdefaultJSONResponse) VisitEnviarMensagemChatResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -4505,6 +4879,18 @@ type StrictServerInterface interface {
 	// (PATCH /categorias/{id})
 	EditarCategoria(ctx context.Context, request EditarCategoriaRequestObject) (EditarCategoriaResponseObject, error)
 
+	// (GET /chat/conversas)
+	ListarConversas(ctx context.Context, request ListarConversasRequestObject) (ListarConversasResponseObject, error)
+
+	// (POST /chat/conversas)
+	CriarConversa(ctx context.Context, request CriarConversaRequestObject) (CriarConversaResponseObject, error)
+
+	// (GET /chat/conversas/{id})
+	ObterConversa(ctx context.Context, request ObterConversaRequestObject) (ObterConversaResponseObject, error)
+
+	// (POST /chat/conversas/{id}/mensagens)
+	EnviarMensagemChat(ctx context.Context, request EnviarMensagemChatRequestObject) (EnviarMensagemChatResponseObject, error)
+
 	// (GET /em-aberto)
 	EmAberto(ctx context.Context, request EmAbertoRequestObject) (EmAbertoResponseObject, error)
 
@@ -5039,6 +5425,113 @@ func (sh *strictHandler) EditarCategoria(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EditarCategoriaResponseObject); ok {
 		if err := validResponse.VisitEditarCategoriaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListarConversas operation middleware
+func (sh *strictHandler) ListarConversas(w http.ResponseWriter, r *http.Request) {
+	var request ListarConversasRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListarConversas(ctx, request.(ListarConversasRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListarConversas")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListarConversasResponseObject); ok {
+		if err := validResponse.VisitListarConversasResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CriarConversa operation middleware
+func (sh *strictHandler) CriarConversa(w http.ResponseWriter, r *http.Request) {
+	var request CriarConversaRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CriarConversa(ctx, request.(CriarConversaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CriarConversa")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CriarConversaResponseObject); ok {
+		if err := validResponse.VisitCriarConversaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ObterConversa operation middleware
+func (sh *strictHandler) ObterConversa(w http.ResponseWriter, r *http.Request, id Id) {
+	var request ObterConversaRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ObterConversa(ctx, request.(ObterConversaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ObterConversa")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ObterConversaResponseObject); ok {
+		if err := validResponse.VisitObterConversaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EnviarMensagemChat operation middleware
+func (sh *strictHandler) EnviarMensagemChat(w http.ResponseWriter, r *http.Request, id Id) {
+	var request EnviarMensagemChatRequestObject
+
+	request.Id = id
+
+	var body EnviarMensagemChatJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EnviarMensagemChat(ctx, request.(EnviarMensagemChatRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EnviarMensagemChat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EnviarMensagemChatResponseObject); ok {
+		if err := validResponse.VisitEnviarMensagemChatResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

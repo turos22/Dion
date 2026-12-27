@@ -675,6 +675,60 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/Item" }
         default: { $ref: "#/components/responses/Erro" }
+  /chat/conversas:
+    get:
+      operationId: ListarConversas
+      responses:
+        "200":
+          description: As 20 conversas mais recentes do usuário.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Conversa" }
+        default: { $ref: "#/components/responses/Erro" }
+    post:
+      operationId: CriarConversa
+      responses:
+        "201":
+          description: Conversa nova, vazia.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversa" }
+        default: { $ref: "#/components/responses/Erro" }
+  /chat/conversas/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      operationId: ObterConversa
+      responses:
+        "200":
+          description: Conversa com as mensagens visíveis e as propostas.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConversaDetalhe" }
+        default: { $ref: "#/components/responses/Erro" }
+  /chat/conversas/{id}/mensagens:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: EnviarMensagemChat
+      description: >-
+        Envia uma mensagem e transmite a resposta em SSE. Eventos: texto ({"texto"}), proposta (PropostaTarefa),
+        fim ({}) e erro ({"codigo","mensagem"}; códigos recusa, falha_ia, teto_ia, muitas_voltas, interno).
+        Erros antes de começar a transmissão vêm em JSON: 400 validacao, 404, 429 teto_ia, 503 ia_nao_configurada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaMensagemChat" }
+      responses:
+        "200":
+          description: Fluxo de eventos.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Erro" }
 components:
   securitySchemes:
     bearerAuth:
@@ -722,6 +776,53 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Erro" }
   schemas:
+    Conversa:
+      type: object
+      required: [id, titulo, criada_em, alterada_em]
+      properties:
+        id: { type: string, format: uuid }
+        titulo: { type: string }
+        criada_em: { type: string, format: date-time }
+        alterada_em: { type: string, format: date-time }
+    MensagemChat:
+      type: object
+      required: [id, papel, texto]
+      properties:
+        id: { type: integer, format: int64 }
+        papel: { type: string, enum: [user, assistant] }
+        texto: { type: string }
+    PropostaTarefa:
+      type: object
+      description: Tarefa sugerida pela IA; só é criada ao confirmar.
+      required: [id, conversa_id, nome, area_id, area_nome, estado]
+      properties:
+        id: { type: string, format: uuid }
+        conversa_id: { type: string, format: uuid }
+        nome: { type: string }
+        area_id: { type: string, format: uuid }
+        area_nome: { type: string }
+        data: { $ref: "#/components/schemas/Data" }
+        hora: { $ref: "#/components/schemas/Hora" }
+        prioridade: { $ref: "#/components/schemas/Prioridade" }
+        descricao: { type: string }
+        estado: { type: string, enum: [pendente, criada, descartada] }
+        tarefa_id: { type: string, format: uuid, nullable: true }
+    ConversaDetalhe:
+      type: object
+      required: [conversa, mensagens, propostas]
+      properties:
+        conversa: { $ref: "#/components/schemas/Conversa" }
+        mensagens:
+          type: array
+          items: { $ref: "#/components/schemas/MensagemChat" }
+        propostas:
+          type: array
+          items: { $ref: "#/components/schemas/PropostaTarefa" }
+    EntradaMensagemChat:
+      type: object
+      required: [texto]
+      properties:
+        texto: { type: string, minLength: 1, maxLength: 4000 }
     Data:
       type: string
       pattern: '^\d{4}-\d{2}-\d{2}$'
