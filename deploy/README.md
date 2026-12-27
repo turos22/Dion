@@ -27,6 +27,7 @@ Preencha o `.env`:
 - SMTP (`DION_SMTP_*`): a senha o Arthur digita direto na VM. O SMTP é necessário para criar a conta.
 - `DION_VERSAO`: a versão enviada por `enviar.sh`.
 - Google Agenda (opcional): `DION_GOOGLE_AGENDA_CLIENT_ID`, `DION_GOOGLE_AGENDA_CLIENT_SECRET` e `DION_CHAVE_CRIPTO`. Veja a seção "Google Agenda".
+- IA (opcional): `ANTHROPIC_API_KEY`, `DION_IA_TETO_USD` e `DION_IA_ESFORCO`. Veja a seção "IA (Chat e Sugerir)".
 - Proxy: com proxy já existente na VM, aponte-o para `127.0.0.1:${DION_PORTA_LOCAL}` (porta publicada só em 127.0.0.1). Se esse proxy roda em contêiner, `127.0.0.1` dentro dele não é o host: use o IP/gateway do host ou ligue-o à rede adequada. Com o Caddy do compose, preencha `DION_DOMINIO` (obrigatório; vazio, o Caddy não sobe), copie o `Caddyfile` e suba com `--profile proxy`.
 
 ```sh
@@ -55,6 +56,18 @@ No [Google Cloud Console](https://console.cloud.google.com/):
 9. `docker compose -p dion up -d dion` e conecte pelo web ou Android.
 
 O cliente de login (`DION_GOOGLE_CLIENT_IDS`) é outro; não reutilize o mesmo cliente para as duas coisas.
+
+## IA (Chat e Sugerir)
+
+Opcional. Sem `ANTHROPIC_API_KEY`, o servidor sobe normalmente, os endpoints de IA respondem 503 `ia_nao_configurada` e o app mostra o aviso no Chat e esconde o "✨ Sugerir".
+
+1. Crie uma chave em [platform.claude.com](https://platform.claude.com/) → API keys.
+2. Grave-a direto no `.env` da VM em `ANTHROPIC_API_KEY=` (Arthur digita; nunca versionar nem colar em log).
+3. `DION_IA_TETO_USD` (padrão 10): teto mensal estimado, em dólares, somando todos os usuários. Passou dele, Chat e Sugerir respondem 429 `teto_ia` até virar o mês (UTC). O custo de cada chamada fica na tabela `ia_uso`.
+4. `DION_IA_ESFORCO` (padrão `low`): `low`, `medium`, `high`, `xhigh` ou `max`; mais esforço, respostas mais pensadas e mais caras.
+5. `docker compose -p dion up -d dion`.
+
+Modelo `claude-opus-5-5`, com reserva automática do servidor da Anthropic em caso de recusa. Nada vai para a IA sem o usuário mandar mensagem no Chat ou tocar em Sugerir. Atrás de proxy, o SSE do Chat precisa de resposta sem buffer (o Caddy já faz flush de `text/event-stream`; o servidor manda `X-Accel-Buffering: no` para o nginx).
 
 ## Atualizar
 
