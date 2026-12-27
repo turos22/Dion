@@ -17,6 +17,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/contas"
 	"github.com/turos22/Dion/servidor/internal/datas"
 	"github.com/turos22/Dion/servidor/internal/rotinas"
+	"github.com/turos22/Dion/servidor/internal/tarefas"
 )
 
 const maxBusca = 50
@@ -374,25 +375,42 @@ func (f *Ferramentas) listarRotinas(ctx context.Context, usuarioID uuid.UUID) (a
 }
 
 func (f *Ferramentas) proporTarefa(ctx context.Context, usuarioID, conversaID uuid.UUID, entrada json.RawMessage) (*Proposta, error) {
+	d, err := f.DadosDaTarefa(ctx, usuarioID, entrada)
+	if err != nil {
+		return nil, err
+	}
+	p, err := f.repo.CriarProposta(ctx, usuarioID, conversaID, d)
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+// ErroDeEntrada diz se err veio de entrada inválida da IA ou do agente (e não de falha interna).
+func ErroDeEntrada(err error) bool { return errors.Is(err, errEntrada) }
+
+// DadosDaTarefa valida {nome, area, data?, hora?, prioridade?, descricao?} com as áreas do usuário.
+// Usado por propor_tarefa (Chat) e criar_tarefa (MCP).
+func (f *Ferramentas) DadosDaTarefa(ctx context.Context, usuarioID uuid.UUID, entrada json.RawMessage) (DadosProposta, error) {
 	var in struct {
 		Nome, Area                        string
 		Data, Hora, Prioridade, Descricao *string
 	}
 	if err := ler(entrada, &in); err != nil {
-		return nil, err
+		return DadosProposta{}, err
 	}
 	d := DadosProposta{Nome: strings.TrimSpace(in.Nome)}
 	if d.Nome == "" || len([]rune(d.Nome)) > 200 {
-		return nil, falhaEntrada("nome vazio ou longo demais")
+		return d, falhaEntrada("nome vazio ou longo demais")
 	}
 	s, err := f.areaDe(ctx, usuarioID, in.Area)
 	if err != nil {
-		return nil, err
+		return d, err
 	}
 	d.SetorID, d.SetorNome = s.ID, s.Nome
 	dia, err := data(in.Data, "data")
 	if err != nil {
-		return nil, err
+		return d, err
 	}
 	if dia != nil {
 		d.Data = dia.String()
@@ -400,10 +418,10 @@ func (f *Ferramentas) proporTarefa(ctx context.Context, usuarioID, conversaID uu
 	if in.Hora != nil && *in.Hora != "" {
 		h, err := datas.AnalisarHora(*in.Hora)
 		if err != nil {
-			return nil, falhaEntrada("hora: %v", err)
+			return d, falhaEntrada("hora: %v", err)
 		}
 		if dia == nil {
-			return nil, falhaEntrada("hora exige data")
+			return d, falhaEntrada("hora exige data")
 		}
 		d.Hora = *horaTexto(&h)
 	}
@@ -412,15 +430,54 @@ func (f *Ferramentas) proporTarefa(ctx context.Context, usuarioID, conversaID uu
 		case "baixa", "media", "alta", "urgente":
 			d.Prioridade = *in.Prioridade
 		default:
-			return nil, falhaEntrada("prioridade inválida %q", *in.Prioridade)
+			return d, falhaEntrada("prioridade inválida %q", *in.Prioridade)
 		}
 	}
 	if in.Descricao != nil {
 		d.Descricao = strings.TrimSpace(*in.Descricao)
 	}
-	p, err := f.repo.CriarProposta(ctx, usuarioID, conversaID, d)
-	if err != nil {
-		return nil, err
+	return d, nil
+}
+
+// EntradaDeDados: só data → dia inteiro naquele dia; data e hora → início naquele horário, no fuso do usuário.
+func EntradaDeDados(d DadosProposta, loc *time.Location) (tarefas.EntradaTarefa, error) {
+	setor := d.SetorID
+	e := tarefas.EntradaTarefa{SetorID: &setor, Nome: d.Nome, Descricao: d.Descricao, Prioridade: tarefas.Prioridade(d.Prioridade)}
+	if d.Data == "" {
+		return e, nil
 	}
-	return &p, nil
+	dia, err := datas.Analisar(d.Data)
+	if err != nil {
+		return e, fmt.Errorf("%w: %v", tarefas.ErrValidacao, err)
+	}
+	if d.Hora == "" {
+		e.DiaInteiro, e.InicioDia, e.FimDia = true, &dia, &dia
+		return e, nil
+	}
+	h, err := datas.AnalisarHora(d.Hora)
+	if err != nil {
+		return e, fmt.Errorf("%w: %v", tarefas.ErrValidacao, err)
+	}
+	inicio := time.Date(dia.Ano, dia.Mes, dia.Dia, h.Hora, h.Minuto, 0, 0, loc)
+	e.Inicio = &inicio
+	return e, nil
+}
+
+// DefinicoesConsulta são as ferramentas que só leem (sem propor_tarefa).
+func (f *Ferramentas) DefinicoesConsulta() []Ferramenta {
+	var out []Ferramenta
+	for _, d := range f.Definicoes() {
+		if d.Nome != "propor_tarefa" {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// Consultar executa uma ferramenta de leitura; propor_tarefa e nomes desconhecidos viram erro de entrada.
+func (f *Ferramentas) Consultar(ctx context.Context, usuarioID uuid.UUID, nome string, entrada json.RawMessage) (Resultado, error) {
+	if nome == "propor_tarefa" {
+		return Resultado{Texto: "ferramenta indisponível aqui: " + nome, Erro: true}, nil
+	}
+	return f.Executar(ctx, usuarioID, uuid.Nil, Chamada{Nome: nome, Entrada: entrada})
 }
