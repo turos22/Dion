@@ -134,7 +134,7 @@ func TestPropostasConfirmarDescartar(t *testing.T) {
 		t.Fatalf("confirmar: %d %v", st, r)
 	}
 	st, tar := c.chamar("GET", "/tarefas/"+r["tarefa_id"].(string), a, nil)
-	if st != 200 || tar["nome"] != "Comprar pão" || tar["prioridade"] != "alta" || tar["dia_inteiro"] != false || !strings.HasPrefix(tar["inicio"].(string), "2026-12-30T08:30:00") {
+	if st != 200 || tar["nome"] != "Comprar pão" || tar["prioridade"] != "alta" || tar["dia_inteiro"] != false || !instanteIgual(tar["inicio"].(string), "2026-12-30T08:30:00-03:00") {
 		t.Fatalf("tarefa: %d %v", st, tar)
 	}
 	if st, m := c.chamar("POST", "/chat/propostas/"+p1.ID.String()+"/confirmar", a, nil); st != 409 || m["codigo"] != "proposta_resolvida" {
@@ -187,4 +187,10 @@ func TestSugerirReflexaoHTTP(t *testing.T) {
 	if st, m := s.chamar("POST", "/tarefas/"+id+"/sugerir-reflexao", b, nil); st != 503 || m["codigo"] != "ia_nao_configurada" {
 		t.Fatalf("503: %d %v", st, m)
 	}
+}
+
+func instanteIgual(a, b string) bool {
+	x, e1 := time.Parse(time.RFC3339, a)
+	y, e2 := time.Parse(time.RFC3339, b)
+	return e1 == nil && e2 == nil && x.Equal(y)
 }
