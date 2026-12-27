@@ -53,14 +53,17 @@ export function useAcoesTarefa() {
     CHAVES_TAREFAS.forEach((k) => void queryClient.invalidateQueries({ queryKey: [k] }));
   }, [queryClient]);
 
+  // `antes`: promessa esperada entre a resposta da API e a atualização das listas
+  // (a UI segura a linha um pouco para o ✓ ser visto). Não atrasa a chamada em si.
   const concluir = useCallback(
-    async (id: string, confirmar = false): Promise<ResultadoConcluir> => {
+    async (id: string, confirmar = false, antes?: Promise<unknown>): Promise<ResultadoConcluir> => {
       try {
         exigir(
           await cliente.POST("/tarefas/{id}/concluir", {
             params: { path: { id }, query: confirmar ? { confirmar: true } : {} },
           }),
         );
+        if (antes) await antes;
         atualizar();
         return { ok: true };
       } catch (e) {
@@ -75,11 +78,12 @@ export function useAcoesTarefa() {
   );
 
   const marcarOcorrencia = useCallback(
-    async (tarefaId: string, data: string) => {
+    async (tarefaId: string, data: string, antes?: Promise<unknown>) => {
       const corpo = { estado: "feita" as const };
       if (rede.online()) {
         try {
           exigir(await cliente.PUT("/tarefas/{id}/ocorrencias/{data}", { params: { path: { id: tarefaId, data } }, body: corpo }));
+          if (antes) await antes;
           atualizar();
           return;
         } catch (e) {
@@ -96,12 +100,43 @@ export function useAcoesTarefa() {
 
 export type Marcacao = { item: Item; data: string; atrasada: boolean };
 
+// Conclusão em duas etapas visuais: o círculo enche e o ✓ aparece (~250 ms), segura
+// (~350 ms) e só então as listas atualizam e a linha sai com a animação de saída.
+export const SEGURAR_CHECK = 600;
+
+function esperar(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
 export function useConclusao() {
   const { concluir, marcarOcorrencia } = useAcoesTarefa();
   const [aConfirmar, setAConfirmar] = useState<Marcacao | null>(null);
   const [pedido, setPedido] = useState<{ item: Item; quantidade: number } | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
+  const [emConclusao, setEmConclusao] = useState<ReadonlySet<string>>(new Set());
   const mensagem = "Não foi possível concluir. Tente de novo.";
+
+  const iniciar = (id: string) => setEmConclusao((s) => new Set(s).add(id));
+  const terminar = (id: string) =>
+    setEmConclusao((s) => {
+      const n = new Set(s);
+      n.delete(id);
+      return n;
+    });
+
+  // Marca na UI na hora, chama a API sem atraso e segura a atualização até o ✓ ser visto.
+  const comCheck = async (id: string, acao: (antes: Promise<void>) => Promise<boolean>) => {
+    iniciar(id);
+    const antes = esperar(SEGURAR_CHECK);
+    try {
+      if (!(await acao(antes))) return;
+      await antes;
+    } catch {
+      setFalha(mensagem);
+    } finally {
+      terminar(id);
+    }
+  };
 
   const marcar = (item: Item, data: string, atrasada = false) => {
     setFalha(null);
@@ -112,31 +147,31 @@ export function useConclusao() {
     const m = aConfirmar;
     setAConfirmar(null);
     if (!m) return;
-    try {
-      if (!m.atrasada && m.item.ocorrencia != null) await marcarOcorrencia(m.item.tarefa_id, m.data);
-      else {
-        const r = await concluir(m.item.tarefa_id);
-        if (!r.ok) setPedido({ item: m.item, quantidade: r.filhosAbertos });
+    await comCheck(m.item.tarefa_id, async (antes) => {
+      if (!m.atrasada && m.item.ocorrencia != null) {
+        await marcarOcorrencia(m.item.tarefa_id, m.data, antes);
+        return true;
       }
-    } catch {
-      setFalha(mensagem);
-    }
+      const r = await concluir(m.item.tarefa_id, false, antes);
+      if (!r.ok) setPedido({ item: m.item, quantidade: r.filhosAbertos });
+      return r.ok;
+    });
   };
 
   const confirmar = async () => {
     const p = pedido;
     setPedido(null);
     if (!p) return;
-    try {
-      await concluir(p.item.tarefa_id, true);
-    } catch {
-      setFalha(mensagem);
-    }
+    await comCheck(p.item.tarefa_id, async (antes) => {
+      await concluir(p.item.tarefa_id, true, antes);
+      return true;
+    });
   };
 
   return {
     marcar, aConfirmar, confirmarMarcacao, cancelarMarcacao: () => setAConfirmar(null),
     pedido, confirmar, cancelar: () => setPedido(null), falha,
+    concluindo: (id: string) => emConclusao.has(id),
   };
 }
 

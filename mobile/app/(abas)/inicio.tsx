@@ -133,7 +133,7 @@ export default function Inicio() {
                     const prazo = diaDoPrazo(fuso, i);
                     const meta = prazo ? textoVenceu(diasEntre(prazo, dados.data)) : "atrasada";
                     return (
-                      <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onAbrir={abrir(i)} onMarcar={() => marcar(i, dados.data, true)} />
+                      <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} concluindo={conclusao.concluindo(i.tarefa_id)} onAbrir={abrir(i)} onMarcar={() => marcar(i, dados.data, true)} />
                     );
                   })}
                 </Animated.View>
@@ -189,6 +189,7 @@ export default function Inicio() {
                     pendente={pendenteOc(i)}
                     offline={!online}
                     onAbrir={abrir(i)}
+                    concluindo={conclusao.concluindo(i.tarefa_id)}
                     onMarcar={() => marcar(i, dados.data)}
                   />
                 ))}

@@ -1,4 +1,6 @@
-import { Redirect, Tabs } from "expo-router";
+import { Redirect } from "expo-router";
+import { TopTabs as Tabs } from "expo-router/js-top-tabs";
+import { useMovimentoReduzido } from "../../src/comum/movimento";
 import { useDion } from "../../src/contexto";
 import { useAplicarTema } from "../../src/dados/preferencias";
 import { BarraAbas } from "../../src/comum/BarraAbas";
@@ -10,11 +12,17 @@ function AplicarTema() {
 
 export default function AbasLayout() {
   const { estado } = useDion();
+  const reduzido = useMovimentoReduzido();
   if (estado === "anonimo") return <Redirect href="/entrar" />;
   return (
     <>
       <AplicarTema />
-      <Tabs tabBar={(props) => <BarraAbas {...props} />} screenOptions={{ headerShown: false }}>
+      {/* Abas num pager: deslizar para os lados troca de aba e a página acompanha o dedo. */}
+      <Tabs
+        tabBarPosition="bottom"
+        tabBar={(props) => <BarraAbas {...props} />}
+        screenOptions={{ swipeEnabled: true, animationEnabled: !reduzido, lazy: true }}
+      >
         <Tabs.Screen name="inicio" options={{ title: "Início" }} />
         <Tabs.Screen name="calendario" options={{ title: "Calendário" }} />
         <Tabs.Screen name="rotinas" options={{ title: "Rotinas" }} />

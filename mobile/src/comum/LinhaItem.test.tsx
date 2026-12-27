@@ -33,3 +33,11 @@ it("concluir vibra curto e chama onMarcar", async () => {
   expect(onMarcar).toHaveBeenCalledTimes(1);
   expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
 });
+
+it("concluindo: mostra o ✓ marcado e trava o toque enquanto a linha espera para sair", async () => {
+  await render(<LinhaItem item={base as never} {...props} />);
+  expect(screen.queryByText("✓")).toBeNull();
+  await render(<LinhaItem item={base as never} {...props} concluindo />);
+  expect(screen.getByText("✓")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Concluir N" }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+});

@@ -1,13 +1,13 @@
 import { useEffect, useState, type ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Tabs } from "expo-router";
+import { Animated as AnimatedRN, Pressable, StyleSheet, Text, View } from "react-native";
+import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { useTema } from "../tema";
 import { REDUZIR } from "./movimento";
 
-type PropsBarra = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
+type PropsBarra = MaterialTopTabBarProps;
 type NomeIcone = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 export const ICONES_ABAS: Record<string, NomeIcone> = {
@@ -33,7 +33,8 @@ export function useBaseFab(): number {
 }
 
 const RESPIRO = 6;
-const MOLA = { damping: 18, stiffness: 220, reduceMotion: REDUZIR };
+// Pílula desliza sem inércia: curva que só desacelera, sem overshoot.
+const DESLIZE = { duration: 220, easing: Easing.out(Easing.cubic), reduceMotion: REDUZIR };
 
 // Ícone da aba: dá um pulinho (1 → 1,15 → 1) ao ser tocado.
 function IconeAba({ nome, cor, pulo }: { nome: NomeIcone; cor: string; pulo: number }) {
@@ -51,16 +52,18 @@ function IconeAba({ nome, cor, pulo }: { nome: NomeIcone; cor: string; pulo: num
   );
 }
 
-export function BarraAbas({ state, descriptors, emitter, navigateToTab, insets }: PropsBarra) {
+export function BarraAbas({ state, descriptors, emitter, navigateToTab, insets, position }: PropsBarra) {
   const t = useTema();
   const [largura, setLargura] = useState(0);
   const [pulos, setPulos] = useState<Record<string, number>>({});
   const larguraAba = largura > 0 ? (largura - RESPIRO * 2) / state.routes.length : 0;
+  // A pílula segue a posição do pager: acompanha o dedo no arraste e a troca por toque.
+  // Sem posição (ex.: ambiente de teste), desliza por tempo, sem inércia.
   const x = useSharedValue(state.index * larguraAba);
   useEffect(() => {
-    x.value = withSpring(state.index * larguraAba, MOLA);
+    x.value = withTiming(state.index * larguraAba, DESLIZE);
   }, [state.index, larguraAba, x]);
-  const estiloDestaque = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const estiloTempo = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <View pointerEvents="box-none" style={[estilos.camada, { bottom: Math.max(insets.bottom, 0) + MARGEM }]}>
       <View
@@ -68,11 +71,13 @@ export function BarraAbas({ state, descriptors, emitter, navigateToTab, insets }
         style={[estilos.pilula, { backgroundColor: t.fundo, borderColor: t.divisoria, shadowColor: t.sombra }]}
       >
         {larguraAba > 0 && (
-          <Animated.View
-            testID="destaque-aba"
-            pointerEvents="none"
-            style={[{ position: "absolute", left: RESPIRO, top: 6, bottom: 6, width: larguraAba, borderRadius: 18, backgroundColor: t.primaria, opacity: 0.12 }, estiloDestaque]}
-          />
+          <>
+            {position ? (
+              <AnimatedRN.View testID="destaque-aba" pointerEvents="none" style={[{ position: "absolute", left: RESPIRO, top: 6, bottom: 6, width: larguraAba, borderRadius: 18, backgroundColor: t.primaria, opacity: 0.12 }, { transform: [{ translateX: AnimatedRN.multiply(position, larguraAba) }] }]} />
+            ) : (
+              <Animated.View testID="destaque-aba" pointerEvents="none" style={[{ position: "absolute", left: RESPIRO, top: 6, bottom: 6, width: larguraAba, borderRadius: 18, backgroundColor: t.primaria, opacity: 0.12 }, estiloTempo]} />
+            )}
+          </>
         )}
         {state.routes.map((rota, i) => {
           const ativa = state.index === i;
