@@ -3,6 +3,8 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { Item } from "../dados/emAberto";
 import { RAIO, sombraCartao, useTema } from "../tema";
 import { BarraProgresso } from "./BarraProgresso";
+import { CheckAnimado } from "./CheckAnimado";
+import { vibrarLeve } from "./movimento";
 import { COR_PRIORIDADE, ROTULO_PRIORIDADE } from "@dion/nucleo";
 
 // Tarefa em cartão: barra lateral na cor da Área, círculo de concluir, nome,
@@ -33,12 +35,13 @@ export function LinhaItem({
           accessibilityHint={offline && !recorrente ? "Indisponível sem conexão" : undefined}
           accessibilityState={{ disabled: bloqueado }}
           disabled={bloqueado}
-          onPress={onMarcar}
+          onPress={() => {
+            vibrarLeve();
+            onMarcar();
+          }}
           style={{ width: 48, minHeight: 48, alignItems: "center", justifyContent: "center", opacity: bloqueado && !feita && !pendente ? 0.5 : 1 }}
         >
-          <View style={{ width: 22, height: 22, borderWidth: 2, borderColor: borda, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: feita || pendente ? borda : "transparent" }}>
-            {(feita || pendente) && <Text style={{ color: t.sobrePrimaria, fontSize: 12, lineHeight: 14 }}>✓</Text>}
-          </View>
+          <CheckAnimado marcado={feita || pendente} cor={borda} corCheck={t.sobrePrimaria} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${item.nome}`} onPress={onAbrir} disabled={!onAbrir} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
           <Text style={{ color: t.texto, fontSize: 15 }}>{item.nome}</Text>

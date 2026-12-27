@@ -3,6 +3,8 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { RAIO, sombraCartao, useTema } from "../tema";
 import type { Rotina } from "../dados/rotinas";
 import { iconeDe } from "./catalogo";
+import { CheckAnimado } from "../comum/CheckAnimado";
+import { vibrarLeve } from "../comum/movimento";
 
 export function CirculoMarcar({ rotina, onAlternar }: { rotina: Rotina; onAlternar: () => void }) {
   const t = useTema();
@@ -12,11 +14,14 @@ export function CirculoMarcar({ rotina, onAlternar }: { rotina: Rotina; onAltern
       accessibilityRole="checkbox"
       accessibilityLabel={`Marcar ${rotina.nome}`}
       accessibilityState={{ checked: rotina.feita_hoje }}
-      onPress={onAlternar}
+      onPress={() => {
+        vibrarLeve();
+        onAlternar();
+      }}
       hitSlop={8}
-      style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: cor, backgroundColor: rotina.feita_hoje ? cor : "transparent", alignItems: "center", justifyContent: "center" }}
+      style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
     >
-      {rotina.feita_hoje && <MaterialCommunityIcons name="check" size={20} color="#FFFFFF" />}
+      <CheckAnimado marcado={rotina.feita_hoje} cor={cor} tamanho={32} />
     </Pressable>
   );
 }

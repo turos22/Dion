@@ -6,6 +6,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { COR_PRIORIDADE, diaMes, hojeNoFuso } from "@dion/nucleo";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { BarraProgresso } from "../../src/comum/BarraProgresso";
+import { CheckAnimado } from "../../src/comum/CheckAnimado";
+import { vibrarLeve } from "../../src/comum/movimento";
 import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { FormularioArea } from "../../src/comum/FormularioArea";
 import { Tela } from "../../src/comum/Tela";
@@ -39,12 +41,13 @@ function CaixaConcluir({ tf, cor, online, onPress }: { tf: Tarefa; cor: string; 
       accessibilityHint={!online && aberta ? "Indisponível sem conexão" : undefined}
       accessibilityState={{ disabled: bloqueado }}
       disabled={bloqueado}
-      onPress={onPress}
+      onPress={() => {
+        vibrarLeve();
+        onPress();
+      }}
       style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: bloqueado && aberta ? 0.5 : 1 }}
     >
-      <View style={{ width: 22, height: 22, borderWidth: 2, borderColor: cor, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: aberta ? "transparent" : cor }}>
-        {!aberta && <Text style={{ color: "#FFFFFF", fontSize: 12, lineHeight: 14 }}>✓</Text>}
-      </View>
+      <CheckAnimado marcado={!aberta} cor={cor} />
     </Pressable>
   );
 }

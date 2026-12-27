@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import * as SecureStore from "expo-secure-store";
+import * as Haptics from "expo-haptics";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { gravarUrlServidor } from "../../src/config";
 import { RedeNativa } from "../../src/adaptadores/rede";
@@ -61,6 +62,14 @@ describe("Aba Rotinas", () => {
     await fireEvent.press(caixa);
     await waitFor(() => expect(chamadas.some((c) => c.metodo === "PUT" && /\/rotinas\/r1\/marcas\/\d{4}-\d{2}-\d{2}$/.test(c.url))).toBe(true));
     expect(screen.queryByText(/Confirmar/)).toBeNull();
+  });
+
+  it("MarcarVibra: marcar a rotina dá vibração curta", async () => {
+    servidor();
+    await abrir("/rotinas");
+    (Haptics.impactAsync as jest.Mock).mockClear();
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Marcar Beba água" }));
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
   });
 
   it("MarcarOffline: entra na fila e o cartão fica marcado", async () => {
