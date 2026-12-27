@@ -17,6 +17,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/ia"
 	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
+	"github.com/turos22/Dion/servidor/internal/tokens"
 )
 
 const prefixoAPI = "/api/v1"
@@ -34,6 +35,11 @@ type Dependencias struct {
 	// Chat é nil quando ANTHROPIC_API_KEY não está configurada: endpoints de IA respondem 503.
 	Chat     *ia.Chat
 	Sugestor *ia.Sugestor
+	// Recomendador é nil sem IA: GET /recomendacoes/hoje devolve lista vazia.
+	Recomendador *ia.Recomendador
+	Tokens       *tokens.Repositorio
+	// MCP atende /mcp (token pessoal, fora de /api/v1 e do fallback de SPA); nil desliga.
+	MCP http.Handler
 
 	AtrasDeProxy      bool
 	OrigensPermitidas []string
@@ -57,11 +63,23 @@ func Montar(d Dependencias) http.Handler {
 		ErrorHandlerFunc: erroDeRequisicao,
 	})
 	api := cors(d.OrigensPermitidas, borda(d.Contas, d.AtrasDeProxy, cutucao(d.Cutucar, idempotencia(d.Pool, presenca(srv.mensagensChat(rotas))))))
-	if d.WebDir == "" {
-		return api
+	var raiz http.Handler = api
+	if d.WebDir != "" {
+		raiz = estatico(d.WebDir, api)
 	}
-	return estatico(d.WebDir, api)
+	if d.MCP == nil {
+		return raiz
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == caminhoMCP {
+			d.MCP.ServeHTTP(w, r)
+			return
+		}
+		raiz.ServeHTTP(w, r)
+	})
 }
+
+const caminhoMCP = "/mcp"
 
 func (s *servidor) Saude(context.Context, SaudeRequestObject) (SaudeResponseObject, error) {
 	return Saude200JSONResponse{Status: "ok"}, nil

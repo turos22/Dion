@@ -779,6 +779,65 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SituacaoIA" }
         default: { $ref: "#/components/responses/Erro" }
+  /tokens:
+    get:
+      operationId: ListarTokens
+      responses:
+        "200":
+          description: Tokens pessoais ativos (MCP), os mais novos primeiro.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TokenAcesso" }
+        default: { $ref: "#/components/responses/Erro" }
+    post:
+      operationId: CriarToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntradaToken" }
+      responses:
+        "201":
+          description: Token criado; o valor em claro só aparece nesta resposta.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenCriado" }
+        default: { $ref: "#/components/responses/Erro" }
+  /tokens/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      operationId: RevogarToken
+      responses:
+        "204":
+          description: Token revogado.
+        default: { $ref: "#/components/responses/Erro" }
+  /recomendacoes/hoje:
+    get:
+      operationId: RecomendacoesDeHoje
+      description: >-
+        Sugestões da IA para hoje (até 3, sem as dispensadas). Se ainda não foram geradas e a IA está configurada,
+        gera na hora, uma vez por dia. Sem IA, ou se a geração falhar, devolve lista vazia.
+      responses:
+        "200":
+          description: Recomendações do dia.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Recomendacao" }
+        default: { $ref: "#/components/responses/Erro" }
+  /recomendacoes/{id}/dispensar:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: DispensarRecomendacao
+      responses:
+        "204":
+          description: Recomendação dispensada.
+        default: { $ref: "#/components/responses/Erro" }
 components:
   securitySchemes:
     bearerAuth:
@@ -826,6 +885,34 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Erro" }
   schemas:
+    TokenAcesso:
+      type: object
+      required: [id, nome, criado_em, ultimo_uso_em]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        criado_em: { type: string, format: date-time }
+        ultimo_uso_em: { type: string, format: date-time, nullable: true }
+    EntradaToken:
+      type: object
+      required: [nome]
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 60 }
+    TokenCriado:
+      type: object
+      required: [token, segredo]
+      properties:
+        token: { $ref: "#/components/schemas/TokenAcesso" }
+        segredo: { type: string, description: "Valor do token (dion_pat_…); não é mostrado de novo." }
+    Recomendacao:
+      type: object
+      required: [id, ordem, titulo, motivo, tarefa_id]
+      properties:
+        id: { type: string, format: uuid }
+        ordem: { type: integer }
+        titulo: { type: string }
+        motivo: { type: string }
+        tarefa_id: { type: string, format: uuid, nullable: true }
     Reflexao:
       type: object
       required: [motivo, como, porque]

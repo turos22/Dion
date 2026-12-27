@@ -78,6 +78,7 @@ export default function Configuracoes() {
     { titulo: "Trocar senha", icone: "lock-outline", rota: "/configuracoes/senha" },
     { titulo: "Preferências", icone: "tune-variant", rota: "/configuracoes/preferencias" },
     { titulo: "Integrações", icone: "calendar-sync-outline", rota: "/configuracoes/integracoes" },
+    { titulo: "Tokens de acesso", icone: "key-variant", rota: "/configuracoes/tokens" },
     { titulo: "Servidor", icone: "server-network", rota: "/configuracoes/servidor" },
   ] as const;
   return (

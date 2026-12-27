@@ -20,6 +20,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
 	"github.com/turos22/Dion/servidor/internal/testebanco"
+	"github.com/turos22/Dion/servidor/internal/tokens"
 )
 
 const urlPublica = "https://dion.exemplo.com"
@@ -44,7 +45,7 @@ func novoCenarioCom(t *testing.T, ajustar func(*Dependencias)) *cenario {
 	cad := cadastros.NovoRepositorio(c.pool)
 	tar := tarefas.NovoServico(c.pool, cad, time.Now)
 	d := Dependencias{Contas: c.s, Pool: c.pool, Cadastros: cad, Tarefas: tar,
-		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now), Rotinas: rotinas.NovoRepositorio(c.pool)}
+		Calendario: calendario.NovaConsulta(c.pool, tar, time.Now), Rotinas: rotinas.NovoRepositorio(c.pool), Tokens: tokens.NovoRepositorio(c.pool, time.Now)}
 	if ajustar != nil {
 		ajustar(&d)
 	}

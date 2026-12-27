@@ -12,6 +12,7 @@ import (
 	"github.com/turos22/Dion/servidor/internal/ia"
 	"github.com/turos22/Dion/servidor/internal/rotinas"
 	"github.com/turos22/Dion/servidor/internal/tarefas"
+	"github.com/turos22/Dion/servidor/internal/tokens"
 )
 
 var (
@@ -59,7 +60,7 @@ func mapearErro(err error) erroHTTP {
 		return erroHTTP{status: http.StatusUnauthorized, codigo: "nao_autenticado", mensagem: err.Error()}
 	case errors.Is(err, contas.ErrContaInexistente):
 		return erroHTTP{status: http.StatusForbidden, codigo: "conta_inexistente", mensagem: err.Error()}
-	case emQualquer(err, contas.ErrNaoEncontrado, cadastros.ErrNaoEncontrado, tarefas.ErrNaoEncontrado, rotinas.ErrNaoEncontrado, ia.ErrNaoEncontrado):
+	case emQualquer(err, contas.ErrNaoEncontrado, cadastros.ErrNaoEncontrado, tarefas.ErrNaoEncontrado, rotinas.ErrNaoEncontrado, ia.ErrNaoEncontrado, tokens.ErrNaoEncontrado):
 		return erroHTTP{status: http.StatusNotFound, codigo: "nao_encontrado", mensagem: err.Error()}
 	case emQualquer(err, contas.ErrDuplicado, cadastros.ErrDuplicado):
 		return erroHTTP{status: http.StatusConflict, codigo: "duplicado", mensagem: err.Error()}

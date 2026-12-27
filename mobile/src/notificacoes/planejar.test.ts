@@ -135,3 +135,25 @@ describe("planejar rotinas", () => {
     expect(e!.rotinas).toHaveLength(1);
   });
 });
+
+describe("sugestão da IA no resumo", () => {
+  test("ResumoComSugestao: só o resumo do dia da sugestão ganha o trecho", () => {
+    const p = planejar(base({
+      agora: new Date("2026-12-24T09:00:00Z"),
+      diasDoMes: { "2026-12-24": [item("A"), item("B"), item("C")] },
+      sugestao: { data: "2026-12-24", titulo: "Revisar Cálculo" },
+    })).filter((x) => x.id.startsWith("resumo:"));
+    expect(p[0]!.id).toBe("resumo:2026-12-24");
+    expect(p[0]!.corpo).toBe("3 tarefas: A, B, C · Sugestão: Revisar Cálculo");
+    expect(p[1]!.corpo).toBe("Nada agendado para hoje.");
+  });
+
+  test("coletarEntrada usa a primeira recomendação do cache só se for de hoje", async () => {
+    const cache = new Cache(await abrirArmazemSqlite("n3.db"));
+    await cache.gravar("preferencias", { fuso: SP, resumo_ativo: true, resumo_horario: "07:00", tema: "sistema" });
+    const rec = (titulo: string) => ({ id: titulo, ordem: 1, titulo, motivo: "m", tarefa_id: null });
+    await cache.gravar("recomendacoes", { data: "2026-12-28", itens: [rec("Primeira"), rec("Segunda")] });
+    expect((await coletarEntrada(cache, new Date("2026-12-28T09:00:00Z")))!.sugestao).toEqual({ data: "2026-12-28", titulo: "Primeira" });
+    expect((await coletarEntrada(cache, new Date("2026-12-29T09:00:00Z")))!.sugestao).toBeUndefined();
+  });
+});

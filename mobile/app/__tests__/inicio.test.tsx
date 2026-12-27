@@ -324,3 +324,44 @@ describe("FAB do Início", () => {
     await waitFor(() => expect(r.getPathname()).toBe("/tarefa/nova"));
   });
 });
+
+describe("Sugestões do dia", () => {
+  const { hojeNoFuso } = require("@dion/nucleo") as typeof import("@dion/nucleo");
+  const hojeDeVerdade = () => ({ ...montarHoje(), data: hojeNoFuso("America/Sao_Paulo", new Date()) });
+  const recs = [
+    { id: "r1", ordem: 1, titulo: "Revisar Cálculo", motivo: "prova na sexta", tarefa_id: "d1" },
+    { id: "r2", ordem: 2, titulo: "Beber água", motivo: "", tarefa_id: null },
+  ];
+
+  it("SugestoesAcimaDeAtrasadas: tocar abre a tarefa ligada; × dispensa", async () => {
+    let dispensou = false;
+    const { chamadas } = servidor({
+      "GET /recomendacoes/hoje": () => json(200, dispensou ? recs.slice(1) : recs),
+      "POST /recomendacoes/r1/dispensar": () => ((dispensou = true), json(204, null)),
+    }, hojeDeVerdade());
+    await montar();
+    const cabecalho = await screen.findByRole("header", { name: "✨ Sugestões do dia (2)" });
+    expect(cabecalho).toBeTruthy();
+    const titulos = screen.getAllByRole("header").map((h) => h.props.children);
+    expect(titulos.indexOf("✨ Sugestões do dia (2)")).toBeLessThan(titulos.indexOf("Atrasadas (2)"));
+    expect(screen.getByText("prova na sexta")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Dispensar Revisar Cálculo" }));
+    await waitFor(() => expect(screen.queryByText("Revisar Cálculo")).toBeNull());
+    expect(chamadas.some((c) => c.metodo === "POST" && c.url.endsWith("/recomendacoes/r1/dispensar"))).toBe(true);
+    expect(await screen.findByRole("header", { name: "✨ Sugestões do dia (1)" })).toBeTruthy();
+  });
+
+  it("SugestaoAbreTarefa", async () => {
+    servidor({ "GET /recomendacoes/hoje": () => json(200, recs) }, hojeDeVerdade());
+    await montar();
+    await fireEvent.press(await screen.findByRole("button", { name: "Revisar Cálculo" }));
+    expect(await screen.findByText("detalhe")).toBeTruthy();
+  });
+
+  it("SemSugestoes: lista vazia ou erro não mostra o cartão", async () => {
+    servidor({ "GET /recomendacoes/hoje": () => json(200, []) }, hojeDeVerdade());
+    await montar();
+    await screen.findByText("Revisar migração");
+    expect(screen.queryByText(/Sugestões do dia/)).toBeNull();
+  });
+});
