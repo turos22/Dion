@@ -13,14 +13,18 @@ import { PainelFila } from "../../src/comum/PainelFila";
 import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { LinhaItem } from "../../src/comum/LinhaItem";
 import { Secao } from "../../src/comum/Secao";
+import Animated from "react-native-reanimated";
+import { saidaEncolhe, transicaoLista } from "../../src/comum/movimento";
+import { useCascata } from "../../src/comum/Cascata";
 import { useDion } from "../../src/contexto";
 import type { Item } from "../../src/dados/emAberto";
 import { diaDoPrazo, useHoje } from "../../src/dados/hoje";
 import { useOnline } from "../../src/dados/leitura";
 import { useEu, usePreferencias } from "../../src/dados/preferencias";
-import { separarPorHoje, useAcoesRotina, useRotinas } from "../../src/dados/rotinas";
+import { completaODia, separarPorHoje, useAcoesRotina, useRotinas } from "../../src/dados/rotinas";
 import { useCorDoSetor } from "../../src/dados/setores";
 import { CartaoRotina } from "../../src/rotinas/CartaoRotina";
+import { useComemoracao } from "../../src/rotinas/Confete";
 import { useConclusao, useCriacoesPendentes, useFilaPendente } from "../../src/dados/tarefas";
 import { RAIO, sombraCartao, useTema } from "../../src/tema";
 
@@ -53,6 +57,8 @@ export default function Inicio() {
   const rotinas = useRotinas();
   const { alternar } = useAcoesRotina();
   const [falhaRotina, setFalhaRotina] = useState<string | null>(null);
+  const { comemorar, confete } = useComemoracao();
+  const cascata = useCascata(!!hoje.data && !!prefs.data);
 
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
 
@@ -91,6 +97,8 @@ export default function Inicio() {
   const pai = (i: Item) => i.caminho[i.caminho.length - 1];
   const abrir = (i: Item) => () => router.push(`/tarefa/${i.tarefa_id}`);
   const pendenteOc = (i: Item) => pendentes.has(`${i.tarefa_id}|${dados.data}`);
+  let ordem = 0;
+  const entrada = () => cascata(ordem++);
   const rotinasAFazer = separarPorHoje(rotinas.data?.dados ?? []).hoje.filter((r) => !r.feita_hoje);
 
   return (
@@ -119,7 +127,7 @@ export default function Inicio() {
           {dados.atrasadas.length > 0 && (
             <Secao titulo="Atrasadas" contagem={dados.atrasadas.length} variante="atrasada" cor={COR_SECAO.atrasadas}>
               {agrupar(dados.atrasadas).map((g) => (
-                <View key={g.id} testID={`grupo-Atrasadas-${g.id}`}>
+                <Animated.View key={g.id} testID={`grupo-Atrasadas-${g.id}`} entering={entrada()} exiting={saidaEncolhe} layout={transicaoLista}>
                   <CabecalhoArea nome={g.nome} cor={corDe(g.itens[0]!)} />
                   {g.itens.map((i) => {
                     const prazo = diaDoPrazo(fuso, i);
@@ -128,7 +136,7 @@ export default function Inicio() {
                       <LinhaItem key={i.tarefa_id} item={i} cor={corDe(i)} atrasada meta={meta} pendente={false} offline={!online} onAbrir={abrir(i)} onMarcar={() => marcar(i, dados.data, true)} />
                     );
                   })}
-                </View>
+                </Animated.View>
               ))}
             </Secao>
           )}
@@ -152,23 +160,25 @@ export default function Inicio() {
             <Secao titulo="Rotinas" contagem={rotinasAFazer.length} inicialAberta={false}>
               <View style={{ gap: 8, marginTop: 4 }}>
                 {rotinasAFazer.map((r) => (
+                  <Animated.View key={r.id} entering={entrada()}>
                   <CartaoRotina
-                    key={r.id}
                     rotina={r}
                     podeMarcar
                     onAbrir={() => router.push(`/rotina/${r.id}`)}
                     onAlternar={() => {
                       setFalhaRotina(null);
+                      if (completaODia(rotinas.data?.dados ?? [], r)) comemorar();
                       void alternar(r, dados.data).catch(() => setFalhaRotina("Não foi possível marcar. Tente de novo."));
                     }}
                   />
+                  </Animated.View>
                 ))}
               </View>
             </Secao>
           )}
           <Secao titulo="Hoje" contagem={dados.do_dia.length} cor={COR_SECAO.hoje}>
             {agrupar(dados.do_dia).map((g) => (
-              <View key={g.id} testID={`grupo-Hoje-${g.id}`}>
+              <Animated.View key={g.id} testID={`grupo-Hoje-${g.id}`} entering={entrada()} exiting={saidaEncolhe} layout={transicaoLista}>
                 <CabecalhoArea nome={g.nome} cor={corDe(g.itens[0]!)} />
                 {g.itens.map((i) => (
                   <LinhaItem
@@ -182,13 +192,14 @@ export default function Inicio() {
                     onMarcar={() => marcar(i, dados.data)}
                   />
                 ))}
-              </View>
+              </Animated.View>
             ))}
           </Secao>
         </View>
       </ScrollView>
       <Fab rotulo="Nova tarefa" onPress={() => router.push("/tarefa/nova")} />
       <DialogosConclusao c={conclusao} />
+      {confete}
     </SafeAreaView>
   );
 }

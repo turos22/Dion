@@ -27,6 +27,13 @@ export function separarPorHoje(lista: Rotina[]): { hoje: Rotina[]; outros: Rotin
   };
 }
 
+// Marcar esta rotina fecha o dia? (era a última prevista para hoje ainda por fazer)
+export function completaODia(lista: Rotina[], rotina: Rotina): boolean {
+  const { hoje } = separarPorHoje(lista);
+  if (rotina.feita_hoje || !hoje.some((r) => r.id === rotina.id)) return false;
+  return hoje.every((r) => r.id === rotina.id || r.feita_hoje);
+}
+
 export function useRotinas() {
   const deps = useDion();
   useRefazerAoMudarRede(CHAVE_ROTINAS);

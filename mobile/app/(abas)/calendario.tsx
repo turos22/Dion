@@ -1,6 +1,9 @@
 import { useEspacoAbas } from "../../src/comum/BarraAbas";
-import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } from "react-native";
+import Animated, { SlideInLeft, SlideInRight, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { deltaDoArraste, ehArrasteHorizontal } from "../../src/calendario/arraste";
+import { DURACAO_TOQUE, REDUZIR } from "../../src/comum/movimento";
 import { diasDoMes, formatarDiaLongo, hojeNoFuso } from "@dion/nucleo";
 import { Cabecalho } from "../../src/comum/Cabecalho";
 import { RESPIRO_TOPO } from "../../src/comum/Tela";
@@ -19,6 +22,8 @@ import { RAIO, sombraCartao, useTema } from "../../src/tema";
 
 const INICIAIS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const MAX_PONTOS = 3;
+const CIRCULO = 44;
+const VAO = 2;
 
 type Periodo = { ano: number; mes: number };
 
@@ -48,8 +53,10 @@ export default function Calendario() {
 
   const corDe = (i: Item) => corDoSetor(i.setor_id, i.setor_cor);
 
+  const direcao = useRef(0);
   const navegar = (delta: number) => {
     if (!periodo) return;
+    direcao.current = delta;
     const d = new Date(Date.UTC(periodo.ano, periodo.mes - 1 + delta, 1));
     setNavegado({ ano: d.getUTCFullYear(), mes: d.getUTCMonth() + 1 });
     setEscolhido(null);
@@ -65,6 +72,47 @@ export default function Calendario() {
   const hora = (i: Item) => (i.dia_inteiro || !i.hora ? "" : i.hora);
   const erro = !leitura && (consulta.isError || prefs.isError);
   const carregando = !leitura && !erro;
+
+  // Arraste para os lados troca o mês.
+  const navegarRef = useRef(navegar);
+  navegarRef.current = navegar;
+  const arraste = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => ehArrasteHorizontal(g.dx, g.dy),
+        onPanResponderRelease: (_e, g) => {
+          const d = deltaDoArraste(g.dx, g.dy);
+          if (d !== 0) navegarRef.current(d);
+        },
+      }),
+    [],
+  );
+
+  // Círculo do dia selecionado: um indicador só, que desliza até o novo dia.
+  const [grade, setGrade] = useState({ largura: 0, cabecalho: 0 });
+  const listaDias = periodo ? diasDoMes(periodo.ano, periodo.mes) : [];
+  const indice = listaDias.findIndex((d) => d.data === selecionado);
+  const celula = grade.largura / 7;
+  const alvoX = indice < 0 ? 0 : (indice % 7) * celula + (celula - CIRCULO) / 2;
+  const alvoY = indice < 0 ? 0 : grade.cabecalho + Math.floor(indice / 7) * (CIRCULO + VAO * 2) + VAO;
+  const posX = useSharedValue(alvoX);
+  const posY = useSharedValue(alvoY);
+  const mesAnterior = useRef(prefixo);
+  useEffect(() => {
+    const mudouMes = mesAnterior.current !== prefixo;
+    mesAnterior.current = prefixo;
+    if (mudouMes) {
+      posX.value = alvoX;
+      posY.value = alvoY;
+      return;
+    }
+    const c = { duration: DURACAO_TOQUE, reduceMotion: REDUZIR };
+    posX.value = withTiming(alvoX, c);
+    posY.value = withTiming(alvoY, c);
+  }, [alvoX, alvoY, prefixo, posX, posY]);
+  const estiloIndicador = useAnimatedStyle(() => ({ transform: [{ translateX: posX.value }, { translateY: posY.value }] }));
+  const indicador = grade.largura > 0 && grade.cabecalho > 0 && indice >= 0;
+  const entradaMes = direcao.current === 0 ? undefined : (direcao.current > 0 ? SlideInRight : SlideInLeft).duration(DURACAO_TOQUE).reduceMotion(REDUZIR);
 
   const seta = (rotulo: string, glifo: string, delta: number) => (
     <Pressable
@@ -85,7 +133,7 @@ export default function Calendario() {
         <View style={{ marginHorizontal: -16 }}>
           <Cabecalho titulo="Calendário" subtitulo="toque num dia para ver as tarefas" />
         </View>
-        <View style={[{ backgroundColor: t.fundo, borderRadius: RAIO, padding: 8, marginBottom: 8 }, sombraCartao(t)]}>
+        <View {...arraste.panHandlers} style={[{ backgroundColor: t.fundo, borderRadius: RAIO, padding: 8, marginBottom: 8, overflow: "hidden" }, sombraCartao(t)]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           {seta("Mês anterior", "‹", -1)}
           <Text accessibilityRole="header" style={{ color: t.texto, fontSize: 17, fontWeight: "700" }}>
@@ -107,19 +155,43 @@ export default function Calendario() {
           </View>
         )}
         {periodo && leitura && (
-          <View accessibilityLabel={titulo} style={{ flexDirection: "row", flexWrap: "wrap" }}>
+          <Animated.View
+            key={prefixo}
+            entering={entradaMes}
+            accessibilityLabel={titulo}
+            onLayout={(e) => {
+              const largura = e.nativeEvent.layout.width;
+              setGrade((g) => (g.largura === largura ? g : { ...g, largura }));
+            }}
+            style={{ flexDirection: "row", flexWrap: "wrap" }}
+          >
+            {indicador && (
+              <Animated.View
+                testID="indicador-dia"
+                pointerEvents="none"
+                style={[{ position: "absolute", left: 0, top: 0, width: CIRCULO, height: CIRCULO, borderRadius: CIRCULO / 2, backgroundColor: t.primariaTexto }, estiloIndicador]}
+              />
+            )}
             {INICIAIS.map((l, i) => (
-              <View key={i} importantForAccessibility="no-hide-descendants" style={{ width: "14.2857%", alignItems: "center", paddingVertical: 4 }}>
+              <View
+                key={i}
+                importantForAccessibility="no-hide-descendants"
+                onLayout={i === 0 ? (e) => {
+                  const cabecalho = e.nativeEvent.layout.height;
+                  setGrade((g) => (g.cabecalho === cabecalho ? g : { ...g, cabecalho }));
+                } : undefined}
+                style={{ width: "14.2857%", alignItems: "center", paddingVertical: 4 }}
+              >
                 <Text style={{ color: t.texto2, fontSize: 11, fontWeight: "600" }}>{l}</Text>
               </View>
             ))}
-            {diasDoMes(periodo.ano, periodo.mes).map(({ data, doMes }) => {
+            {listaDias.map(({ data, doMes }) => {
               const itens = porDia.get(data) ?? [];
               const cores = setoresConsulta.isPending ? [] : [...new Set(itens.map(corDe))];
               const ehHoje = data === hoje;
               const sel = data === selecionado;
               return (
-                <View key={data} style={{ width: "14.2857%", padding: 2, alignItems: "center" }}>
+                <View key={data} style={{ width: "14.2857%", padding: VAO, alignItems: "center" }}>
                   <Pressable
                     testID={ehHoje ? "hoje" : undefined}
                     accessibilityRole="button"
@@ -127,8 +199,8 @@ export default function Calendario() {
                     accessibilityState={{ selected: sel }}
                     onPress={() => setEscolhido(data)}
                     style={{
-                      alignItems: "center", justifyContent: "center", width: 44, height: 44, borderRadius: 22,
-                      backgroundColor: sel ? t.primariaTexto : "transparent",
+                      alignItems: "center", justifyContent: "center", width: CIRCULO, height: CIRCULO, borderRadius: CIRCULO / 2,
+                      backgroundColor: sel && !indicador ? t.primariaTexto : "transparent",
                       borderWidth: ehHoje && !sel ? 1.5 : 0, borderColor: t.primaria,
                       opacity: doMes ? 1 : 0.4,
                     }}
@@ -144,7 +216,7 @@ export default function Calendario() {
                 </View>
               );
             })}
-          </View>
+          </Animated.View>
         )}
         </View>
         {falha && (

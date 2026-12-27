@@ -315,3 +315,12 @@ describe("Inicio — rotinas", () => {
     expect(screen.queryByText("Não foi possível marcar. Tente de novo.")).toBeNull();
   });
 });
+
+describe("FAB do Início", () => {
+  it("FabNavega: o + gira e abre Nova tarefa", async () => {
+    servidor();
+    const r = await montar();
+    await fireEvent.press(await screen.findByRole("button", { name: "Nova tarefa" }));
+    await waitFor(() => expect(r.getPathname()).toBe("/tarefa/nova"));
+  });
+});

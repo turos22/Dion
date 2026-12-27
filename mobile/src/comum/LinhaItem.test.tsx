@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
 import { LinhaItem } from "./LinhaItem";
 
 const base = { tarefa_id: "x", codigo: "A-1", nome: "N", caminho: [], setor_id: "s", setor_nome: "S", setor_cor: null, prioridade: "urgente", dia_inteiro: true, ocorrencia: null, progresso: 0 };
@@ -22,4 +23,13 @@ it("bandeira só para alta e urgente", async () => {
 it("mostra o contador de subtarefas quando informado", async () => {
   await render(<LinhaItem item={base as never} {...props} subtarefas={{ feitas: 1, total: 3 }} />);
   expect(screen.getByText("⊑ 1/3")).toBeTruthy();
+});
+
+it("concluir vibra curto e chama onMarcar", async () => {
+  (Haptics.impactAsync as jest.Mock).mockClear();
+  const onMarcar = jest.fn();
+  await render(<LinhaItem item={base as never} {...props} onMarcar={onMarcar} />);
+  await fireEvent.press(screen.getByRole("button", { name: "Concluir N" }));
+  expect(onMarcar).toHaveBeenCalledTimes(1);
+  expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
 });

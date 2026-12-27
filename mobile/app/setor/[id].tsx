@@ -6,6 +6,9 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { COR_PRIORIDADE, diaMes, hojeNoFuso } from "@dion/nucleo";
 import { AvisoOffline } from "../../src/comum/AvisoOffline";
 import { BarraProgresso } from "../../src/comum/BarraProgresso";
+import { CheckAnimado } from "../../src/comum/CheckAnimado";
+import Animated from "react-native-reanimated";
+import { saidaEncolhe, transicaoLista, vibrarLeve } from "../../src/comum/movimento";
 import { DialogosConclusao } from "../../src/comum/DialogosConclusao";
 import { FormularioArea } from "../../src/comum/FormularioArea";
 import { Tela } from "../../src/comum/Tela";
@@ -39,12 +42,13 @@ function CaixaConcluir({ tf, cor, online, onPress }: { tf: Tarefa; cor: string; 
       accessibilityHint={!online && aberta ? "Indisponível sem conexão" : undefined}
       accessibilityState={{ disabled: bloqueado }}
       disabled={bloqueado}
-      onPress={onPress}
+      onPress={() => {
+        vibrarLeve();
+        onPress();
+      }}
       style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: bloqueado && aberta ? 0.5 : 1 }}
     >
-      <View style={{ width: 22, height: 22, borderWidth: 2, borderColor: cor, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: aberta ? "transparent" : cor }}>
-        {!aberta && <Text style={{ color: "#FFFFFF", fontSize: 12, lineHeight: 14 }}>✓</Text>}
-      </View>
+      <CheckAnimado marcado={!aberta} cor={cor} />
     </Pressable>
   );
 }
@@ -115,9 +119,11 @@ export default function Area() {
     const partes = [tf.periodo_efetivo.inicio || tf.periodo_efetivo.fim ? periodo(raiz, fuso) : ""].filter(Boolean);
     const bandeira = tf.prioridade === "alta" || tf.prioridade === "urgente";
     return (
-      <View
+      <Animated.View
         key={tf.id}
         testID={`cartao-${tf.id}`}
+        exiting={saidaEncolhe}
+        layout={transicaoLista}
         style={[{ flexDirection: "row", backgroundColor: t.fundo, borderRadius: RAIO, overflow: "hidden", opacity: tf.estado === "aberta" ? 1 : 0.6 }, sombraCartao(t)]}
       >
         <View style={{ width: 5, backgroundColor: cor }} />
@@ -149,7 +155,7 @@ export default function Area() {
             );
           })}
         </View>
-      </View>
+      </Animated.View>
     );
   };
 

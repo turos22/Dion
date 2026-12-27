@@ -10,3 +10,5 @@ beforeEach(() => {
 require("./src/queryClient").definirOpcoesQueryClient({ retry: false });
 
 jest.mock("@react-native-community/datetimepicker", () => ({ DateTimePickerAndroid: { open: jest.fn(), dismiss: jest.fn() } }));
+
+require("react-native-reanimated").setUpTests();
