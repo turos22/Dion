@@ -83,6 +83,18 @@ func TestDefinicoesStrict(t *testing.T) {
 	}
 }
 
+// A API rejeita enum junto de "type" em lista (ex.: ["string","null"]); enum anulável vai em anyOf.
+func TestEnumSemTipoEmLista(t *testing.T) {
+	for _, d := range append((&Ferramentas{}).Definicoes(), (&Ferramentas{}).DefinicoesConsulta()...) {
+		for nome, p := range d.Esquema["properties"].(map[string]any) {
+			campo := p.(map[string]any)
+			if _, lista := campo["type"].([]string); lista && campo["enum"] != nil {
+				t.Fatalf("%s.%s: enum com type em lista", d.Nome, nome)
+			}
+		}
+	}
+}
+
 func TestFerramentasIsoladasPorUsuario(t *testing.T) {
 	a := novoAmbiente(t)
 	ctx := context.Background()

@@ -43,6 +43,13 @@ type Resultado struct {
 }
 
 func texto(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
+func opcionalEnum(desc string, valores ...string) map[string]any {
+	return map[string]any{"description": desc, "anyOf": []any{
+		map[string]any{"type": "string", "enum": valores},
+		map[string]any{"type": "null"},
+	}}
+}
+
 func opcional(desc string) map[string]any {
 	return map[string]any{"type": []string{"string", "null"}, "description": desc}
 }
@@ -63,7 +70,7 @@ func (f *Ferramentas) Definicoes() []Ferramenta {
 			"Filtros opcionais: texto no nome/descrição/código, área (nome ou id), estado (aberta, concluida, cancelada) " +
 			"e intervalo de datas YYYY-MM-DD (data de conclusão, ou prazo/início para as não concluídas).",
 			Esquema: esquema(map[string]any{"texto": opcional("Trecho do nome, descrição ou código."), "area": opcional("Nome ou id da área."),
-				"estado": map[string]any{"type": []string{"string", "null"}, "enum": []any{"aberta", "concluida", "cancelada", nil}},
+				"estado": opcionalEnum("estado", "aberta", "concluida", "cancelada"),
 				"de":     opcional("Data inicial YYYY-MM-DD."), "ate": opcional("Data final YYYY-MM-DD.")})},
 		{Nome: "listar_areas", Descricao: "Lista as áreas (setores) ativas do usuário, com id, nome e prefixo.",
 			Esquema: esquema(map[string]any{})},
@@ -77,7 +84,7 @@ func (f *Ferramentas) Definicoes() []Ferramenta {
 			"Use listar_areas antes para escolher a área.",
 			Esquema: esquema(map[string]any{"nome": texto("Nome curto da tarefa."), "area": texto("Nome ou id da área."),
 				"data": opcional("Data YYYY-MM-DD."), "hora": opcional("Hora HH:MM; exige data."),
-				"prioridade": map[string]any{"type": []string{"string", "null"}, "enum": []any{"baixa", "media", "alta", "urgente", nil}},
+				"prioridade": opcionalEnum("prioridade", "baixa", "media", "alta", "urgente"),
 				"descricao":  opcional("Detalhes.")})},
 	}
 }
