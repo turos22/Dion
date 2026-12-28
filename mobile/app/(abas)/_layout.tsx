@@ -4,6 +4,8 @@ import { useMovimentoReduzido } from "../../src/comum/movimento";
 import { useDion } from "../../src/contexto";
 import { useAplicarTema } from "../../src/dados/preferencias";
 import { BarraAbas } from "../../src/comum/BarraAbas";
+import { opcoesAbas } from "../../src/comum/abas";
+import { useTema } from "../../src/tema";
 
 function AplicarTema() {
   useAplicarTema();
@@ -13,6 +15,7 @@ function AplicarTema() {
 export default function AbasLayout() {
   const { estado } = useDion();
   const reduzido = useMovimentoReduzido();
+  const t = useTema();
   if (estado === "anonimo") return <Redirect href="/entrar" />;
   return (
     <>
@@ -21,7 +24,8 @@ export default function AbasLayout() {
       <Tabs
         tabBarPosition="bottom"
         tabBar={(props) => <BarraAbas {...props} />}
-        screenOptions={{ swipeEnabled: true, animationEnabled: !reduzido, lazy: true }}
+        style={{ backgroundColor: t.fundo2 }}
+        screenOptions={opcoesAbas(t, reduzido)}
       >
         <Tabs.Screen name="inicio" options={{ title: "Início" }} />
         <Tabs.Screen name="calendario" options={{ title: "Calendário" }} />

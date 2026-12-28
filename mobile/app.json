@@ -38,6 +38,13 @@
             "backgroundColor": "#0B1220"
           }
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "O Dion usa o microfone para o ditado no Chat.",
+          "speechRecognitionPermission": "O Dion usa o reconhecimento de voz para transformar sua fala em texto no Chat."
+        }
       ]
     ]
   }
